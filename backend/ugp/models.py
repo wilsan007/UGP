@@ -1,8 +1,19 @@
-"""Le SQL des migrations fait autorité : tous les modèles sont `managed = False`."""
+"""Le SQL des migrations fait autorité : tous les modèles sont `managed = False`.
+
+Pièges du §4 du plan, tenus ici :
+- les clés étrangères composites ne sont pas des `ForeignKey` mais de simples `UUIDField` ;
+- les colonnes remplies par la base (`cree_le`, `depose_le`, `signe_le`, `survenu_le`) ne sont pas
+  déclarées, sinon Django les enverrait vides ;
+- les montants des vues sont en `(20, 2)` et non en `(10, 5)` ; la clé `id` d'une vue est `primary_key`.
+"""
 import uuid
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.db import models
+
+
+def uuid4():
+    return uuid.uuid4()
 
 
 class Comptes(BaseUserManager):
@@ -36,6 +47,26 @@ class Utilisateur(AbstractBaseUser):
         return self._centrale
 
 
+class Devise(models.Model):
+    code = models.CharField(max_length=3, primary_key=True)
+    nom = models.TextField()
+    decimales = models.SmallIntegerField(default=2)
+
+    class Meta:
+        managed = False
+        db_table = "devise"
+
+
+class Organisation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    nom = models.TextField()
+    devise_reference = models.CharField(max_length=3)
+
+    class Meta:
+        managed = False
+        db_table = "organisation"
+
+
 class Entite(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
     org_id = models.UUIDField()
@@ -47,6 +78,62 @@ class Entite(models.Model):
     class Meta:
         managed = False
         db_table = "entite"
+
+
+class Domaine(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    code = models.TextField()
+    nom = models.TextField()
+    actif = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "domaine"
+
+
+class Besoin(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    domaine_id = models.UUIDField()
+    annee_debut = models.SmallIntegerField()
+    annee_fin = models.SmallIntegerField()
+    intitule = models.TextField()
+    source = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    actif = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "besoin"
+
+
+class TauxChange(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    devise = models.CharField(max_length=3)
+    date_taux = models.DateField()
+    taux = models.DecimalField(max_digits=20, decimal_places=10)
+    source = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "taux_change"
+
+
+class Donateur(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    code = models.TextField()
+    nom = models.TextField()
+    type = models.TextField()
+    pays = models.CharField(max_length=2, null=True)
+    contact = models.TextField(default="")
+    actif = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "donateur"
 
 
 class Don(models.Model):
@@ -69,13 +156,365 @@ class Don(models.Model):
         db_table = "don"
 
 
+class DonAvenant(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    don_id = models.UUIDField()
+    numero = models.SmallIntegerField()
+    date_avenant = models.DateField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    date_fin = models.DateField()
+    motif = models.TextField()
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "don_avenant"
+
+
+class DonObligation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    don_id = models.UUIDField()
+    intitule = models.TextField()
+    echeance = models.DateField()
+    remplie_le = models.DateField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "don_obligation"
+
+
+class Versement(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    don_id = models.UUIDField()
+    numero = models.SmallIntegerField()
+    nature = models.TextField(default="versement")
+    date_prevue = models.DateField()
+    montant_prevu = models.DecimalField(max_digits=20, decimal_places=2)
+    date_recue = models.DateField(null=True)
+    montant_recu = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    motif = models.TextField(default="")
+    reference = models.TextField(default="")
+
+    class Meta:
+        managed = False
+        db_table = "versement"
+
+
+class Projet(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    code = models.TextField()
+    intitule = models.TextField()
+    description = models.TextField(default="")
+    domaine_id = models.UUIDField()
+    responsable = models.TextField()
+    date_debut = models.DateField()
+    date_fin = models.DateField()
+    etape = models.TextField(default="identification")
+    statut = models.TextField(default="actif")
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "projet"
+
+
+class ProjetDon(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    don_id = models.UUIDField()
+    montant_alloue = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "projet_don"
+
+
+class Jalon(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    intitule = models.TextField()
+    etape = models.TextField()
+    date_prevue = models.DateField()
+    date_reelle = models.DateField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "jalon"
+
+
+class Ptba(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    annee = models.SmallIntegerField()
+    version = models.SmallIntegerField(default=1)
+    statut = models.TextField(default="brouillon")
+    motif = models.TextField(default="")
+    cree_par = models.UUIDField()
+    soumis_par = models.UUIDField(null=True)
+    soumis_le = models.DateTimeField(null=True)
+    decide_par = models.UUIDField(null=True)
+    decide_le = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "ptba"
+
+
+class PtbaActivite(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    ptba_id = models.UUIDField()
+    cle = models.UUIDField(default=uuid4)  # la MÊME d'une version à l'autre
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    responsable = models.TextField()
+    don_id = models.UUIDField()
+    trimestre_debut = models.SmallIntegerField()
+    trimestre_fin = models.SmallIntegerField()
+    budget = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "ptba_activite"
+
+
+class Rapport(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    annee = models.SmallIntegerField()
+    trimestre = models.SmallIntegerField()
+    statut = models.TextField(default="brouillon")
+    avancement_global = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    realisations = models.TextField(default="")
+    difficultes = models.TextField(default="")
+    motif = models.TextField(default="")
+    cree_par = models.UUIDField()
+    soumis_le = models.DateTimeField(null=True)
+    decide_par = models.UUIDField(null=True)
+    decide_le = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "rapport"
+
+
+class RapportActivite(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    rapport_id = models.UUIDField()
+    cle_activite = models.UUIDField()
+    realise = models.DecimalField(max_digits=5, decimal_places=2)
+    commentaire = models.TextField(default="")
+
+    class Meta:
+        managed = False
+        db_table = "rapport_activite"
+
+
+class CircuitEtape(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    rang = models.SmallIntegerField()
+    libelle = models.TextField()
+    cote = models.TextField()
+    role = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "circuit_etape"
+
+
+class Decaissement(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    don_id = models.UUIDField()
+    activite_id = models.UUIDField()
+    numero = models.TextField(default="")  # donné par le déclencheur
+    objet = models.TextField()
+    beneficiaire = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    date_operation = models.DateField()
+    statut = models.TextField(default="brouillon")
+    empreinte = models.TextField(null=True)
+    cree_par = models.UUIDField()
+    soumis_le = models.DateTimeField(null=True)
+    paye_le = models.DateField(null=True)
+    reference_paiement = models.TextField(default="")
+    motif_annulation = models.TextField(default="")
+
+    class Meta:
+        managed = False
+        db_table = "decaissement"
+
+
+class DecaissementEtape(models.Model):
+    """Copie du circuit prise à la soumission : la modifier ensuite ne touche pas les demandes."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    decaissement_id = models.UUIDField()
+    rang = models.SmallIntegerField()
+    libelle = models.TextField()
+    cote = models.TextField()
+    role = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "decaissement_etape"
+
+
+class Signature(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    decaissement_id = models.UUIDField()
+    rang = models.SmallIntegerField()
+    utilisateur_id = models.UUIDField()  # relu en base par le déclencheur
+    nom = models.TextField()
+    fonction = models.TextField(default="")
+    approuve = models.BooleanField()
+    conforme_ptba = models.BooleanField()
+    conforme_convention = models.BooleanField()
+    motif = models.TextField(default="")
+    empreinte = models.TextField()
+    adresse_ip = models.GenericIPAddressField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "signature"
+
+
+class Derogation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    decaissement_id = models.UUIDField()
+    controle = models.TextField()
+    motif = models.TextField()
+    demande_par = models.UUIDField()  # imposé par le déclencheur
+    montant_vise = models.DecimalField(max_digits=20, decimal_places=2, default=0)
+    statut = models.TextField(default="demandee")
+    decide_par = models.UUIDField(null=True)
+    decide_le = models.DateTimeField(null=True)
+    motif_decision = models.TextField(default="")
+
+    class Meta:
+        managed = False
+        db_table = "derogation"
+
+
+class Document(models.Model):
+    """`entite_id` vide : document de l'administration centrale (convention d'un don, par exemple)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField(null=True)
+    don_id = models.UUIDField(null=True)
+    projet_id = models.UUIDField(null=True)
+    decaissement_id = models.UUIDField(null=True)
+    type = models.TextField()
+    nom = models.TextField()
+    mime = models.TextField()
+    taille = models.IntegerField()
+    sha256 = models.CharField(max_length=64)
+    depose_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "document"
+
+
+class Notification(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    utilisateur_id = models.UUIDField()
+    type = models.TextField()
+    cle = models.TextField()  # empêche d'envoyer deux fois la même alerte
+    message = models.TextField()
+    lien = models.TextField(default="")
+    lu_le = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "notification"
+
+
+class JournalAudit(models.Model):
+    """Écrit par la base seulement : personne ne peut y insérer (droits révoqués)."""
+
+    id = models.BigIntegerField(primary_key=True)
+    org_id = models.UUIDField()
+    survenu_le = models.DateTimeField()
+    acteur_id = models.UUIDField(null=True)
+    adresse_ip = models.TextField(null=True)
+    action = models.TextField()
+    table_nom = models.TextField()
+    objet_id = models.UUIDField(null=True)
+    avant = models.JSONField(null=True)
+    apres = models.JSONField(null=True)
+    precedent = models.BinaryField()
+    empreinte = models.BinaryField()
+
+    class Meta:
+        managed = False
+        db_table = "journal_audit"
+
+
+class UtilisateurVue(models.Model):
+    """Les écrans lisent les comptes par cette vue : la table porte les mots de passe hachés."""
+
+    id = models.UUIDField(primary_key=True)
+    courriel = models.TextField()
+    nom_complet = models.TextField()
+    fonction = models.TextField()
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    role = models.TextField()
+    is_active = models.BooleanField()
+    last_login = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "v_utilisateur"
+
+
 class DonVue(models.Model):
     """Lecture seule : le don et ses totaux, calculés par la base."""
 
     id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
     code = models.TextField()
     intitule = models.TextField()
+    donateur_id = models.UUIDField()
+    nature = models.TextField()
     devise = models.CharField(max_length=3)
+    montant_initial = models.DecimalField(max_digits=20, decimal_places=2)
+    date_signature = models.DateField(null=True)
+    date_debut = models.DateField()
+    date_fin = models.DateField()
     statut = models.TextField()
     date_fin_courante = models.DateField()
     montant = models.DecimalField(max_digits=20, decimal_places=2)
@@ -87,3 +526,80 @@ class DonVue(models.Model):
     class Meta:
         managed = False
         db_table = "v_don"
+
+
+class ActiviteVue(models.Model):
+    """`v_activite` : une ligne du PTBA avec son engagé, son payé, son reste et son réalisé."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    ptba_id = models.UUIDField()
+    cle = models.UUIDField()
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    responsable = models.TextField()
+    don_id = models.UUIDField()
+    trimestre_debut = models.SmallIntegerField()
+    trimestre_fin = models.SmallIntegerField()
+    budget = models.DecimalField(max_digits=20, decimal_places=2)
+    annee = models.SmallIntegerField()
+    version = models.SmallIntegerField()
+    statut_ptba = models.TextField()
+    devise = models.CharField(max_length=3)
+    engage = models.DecimalField(max_digits=20, decimal_places=2)
+    paye = models.DecimalField(max_digits=20, decimal_places=2)
+    reste = models.DecimalField(max_digits=20, decimal_places=2)
+    taux_depense = models.DecimalField(max_digits=8, decimal_places=1, null=True)
+    realise = models.DecimalField(max_digits=5, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "v_activite"
+
+
+class ProjetVue(models.Model):
+    """`v_projet` : la fiche projet avec ses taux, en devise de référence (vides si un taux manque)."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    code = models.TextField()
+    intitule = models.TextField()
+    description = models.TextField()
+    domaine_id = models.UUIDField()
+    responsable = models.TextField()
+    date_debut = models.DateField()
+    date_fin = models.DateField()
+    etape = models.TextField()
+    statut = models.TextField()
+    alloue = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    paye = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    taux_financier = models.DecimalField(max_digits=8, decimal_places=1, null=True)
+    taux_physique = models.DecimalField(max_digits=5, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "v_projet"
+
+
+class DomaineVue(models.Model):
+    """`v_domaine` : besoins et acquis d'un domaine, pour l'écran des besoins de financement."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    code = models.TextField()
+    nom = models.TextField()
+    besoin = models.DecimalField(max_digits=20, decimal_places=2)
+    acquis = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    a_financer = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    taux_couverture = models.DecimalField(max_digits=8, decimal_places=1, null=True)
+
+    class Meta:
+        managed = False
+        db_table = "v_domaine"
+
+
+
+
