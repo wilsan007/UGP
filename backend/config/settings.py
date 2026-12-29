@@ -83,7 +83,11 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 11 * 1024 * 1024
 DOSSIER_FICHIERS = Path(env("DOSSIER_FICHIERS", default=str(BASE_DIR / "fichiers")))
 # ClamAV avant l'enregistrement d'une pièce jointe : obligatoire hors développement (plan, §8.3).
 ANTIVIRUS = env.bool("ANTIVIRUS", default=not DEBUG)
-ROLES_AVEC_CODE = {"administrateur", "gestionnaire", "decideur", "responsable_entite"}
+# Double facteur obligatoire pour ces rôles (plan, §5). Interrupteur d'exploitation : DOUBLE_FACTEUR=0
+# le suspend le temps d'une recette (à remettre ensuite) ; le défaut reste l'obligation.
+DOUBLE_FACTEUR = env.bool("DOUBLE_FACTEUR", default=True)
+ROLES_AVEC_CODE = ({"administrateur", "gestionnaire", "decideur", "responsable_entite"}
+                   if DOUBLE_FACTEUR else set())
 OTP_TOTP_ISSUER = "Suivi des dons"
 
 REST_FRAMEWORK = {

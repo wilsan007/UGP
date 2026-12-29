@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 
+from tests.conftest import MDP, Client
+
 DON_B = "00000000-0000-0000-0000-0000000000d2"
 P_EAU = "00000000-0000-0000-0000-0000000000e2"
 
@@ -90,3 +92,17 @@ def test_aucun_fichier_env_n_est_versionne():
                             check=False)
     assert sortie.returncode == 0
     assert not [ligne for ligne in sortie.stdout.splitlines() if ligne.endswith("/.env") or ligne == ".env"]
+
+
+def test_le_double_facteur_peut_etre_suspendu_par_reglage(settings):
+    """DOUBLE_FACTEUR=0 (recette seulement) : un rôle à code entre avec son seul mot de passe.
+
+    Le défaut reste l'obligation : `test_noyau.py::test_double_facteur_exige_puis_active` le vérifie.
+    """
+    settings.ROLES_AVEC_CODE = set()
+    client = Client()
+    corps = {"courriel": "gestion@test.dj", "mot_de_passe": MDP}
+    assert client.post("/api/connexion", corps, format="json").status_code == 204
+    assert client.get("/api/moi").data["etape"] is None
+    assert client.get("/api/dons").status_code == 200
+
