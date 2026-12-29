@@ -1,0 +1,13 @@
+# Rien d'inutile n'est envoyé au constructeur (surtout pas node_modules ni les secrets).
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.env
+**/.env.*
+.amorcer.txt
+.git
+plan
+frontend/dist
+**/*.log
