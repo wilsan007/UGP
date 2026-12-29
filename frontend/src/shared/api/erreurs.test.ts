@@ -15,7 +15,7 @@ describe("messages d'erreur", () => {
 
   it.each([
     [0, "ERREUR_RESEAU", "injoignable"],
-    [500, "ERREUR_SERVEUR", "côté serveur"],
+    [500, "ERREUR_SERVEUR", "Quelque chose s'est mal passé"],
     [403, "CSRF_INVALIDE", "La page a expiré"],
   ])("traduit elle-même les pannes techniques (%i %s)", (statut, code, attendu) => {
     expect(dire(new ErreurApi(statut, code, "détail technique"))).toContain(attendu);

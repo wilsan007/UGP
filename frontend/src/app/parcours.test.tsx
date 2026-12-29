@@ -101,7 +101,7 @@ describe("connexion", () => {
     await titre("Connexion");
     m.serveur.panneServeur = true;
     await seConnecter();
-    expect(await screen.findByRole("alert")).toHaveTextContent("côté serveur");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Quelque chose s'est mal passé");
     expect(document.body).not.toHaveTextContent("boom");
   });
 

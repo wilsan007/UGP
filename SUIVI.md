@@ -69,7 +69,12 @@ d'un projet financé sur sources et les douze étapes du dossier avec dates limi
   533 tests d'interface, construction ; vu sur base jetable (accord enregistré, règle d'un don, paiement direct, 375 px)
 - [x] Fusionné dans `main` (30/12) : `0012` dépend de `0011`, la gestion centrale dépose la réponse du bailleur dans la
   famille « projet » (`non_objection`) ; chaîne des migrations en ligne : `0011` → `0012` → `0013` → `0014`
-- [ ] Jouer `0012` à `0014` sur `ugp-db` : données inchangées attendues, sauvegarde d'abord
+- [x] `0012` à `0014` jouées sur `ugp-db` (30/12) : données inchangées (8 projets, 86 documents, 70 décaissements, 1 827
+  lignes d'audit), `migrate --check` juste ; sauvegarde d'avant :
+  `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0012.dump`
+- [x] Tableau dynamique réparé (30/12) : il répondait « Une erreur est survenue côté serveur » parce que le code fusionné
+  lit `projet_don.avis_ptba` (0014), `projet.reprise_motif` (0013) et `avis_bailleur` (0012), absents de la base de
+  développement. Vérifié par requêtes : `/api/projets`, `/api/notifications` en 200
 - [ ] Coder le lot 18 : sur accord, après le lot 16
 
 **Élargissement au cycle complet d'un financement** (requête → ratification → unité de gestion → marchés →
@@ -135,24 +140,19 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 02:16.
+Dernier changement relevé le 30/12/2026 à 02:35.
 
 - Branche : `main`
-- Dernier commit : `d84f17e` du 30/12 02:13, PTBA : Gantt des activités trimestre par trimestre ; tableau dynamique : colonnes à cocher et regroupement par ministère ou étape
-- Fichiers non commités : 11
+- Dernier commit : `ea1ae3b` du 30/12 02:16, Tâches : le plan d'un projet tiré du PTBA, groupé par année comme dans Compta
+- Fichiers non commités : 4
 - Dernière migration : `0014_avis_ptba.py`
 - Fichiers de tests : 35 serveur, 42 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 02:09 `backend/tests/test_taches.py`
-- 30/12 02:08 `frontend/src/ecrans/suivi/suivi.test.tsx`
-- 30/12 02:08 `frontend/src/test/taches.ts`
-- 30/12 02:08 `frontend/src/test/monter.tsx`
-- 30/12 02:07 `frontend/src/ecrans/suivi/suivi.css`
-- 30/12 02:06 `frontend/src/ecrans/suivi/SuiviTaches.tsx`
-- 30/12 02:06 `frontend/src/ecrans/suivi/PlanDuPtba.tsx`
-- 30/12 02:06 `frontend/src/ecrans/suivi/donnees.ts`
+- 30/12 02:35 `frontend/src/app/parcours.test.tsx`
+- 30/12 02:35 `frontend/src/shared/api/erreurs.test.ts`
+- 30/12 02:34 `frontend/src/i18n/fr.json`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
