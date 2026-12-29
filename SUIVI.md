@@ -8,14 +8,17 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
-**Documents protégés et tableau de bord en trois temps** (30/12, demande du responsable du projet ; copie de travail
-`.claude/worktrees/documents`, branche `lot-14c-documents`, migration `0011`, non commité ; le travail non commité du
-dossier principal y est repris, déjà indexé : `git diff` ne montre donc que cette tâche) :
-- [ ] Une table par famille de documents (convention, bailleur, partenariat, PTBA, décaissement, TDR, DAO, projet), RLS propre
-- [ ] API : dépôt et lecture selon la famille, documents d'un projet avec ceux de ses financements
-- [ ] Besoin émis par un ministère ; part rendue par un projet clos (« réalloué »)
-- [ ] Tableau de bord : à venir, en cours, clos ; accès aux documents depuis chaque ligne
-- [ ] Tests, vérification à l'écran, plan amendé
+**Documents protégés et tableau de bord en trois temps** (30/12, demande du responsable du projet, lot 14 ter ; copie de travail
+`.claude/worktrees/documents`, branche `lot-14c-documents`, migration `0011` à la suite de `0010`) : codé, vérifié, commité et fusionné dans
+`lot-14-dossiers` (30/12).
+- [x] Une table par famille de documents (convention, bailleur, partenariat, PTBA, décaissement, TDR, DAO, projet), RLS propre
+- [x] API : dépôt et lecture selon la famille, documents d'un projet avec ceux de ses financements
+- [x] Besoin émis par un ministère ; part rendue par un projet clos (« réalloué »)
+- [x] Tableau de bord : à venir, en cours, clos ; accès aux documents depuis chaque ligne
+- [x] Tests (420 serveur, 526 interface), `verifier.sh`, construction ; vu sur base jetable, clair, sombre, 375 px ; plan amendé
+- [x] `0011` jouée sur `ugp-db` (30/12) : les 86 documents sont rangés, données inchangées ; sauvegarde d'avant, restauration essayée :
+  `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0011.dump`. Démonstration non rechargée : ni TDR, ni DAO, ni projet clos
+- [ ] Donner un ministère aux 4 besoins déjà saisis (ils sont « nationaux », invisibles des ministères)
 
 **Indicateurs calculés sur les activités planifiées** (29/12, demande du responsable du projet ; session distincte
 de celle du lot 14, migration `0008`) : l'avancement était saisi à la main et la démonstration calait la dépense dessus.
@@ -34,6 +37,10 @@ de celle du lot 14, migration `0008`) : l'avancement était saisi à la main et 
 d'un projet financé sur sources et les douze étapes du dossier avec dates limites (migration `0010`).
 - [x] Fusionné dans `lot-14-dossiers` (30/12) : `0009` suit `0008`. `0009` et `0010` jouées sur `ugp-db` (30/12), données inchangées ;
   sauvegarde d'avant : `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0009.dump`. La démonstration n'a pas été rechargée : aucune tâche
+
+**Lot 15, conditions de l'accord et mise en place du projet** (30/12 ; copie `.claude/worktrees/suivi-taches`, branche
+`lot-14b-suivi-taches`, **migration `0013`**, car `0011` et `0012` sont prises) : codé, vérifié et commité là-bas ;
+  puis avis sur le PTBA (comité, bailleur, 15 novembre), **migration `0014`**, codé, vérifié et commité
 
 **Personnel, charge, tâches et vues** (30/12, demande du responsable du projet) : [ANALYSE_PERSONNEL_TACHES.md](ANALYSE_PERSONNEL_TACHES.md).
 - [x] Comparer UGP, Compta, TOMOTO et Wadashaqayn ; liste des éléments à reprendre, aucun code
@@ -106,18 +113,17 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 00:31.
+Dernier changement relevé le 30/12/2026 à 01:14.
 
 - Branche : `lot-14-dossiers`
-- Dernier commit : `79c99c0` du 30/12 00:30, Fusion du suivi des tâches et des douze étapes du dossier avec l'avancement calculé
-- Fichiers non commités : 4
-- Dernière migration : `0010_dossier_etapes.py`
-- Fichiers de tests : 30 serveur, 40 interface
+- Dernier commit : `5d6555e` du 30/12 00:53, Lot 14 ter : une table par famille de documents, tableau de bord en trois temps
+- Fichiers non commités : 2
+- Dernière migration : `0011_documents.py`
+- Fichiers de tests : 32 serveur, 40 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 00:02 `frontend/tsconfig.tsbuildinfo`
-- 29/12 18:05 `backend/0`
+- 30/12 01:13 `.gitignore`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
@@ -140,6 +146,10 @@ réponse de Claude se termine, est interrompue ou échoue. Ne pas le modifier à
 | 10 | Tableau de bord, « À faire », rapport imprimé, exports | commité | commité |
 | 11 | Durcissement, [SECURITE.md](SECURITE.md), `infra/nginx.conf` | commité | preuves à compléter |
 | 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | commité | commité |
+
+**Dépôt et intégration continue** (30/12) : aucun remote n'existait ; dépôt GitHub `wilsan007/UGP` (privé) créé,
+`origin` ajouté, toutes les branches poussées. `.github/workflows/ci.yml` s'exécute donc à chaque poussée :
+base (SQL), noyau Django, interface (types, lint, tests, construction) et secrets (gitleaks).
 
 Fait après le lot 11, commité le 29/12 :
 

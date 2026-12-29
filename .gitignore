@@ -16,6 +16,7 @@ __pycache__/
 # Interface
 node_modules/
 dist/
+*.tsbuildinfo
 
 # Fichiers joints et sauvegardes locales
 fichiers/
@@ -25,3 +26,6 @@ fichiers/
 # Système
 .DS_Store
 .gstack/
+
+# Réglages locaux de Claude : chemins absolus de cette machine, non partagés.
+.claude/launch.json
