@@ -32,7 +32,7 @@ import "./projets.css";
 
 const ONGLETS = ["financements", "mise_en_place", "composantes", "jalons", "suivi", "mises_a_jour", "documents"] as const;
 /** Ce qui se joint à un projet ; la convention et ses avenants se joignent au don. */
-const PIECES = ["preuve", "facture", "pv_reception", "ptba", "rapport", "autre"] as const;
+const PIECES = ["preuve", "ptba", "tdr", "dao", "facture", "pv_reception", "rapport", "autre"] as const;
 
 /** Les gestes offerts dans chaque état (plan, §7.1), et l'état où chacun mène. */
 const GESTES = { suspendre: "suspendu", reprendre: "actif", clore: "clos", annuler: "annule" } as const;
@@ -61,7 +61,7 @@ export function FicheProjet() {
 
 function Fiche({ projet }: { projet: Projet }) {
   const { t, i18n } = useTranslation();
-  const { ecrit, saisit } = useDroitsProjets();
+  const { ecrit, saisit, engage } = useDroitsProjets();
   const { suit } = useDroitsTaches();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "financements");
@@ -177,9 +177,10 @@ function Fiche({ projet }: { projet: Projet }) {
           {onglet === "mises_a_jour" && <OngletMisesAJour projet={projet} />}
           {onglet === "documents" && (
             <Pieces
-              filtre={`projet=${projet.id}`}
+              filtre={`dossier_projet=${projet.id}`}
               rattachement={{ projet_id: projet.id }}
-              types={PIECES}
+              types={engage(projet) ? [...PIECES, "convention_partenaire"] : PIECES}
+              parFamille
               type="preuve"
               ecrit={saisit(projet)}
               vide={saisit(projet) ? t("document.vide_projet") : t("document.vide")}

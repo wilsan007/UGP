@@ -2,6 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { messageErreur } from "../../shared/api/erreurs";
+import { dejaChoisi } from "../../shared/formulaire/dejaChoisi";
 import { Formulaire } from "../../shared/formulaire/Formulaire";
 import { useSaisie } from "../../shared/formulaire/useSaisie";
 import { Info } from "../../shared/gabarits/ChargerFiche";
@@ -93,6 +94,9 @@ function Fiche({ domaine }: { domaine: Domaine }) {
               besoin
                 ? {
                     intitule: besoin.intitule,
+                    ...(besoin.entite_id && besoin.entite_nom
+                      ? { entite_id: dejaChoisi(besoin.entite_id, besoin.entite_nom) }
+                      : {}),
                     montant: pourSaisie(besoin.montant, i18n.language),
                     annee_debut: String(besoin.annee_debut),
                     annee_fin: String(besoin.annee_fin),
@@ -124,6 +128,7 @@ function Fiche({ domaine }: { domaine: Domaine }) {
           vide={t("besoin.aucun_besoin")}
           colonnes={[
             { cle: "intitule", titre: t("besoin.intitule"), cellule: (b) => b.intitule },
+            { cle: "entite", titre: t("besoin.ministere"), cellule: (b) => b.entite_nom ?? t("besoin.national") },
             { cle: "periode", titre: t("besoin.periode"), cellule: (b) => `${b.annee_debut}–${b.annee_fin}` },
             { cle: "source", titre: t("besoin.source"), cellule: (b) => b.source },
             { cle: "montant", titre: t("besoin.besoin"), montant: true, cellule: (b) => argent(b.montant) },

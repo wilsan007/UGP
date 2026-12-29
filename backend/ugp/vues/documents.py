@@ -18,19 +18,42 @@ from ..acces import SessionComplete, roles
 from ..contexte import verrou_differe, verrouiller_ecriture
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Decaissement, Document, DonVue, Dossier, Projet, Ptba, PtbaAvis, Tache, TacheEvenement
+from ..models import (
+    Decaissement,
+    Document,
+    DocumentVue,
+    DonVue,
+    Dossier,
+    Projet,
+    ProjetDonVue,
+    Ptba,
+    PtbaAvis,
+    Tache,
+    TacheEvenement,
+)
 
 GESTION = roles("gestionnaire", centrale=True)
 TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre",
-         "requete", "evaluation", "approbation", "texte_officiel", "avis_juridique", "entree_vigueur"]
+         "requete", "evaluation", "approbation", "texte_officiel", "avis_juridique", "entree_vigueur",
+         "correspondance", "convention_partenaire", "tdr", "dao"]
+DE_PROJET = {"convention_partenaire", "tdr", "dao"}  # sans projet, ils ne disent rien
+# Une table par famille, avec ses droits (migration 0011). La base range chaque pièce d'après son type.
+FAMILLES = ["convention", "bailleur", "partenariat", "ptba", "tdr", "dao", "decaissement", "projet"]
 SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
 class DocumentLecture(serializers.ModelSerializer):
     class Meta:
-        model = Document
-        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "tache_id", "ptba_id",
-                  "type", "nom", "mime", "taille", "sha256"]
+        model = DocumentVue
+        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "tache_id", "famille",
+                  "type", "nom", "mime", "taille", "sha256", "depose_le"]
+
+
+def du_projet(projet_id):
+    """Les pièces d'un projet ET celles de ses financements : ses dons, et les dossiers dont ils sont nés."""
+    parts = list(ProjetDonVue.objects.filter(projet_id=projet_id))
+    return (Q(projet_id=projet_id) | Q(don_id__in=[p.don_id for p in parts])
+            | Q(dossier_id__in=[p.dossier_id for p in parts if p.dossier_id]))
 
 
 def _uuid(valeur):
@@ -46,19 +69,22 @@ def _uuid(valeur):
 @parser_classes([MultiPartParser])
 def documents(request):
     if request.method == "GET":
-        requete = Document.objects.all()
+        requete = DocumentVue.objects.all()
         if request.query_params.get("don"):  # ses pièces, et celles du dossier dont il est né
             don = DonVue.objects.filter(pk=_uuid(request.query_params["don"])).first()
             requete = requete.filter(Q(don_id=don.id) | Q(dossier_id=don.dossier_id, dossier_id__isnull=False)
                                      if don else Q(pk__in=[]))
+        if request.query_params.get("dossier_projet"):
+            requete = requete.filter(du_projet(_uuid(request.query_params["dossier_projet"])))
         for parametre, champ in (("projet", "projet_id"), ("decaissement", "decaissement_id"),
                                  ("dossier", "dossier_id"), ("tache", "tache_id")):
             if request.query_params.get(parametre):
                 requete = requete.filter(**{champ: _uuid(request.query_params[parametre])})
         if request.query_params.get("type"):
             requete = requete.filter(type=request.query_params["type"])
-        tris = {"nom": "nom", "type": "type"}
-        return Response(lister(request, requete, DocumentLecture, tris, ("nom",)))
+        tris = {"nom": "nom", "type": "type", "famille": ["famille", "type", "nom"], "depose_le": "-depose_le"}
+        return Response(lister(request, requete, DocumentLecture, tris, ("nom",),
+                               filtres={"famille": ("choix", "famille", FAMILLES)}))
     return _deposer(request)
 
 
@@ -81,7 +107,7 @@ def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id, ptba=
     projet = get_object_or_404(Projet, pk=projet_id)  # pièces d'un projet : saisie de l'entité qui le mène
     centrale = request.user.role == "gestionnaire" and request.user.est_centrale
     if not (ptba and centrale) and not (request.user.role in SAISIE and request.user.entite_id == projet.entite_id):
-        return None, erreur(403, "ACCES_REFUSE")
+        return None, erreur(403, "ACCES_REFUSE")  # le reste (un partenariat, par exemple) est jugé par la base
     if decaissement_id and get_object_or_404(Decaissement, pk=decaissement_id).projet_id != projet.id:
         raise serializers.ValidationError({"decaissement_id": ["Ce décaissement n'est pas du projet."]})
     return (projet.org_id, projet.entite_id), None
@@ -110,6 +136,8 @@ def _deposer(request):
         avis.is_valid(raise_exception=True)
     if [bool(don_id), bool(projet_id), bool(dossier_id)].count(True) != 1:
         raise serializers.ValidationError({"projet_id": ["Joignez le document à un dossier, un don ou un projet."]})
+    if type_document in DE_PROJET and not projet_id:
+        raise serializers.ValidationError({"type": ["Ce type de document se joint à un projet."]})
     fichier = request.FILES.get("fichier")
     if fichier is None:
         raise serializers.ValidationError({"fichier": ["Aucun fichier reçu."]})
@@ -155,7 +183,7 @@ def _deposer(request):
     except DatabaseError:
         fichiers.effacer(id_document)  # une transaction refusée ne laisse pas de fichier orphelin
         raise
-    return Response(DocumentLecture(doc).data, 201)
+    return Response(DocumentLecture(DocumentVue.objects.get(pk=doc.id)).data, 201)
 
 
 @api_view(["GET"])

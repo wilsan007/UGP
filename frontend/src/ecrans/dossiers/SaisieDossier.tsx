@@ -2,14 +2,13 @@ import { useTranslation } from "react-i18next";
 
 import { Formulaire } from "../../shared/formulaire/Formulaire";
 import type { ChampSaisie } from "../../shared/formulaire/Formulaire";
+import { dejaChoisi } from "../../shared/formulaire/dejaChoisi";
 import { pourSaisie } from "../../shared/money/montant";
 import type { Donateur } from "../dons/donnees";
 import { useDevises } from "../dons/donnees";
 import { optionReference } from "../projets/SaisieProjet";
 import type { Dossier } from "./donnees";
 import { NATURES } from "./donnees";
-
-const dejaChoisi = (id: string, libelle: string) => ({ texte: libelle, choix: { id, code: id, libelle } });
 
 /** La demande de financement. Elle se corrige jusqu'à la signature ; prêt ou don se décide une fois. */
 export function SaisieDossier({ dossier, onEnregistre, onFermer }: { dossier?: Dossier; onEnregistre: (d: Dossier) => void; onFermer: () => void }) {

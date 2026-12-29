@@ -152,11 +152,13 @@ def test_un_don_signe_se_repartit_avant_l_entree_en_vigueur(gestion, sante, deci
     assert don in [str(x["id"]) for x in gestion.get("/api/dons?actif=1").data["lignes"]]
     ouvrir("gestion@test.dj")
     acquis = {x.id: x.acquis for x in DomaineVue.objects.all()}
+    en_cours = gestion.get("/api/tableau-de-bord").data["en_cours"]
     r = gestion.post(f"/api/projets/{P_SANTE}/allocations",
                      {"id": str(uuid.uuid4()), "don_id": don, "montant_alloue": "20.00"}, format="json")
     assert r.status_code == 201, r.data
     ouvrir("gestion@test.dj")
     assert {x.id: x.acquis for x in DomaineVue.objects.all()} == acquis  # signé n'est pas encore acquis
+    assert gestion.get("/api/tableau-de-bord").data["en_cours"] == en_cours
     p = soumettre(sante, don=don)
     assert decider(decideur, p).status_code == 200
     # le dossier ne tombe pas sous un plan qui compte dessus

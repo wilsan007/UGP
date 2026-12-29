@@ -19,7 +19,7 @@ MODELES = ["Devise", "Organisation", "Entite", "Utilisateur", "Domaine", "Besoin
            "Signature", "Derogation", "Document", "Notification", "JournalAudit", "Dossier",
            "DossierEvenement", "Tache", "TacheEvenement", "ProjetMembre", "CompteProjet", "PtbaAvis",
            "Composante", "ComposanteVue",
-           "UtilisateurVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue"]
+           "UtilisateurVue", "DocumentVue", "ProjetDonVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue"]
 
 
 class SerialiseurDon(serializers.ModelSerializer):

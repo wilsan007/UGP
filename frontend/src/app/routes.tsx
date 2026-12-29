@@ -130,7 +130,7 @@ const tauxDeChange = createRoute({ getParentRoute: () => protege, path: "/besoin
 const ficheDomaine = createRoute({ getParentRoute: () => protege, path: "/besoins/$id", beforeLoad: garde("/besoins"), component: FicheDomaine });
 const administration = createRoute({ getParentRoute: () => protege, path: "/administration", validateSearch: validerVue, beforeLoad: garde("/administration"), component: Administration });
 const notifications = createRoute({ getParentRoute: () => protege, path: "/notifications", component: Notifications });
-const tableau = createRoute({ getParentRoute: () => protege, path: "/tableau-de-bord", component: TableauDeBord });
+const tableau = createRoute({ getParentRoute: () => protege, path: "/tableau-de-bord", validateSearch: validerVue, component: TableauDeBord });
 const synthese = createRoute({ getParentRoute: () => protege, path: "/tableau-de-bord/rapport", component: RapportDeSynthese });
 const dons = createRoute({ getParentRoute: () => protege, path: "/dons", validateSearch: validerRecherche, component: Dons });
 const dossiers = createRoute({ getParentRoute: () => protege, path: "/dons/dossiers", validateSearch: validerRecherche, component: Dossiers });

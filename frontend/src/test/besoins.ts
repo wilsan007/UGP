@@ -16,7 +16,7 @@ export const listesBesoins = (autres: FauxServeur["listes"] = {}): FauxServeur["
   "/devises": () => ({ corps: { reference: "DJF", lignes: [{ code: "DJF", nom: "Franc", decimales: 0 }, { code: "USD", nom: "Dollar", decimales: 2 }] } }),
   "/domaines/besoins": () => ({ corps: DOMAINES }),
   "/besoins": () => ({
-    corps: { total: 1, lignes: [{ id: "b1", domaine_id: PROJET.domaine_id, annee_debut: 2027, annee_fin: 2029, intitule: "Plan eau", source: "Fictif", montant: "900000000.00", actif: true }] },
+    corps: { total: 1, lignes: [{ id: "b1", domaine_id: PROJET.domaine_id, entite_id: null, entite_nom: null, annee_debut: 2027, annee_fin: 2029, intitule: "Plan eau", source: "Fictif", montant: "900000000.00", actif: true }] },
   }),
   "/taux": () => ({ corps: { total: 1, lignes: [{ id: "t1", devise: "USD", date_taux: "2026-01-01", taux: "177.7210000000", source: "Banque (fictif)" }] } }),
   ...autres,

@@ -136,6 +136,8 @@ CREATE TRIGGER zz_audit AFTER INSERT OR UPDATE OR DELETE ON ptba_avis FOR EACH R
 -- La pièce est du projet, mais la réponse du bailleur est déposée par la centrale.
 CREATE POLICY creer_avis_ptba ON document FOR INSERT WITH CHECK
   (ptba_id IS NOT NULL AND depose_par=app_user() AND app_gere(org_id) AND app_role()='gestionnaire');
+-- Sa famille aussi (12_documents.sql). Le registre a déjà jugé : la centrale n'y inscrit une pièce de PTBA qu'avec un avis.
+CREATE POLICY creer_avis_ptba ON document_ptba FOR INSERT WITH CHECK (app_gere(org_id) AND app_role()='gestionnaire');
 
 REVOKE EXECUTE ON FUNCTION ptba_avis_attendus(uuid), regle_ptba_avis(), garde_piece_ptba(), garde_avis_ptba(),
   garde_don_reparti() FROM PUBLIC;

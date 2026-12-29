@@ -211,6 +211,8 @@ export function useDroitsProjets() {
     ecrit: centrale && aRole(moi, "gestionnaire"),
     /** Jalons et pièces : ceux qui mènent le projet. */
     saisit: (projet: Pick<Projet, "entite_id">) => moi?.entite_id === projet.entite_id && aRole(moi, "gestionnaire", "responsable_entite", "point_focal"),
+    /** Une convention avec un partenaire engage l'entité : son responsable la dépose. */
+    engage: (projet: Pick<Projet, "entite_id">) => moi?.entite_id === projet.entite_id && aRole(moi, "gestionnaire", "responsable_entite"),
   };
 }
 

@@ -41,10 +41,10 @@ def paye_plus_que_realise(activite):
             and activite.taux_depense - activite.realise >= SEUIL_ECART_DEPENSE_REALISE)
 
 
-def charger(projets, aujourdhui=None, dons=None, rapports=None):
+def charger(projets, aujourdhui=None, dons=None, rapports=None, allocations=None):
     """Ce dont `feu` a besoin pour toute une liste de projets : une requête par table, pas par projet.
 
-    `dons` : {don_id: DonVue} déjà lu ; `rapports` : lignes déjà lues (le tableau de bord les a chargées).
+    `dons` : {don_id: DonVue} déjà lu ; `rapports`, `allocations` : lignes déjà lues par le tableau de bord.
     """
     jour = aujourdhui or date.today()
     identifiants = [projet.id for projet in projets]
@@ -63,7 +63,8 @@ def charger(projets, aujourdhui=None, dons=None, rapports=None):
     else:
         valides = {r.projet_id for r in rapports
                    if r.statut == "valide" and r.annee == annee and r.trimestre == trimestre}
-    allocations = list(ProjetDon.objects.filter(projet_id__in=identifiants))
+    if allocations is None:
+        allocations = list(ProjetDon.objects.filter(projet_id__in=identifiants))
     if dons is None:
         dons = {don.id: don for don in DonVue.objects.filter(
             id__in=[allocation.don_id for allocation in allocations], statut__in=["actif", "suspendu"])}

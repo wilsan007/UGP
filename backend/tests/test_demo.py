@@ -7,7 +7,20 @@ from django.db import connection
 
 from ugp.feu import trimestre_attendu
 from ugp.management.commands import donnees_demo
-from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, PtbaAvis, Rapport, Tache
+from ugp.models import (
+    ActiviteVue,
+    Decaissement,
+    DocumentVue,
+    Don,
+    Dossier,
+    ProjetDonVue,
+    ProjetVue,
+    Ptba,
+    PtbaAvis,
+    Rapport,
+    Tache,
+)
+from ugp.vues.documents import FAMILLES
 from ugp.vues.dossiers import ETAPES
 
 
@@ -36,8 +49,12 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     assert Decaissement.objects.filter(statut="paye").count() >= 8
     assert not Decaissement.objects.filter(paye_le__gt=jour).exists()  # rien n'est payé dans le futur
     _, annee, _ = trimestre_attendu(jour)
-    plans = Ptba.objects.filter(statut="approuve", annee__lte=annee)
-    assert Rapport.objects.filter(statut="valide").count() == plans.count() >= 8
+    clos = ProjetVue.objects.get(statut="clos")  # il a sa propre histoire : obtenu, dépensé, rendu
+    part = ProjetDonVue.objects.get(projet_id=clos.id)
+    assert (part.mobilise, part.paye, part.rendu, clos.taux_physique > 90) == (400_000, 340_000, 50_000, True)
+    assert set(DocumentVue.objects.values_list("famille", flat=True)) == set(FAMILLES)
+    plans = Ptba.objects.filter(statut="approuve", annee__lte=annee).exclude(projet_id=clos.id)
+    assert Rapport.objects.filter(statut="valide").exclude(projet_id=clos.id).count() == plans.count() >= 8
     # l'avancement se calcule sur les activités, la dépense sur l'argent : ils ne sont pas copiés l'un de l'autre
     projets = list(ProjetVue.objects.all())
     assert all(p.activites > 0 and p.activites_sans_composante == 0 for p in projets)

@@ -16,7 +16,7 @@ const ouvrir = async (tableau: Tableau = TABLEAU, chemin = "/tableau-de-bord") =
     connecteComme: "amina",
     listes: { "/tableau-de-bord": () => ({ corps: tableau }) },
   });
-  await screen.findByRole("heading", { level: 2, name: "Projets" });
+  await screen.findByRole("heading", { level: 2, name: "Montants" });
   return m;
 };
 const net = (texte: string | null | undefined) => (texte ?? "").replace(/\s/g, " ");
@@ -59,7 +59,7 @@ describe("les chiffres", () => {
     const zone = screen.getByRole("region", { name: "Montants" });
     expect(net(zone.textContent)).toContain("Accordé1 000,00USDAu total 177 721,00DJF");
     expect(net(zone.textContent)).toContain("Reste à recevoir400,00USD");
-    expect(net(screen.getByTestId("projet").textContent)).toContain("CritiqueJalon « Livraison » en retard de 900 jours.35,0 %1 sur 4 Activités terminées7,2 %");
+    expect(net(screen.getByTestId("projet").textContent)).toContain("CritiqueJalon « Livraison » en retard de 900 jours.900,00USD250,00USD7,2 %35,0 %1 sur 4 Activités terminées");
     expect(screen.getByText("Banque fictive").closest("li")?.querySelector<HTMLElement>(".tableau__jauge > span")?.style.inlineSize).toBe("100%");
     expect(screen.getByText("Fonds fictif").closest("li")?.querySelector<HTMLElement>(".tableau__jauge > span")?.style.inlineSize).toBe("25%");
     expect(net(screen.getByText("Sans taux").closest("li")?.textContent)).toContain("Taux de change manquant");
@@ -69,7 +69,7 @@ describe("les chiffres", () => {
   });
 
   it("un taux manquant se dit : aucun total, jamais un zéro", async () => {
-    await ouvrir({ ...TABLEAU, total_converti: null });
+    await ouvrir({ ...TABLEAU, total_converti: null, en_cours: { ...TABLEAU.en_cours, total_converti: null } });
     expect(screen.getByText(/il n'y a pas de total converti/)).toBeInTheDocument();
     expect(screen.queryByText(/Au total/)).not.toBeInTheDocument();
   });
@@ -84,6 +84,53 @@ describe("les chiffres", () => {
     const zone = screen.getByRole("region", { name: "Montants" });
     await userEvent.click(within(zone).getByText("Taux de change appliqués"));
     expect(within(zone).getByText("1 USD = 177.721 DJF (taux du 01/01/2026)")).toBeInTheDocument();
+  });
+});
+
+describe("les trois temps", () => {
+  const CLOS = {
+    ...TABLEAU.projets[0]!,
+    id: "clos-1",
+    code: "P-0",
+    intitule: "Dispensaires",
+    statut: "clos" as const,
+    montants: [{ devise: "USD", mobilise: "400.00", decaisse: "340.00", realloue: "50.00", reste: "10.00" }],
+  };
+  const COMPLET: Tableau = { ...TABLEAU, projets: [...TABLEAU.projets, CLOS], clos: { chiffres: CLOS.montants, total_converti: null } };
+
+  it("à venir : ce qui est mobilisé et reste à mobiliser, qui demande quoi, et ses documents", async () => {
+    const m = await ouvrir(COMPLET);
+    await userEvent.click(screen.getByRole("tab", { name: "À venir" }));
+    expect(net((await screen.findByTestId("couverture")).textContent)).toBe("Eau900 000,00DJF300 000,00DJF600 000,00DJF33,3 %");
+    const [eau, national] = screen.getAllByTestId("ministeres");
+    expect(net(eau?.textContent)).toContain("Taux de change manquant"); // un prêt sans taux : jamais zéro
+    expect(net(national?.textContent)).toContain("Besoin national2 · 50 000,00DJF");
+    expect(screen.getByRole("link", { name: "FIN-1 — Forages" })).toHaveAttribute("href", "/dons/dossiers/dos-1");
+    expect(screen.getByRole("link", { name: "Documents de FIN-1 (2)" })).toHaveAttribute("href", "/dons/dossiers/dos-1?vue=documents");
+    expect(screen.queryByTestId("projet")).not.toBeInTheDocument();
+    expect(await violations(m.rendu.container)).toEqual([]);
+  });
+
+  it("en cours : mobilisé, reçu, décaissé, sans les projets clos", async () => {
+    await ouvrir(COMPLET);
+    expect(screen.getAllByTestId("projet")).toHaveLength(1);
+    expect(net(screen.getByTestId("bilan").textContent)).toContain("Reçu600,00USDAu total 106 632,60DJF");
+    expect(screen.getByRole("link", { name: "Documents de P-1 (3)" })).toHaveAttribute("href", `/projets/${PROJET.id}?vue=documents`);
+  });
+
+  it("clos : mobilisé, décaissé, réalloué et ce qui reste à réallouer", async () => {
+    const m = await ouvrir(COMPLET, "/tableau-de-bord?vue=clos");
+    expect(net((await screen.findByTestId("clos-projets")).textContent)).toContain("400,00USD340,00USD50,00USD10,00USD");
+    expect(net(screen.getByTestId("bilan").textContent)).toContain("Réalloué50,00USDTaux de change manquant");
+    expect(screen.queryByTestId("projet")).not.toBeInTheDocument();
+    expect(await violations(m.rendu.container)).toEqual([]);
+  });
+
+  it("le rapport imprimé montre les trois à la suite", async () => {
+    await ouvrir(COMPLET, "/tableau-de-bord/rapport");
+    for (const nom of ["À venir", "En cours", "Clos"]) expect(screen.getByRole("heading", { level: 2, name: nom })).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.getByTestId("clos-projets")).toBeInTheDocument();
   });
 });
 
