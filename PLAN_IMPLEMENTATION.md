@@ -364,6 +364,15 @@ Règles tranchées après les écrans (migration `0006_regles_decidees`) :
 
 L'ordre des étapes 5 et 6 reste à confirmer (§15).
 
+### 7.2 ter Suivi des tâches
+
+- Une tâche se rattache à un projet (et, au besoin, à une activité du PTBA) **ou** à un dossier de financement. Elle a un responsable, une échéance et, si on l'écrit, le document attendu.
+- États : à faire, en cours, à corriger, **faite**, annulée. Ils se déduisent des événements : échange, faite, renvoyée, annulée. L'historique est en ajout seul.
+- **Une tâche n'est faite que si un document a été déposé pour elle.** La base refuse sinon (`PREUVE_ABSENTE`). À l'écran, déposer le document et terminer sont un seul geste.
+- Renvoyer pour correction revient à la gestion centrale, au décideur ou au responsable du ministère, avec un motif. Le document renvoyé reste lisible mais ne prouve plus rien : il en faut un nouveau.
+- La preuve d'une tâche de projet est déposée par le ministère qui le mène ; celle d'un dossier, par la gestion centrale.
+- Le suivi **ne change aucun chiffre** : ni l'avancement, ni le feu, ni les montants.
+
 ### 7.3 Signature
 
 1. À la soumission, la base copie le circuit et calcule une **empreinte** SHA-256 du contenu et des pièces.
@@ -413,6 +422,7 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | PTBA de l'année absent | Ministère, gestionnaires | `PTBA:<projet>:<année>` |
 | Signature en attente depuis 3 jours | Signataire de l'étape | `SIGN:<demande>:<rang>` |
 | Dossier sans événement depuis 30 jours | Gestionnaires | `DOSS:<dossier>:<événement>` |
+| Tâche en retard, ou renvoyée | Celui chez qui elle attend ; la centrale si c'est au-dehors | `TACHE:<tâche>:<motif>:<événement>` |
 
 La commande `alertes` parcourt les comptes actifs. Pour chacun : une transaction, `ouvrir(utilisateur.pk)`, puis insertion de **ses** alertes avec `ON CONFLICT DO NOTHING`. Chacun ne peut ainsi recevoir que ce qu'il a le droit de voir. Modèle dans [test_noyau.py](plan/noyau/tests/test_noyau.py).
 
@@ -433,6 +443,8 @@ Tout est sous `/api`, en JSON, avec session par cookie et jeton CSRF. Tout est f
 | `/versements/<id>/reception` | POST | gestionnaire | date, montant, référence |
 | `/dossiers`, `/dossiers/<id>` | GET, POST, PATCH | gestionnaire pour écrire | lot 14 ; filtres nature, étape, chez qui |
 | `/dossiers/<id>/evenements` | GET, POST | gestionnaire | lot 14 ; ajout seul |
+| `/taches`, `/taches/<id>`, `/taches/bilan`, `/taches/activites` | GET, POST, PATCH | saisie de l'entité, gestionnaire central | lot 14 bis ; filtres état, chez qui, retard |
+| `/taches/<id>/evenements` | GET, POST | idem, et décideur pour renvoyer | lot 14 bis ; ajout seul |
 | `/donateurs`, `/domaines`, `/entites`, `/taux`, `/besoins` | GET, POST, PATCH | selon §5 | `/taux` : pas de PATCH |
 | `/projets`, `/projets/<id>` | GET, POST, PATCH | gestionnaire pour écrire | |
 | `/projets/<id>/allocations`, `/jalons` | GET, POST, PATCH | gestionnaire ; jalons : ministère | |
@@ -788,6 +800,10 @@ Voir §13, avec de vrais agents de l'administration et des données fictives.
 **Tests :** étape sautée ; étape « non requise » sans motif ; date future ; pièce absente ; événement modifié ou supprimé ; don activé avant l'entrée en vigueur ; prêt qui tente de créer un don ; second don sur un dossier ; ministère qui ne voit que ses dossiers ; dons existants inchangés après la migration.
 
 **Fini quand :** un dossier de don va de la requête à l'entrée en vigueur avec un aller-retour, son don s'active, et un prêt suit le même chemin sans apparaître dans aucun total des dons.
+
+### Lot 14 bis — Suivi des tâches
+
+Demandé le 29/12/2026, d'après la gestion de projet de compta (`803_pm_preuve_obligatoire_action.sql`). Migration `0009` : `tache`, `tache_evenement`, `document.tache_id`. Écran : onglet « Suivi des tâches » sur Projets, sur la fiche d'un projet et sur celle d'un dossier. Ne sont pas repris : kanban, messagerie, minuteur, sous-tâches. **Fini quand :** la base refuse une tâche faite sans document, même en SQL direct.
 
 ### Lot 15 — Mise en place du projet
 

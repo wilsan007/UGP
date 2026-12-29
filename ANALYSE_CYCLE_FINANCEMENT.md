@@ -81,6 +81,9 @@ Ses fichiers ne se copient pas dans UGP. On reprend la règle et on réécrit l'
 **Ne pas prendre** : kanban, chat, carte mentale, minuteur, paie, congés. L'administration centrale suit des
 projets, elle ne gère pas les tâches quotidiennes des unités.
 
+**Révisé le 29/12/2026, à la demande du responsable du projet :** le suivi des tâches est repris, avec la preuve
+obligatoire (lot 14 bis). Kanban, chat, carte mentale et minuteur restent écartés.
+
 ### Pourquoi « importer » n'est pas « copier »
 
 Dans UGP les règles vivent dans PostgreSQL et chaque ministère ne voit que ses lignes. Dans TOMOTO elles vivent

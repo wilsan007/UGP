@@ -22,6 +22,7 @@ import { Dons } from "../ecrans/dons/Dons";
 import { FicheDon } from "../ecrans/dons/FicheDon";
 import { MiseAJourTrimestrielle } from "../ecrans/projets/MiseAJourTrimestrielle";
 import { FicheProjet } from "../ecrans/projets/FicheProjet";
+import { FicheTache } from "../ecrans/suivi/FicheTache";
 import { Projets } from "../ecrans/projets/Projets";
 import type { RecherchePtba } from "../ecrans/ptba/donnees";
 import { EcranPtba } from "../ecrans/ptba/EcranPtba";
@@ -138,6 +139,7 @@ const donateurs = createRoute({ getParentRoute: () => protege, path: "/dons/dona
 const ficheDon = createRoute({ getParentRoute: () => protege, path: "/dons/$id", validateSearch: validerVue, component: FicheDon });
 const projets = createRoute({ getParentRoute: () => protege, path: "/projets", validateSearch: validerVue, component: Projets });
 const ficheProjet = createRoute({ getParentRoute: () => protege, path: "/projets/$id", validateSearch: validerVue, component: FicheProjet });
+const ficheTache = createRoute({ getParentRoute: () => protege, path: "/projets/suivi/$id", component: FicheTache });
 const decaissements = createRoute({ getParentRoute: () => protege, path: "/decaissements", validateSearch: validerVue, component: Decaissements });
 const nouvelleDemande = createRoute({ getParentRoute: () => protege, path: "/decaissements/nouveau", component: NouvelleDemande });
 const ficheDecaissement = createRoute({ getParentRoute: () => protege, path: "/decaissements/$id", validateSearch: validerRecherche, component: FicheDecaissement });
@@ -188,6 +190,7 @@ const arbre = racine.addChildren([
     ficheDon,
     projets,
     ficheProjet,
+    ficheTache,
     miseAJour,
     ptba,
     decaissements,

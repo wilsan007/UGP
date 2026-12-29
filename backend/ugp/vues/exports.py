@@ -2,12 +2,13 @@
 from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 
 from ..acces import SessionComplete
 from ..dates import aujourdhui
 from ..erreurs import reponse
-from ..export import classeur
+from ..export import MAX_LIGNES, classeur
 from ..liste import filtrer_colonnes, rechercher
 from ..models import ActiviteVue, Decaissement, Donateur, DonVue, Entite, Organisation, ProjetVue, Ptba
 from ..totaux import total_reference, totaux
@@ -21,6 +22,10 @@ from .dossiers import en_ordre
 from .projets import FILTRES_PROJETS
 from .projets import RECHERCHE as RECHERCHE_PROJETS
 from .ptba import etat_activite
+from .taches import FILTRES as FILTRES_TACHES
+from .taches import RECHERCHE as RECHERCHE_TACHES
+from .taches import contexte as contexte_taches
+from .taches import en_ordre as taches_en_ordre
 
 ENTETES_PTBA = ["N°", "Activité", "Responsable", "Don", "Devise", "Trimestre début", "Trimestre fin",
                 "Budget prévu", "Engagé", "Décaissé", "Reste", "% dépensé", "% réalisé", "État"]
@@ -41,6 +46,8 @@ def exports(request, liste):
         return _ptba(request)
     if liste == "dossiers":
         return _dossiers(request)
+    if liste == "taches":
+        return _taches(request)
     if liste == "dons":
         return _dons(request)
     if liste == "projets":
@@ -63,6 +70,25 @@ ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "
 ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
                    "Dépensé (%)"]
 ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date", "État"]
+
+
+ETATS_TACHE = {"a_faire": "À faire", "en_cours": "En cours", "a_corriger": "À corriger", "faite": "Faite",
+               "annulee": "Annulée"}
+ENTETES_TACHES = ["Projet ou dossier", "Activité", "Tâche", "Ministère", "Responsable", "Échéance", "En retard", "État",
+                  "Chez qui", "Échanges", "Renvois", "Document attendu", "Document déposé", "Faite le"]
+
+
+def _taches(request):
+    requete = filtrer_colonnes(request, rechercher(request, taches_en_ordre(request), RECHERCHE_TACHES), FILTRES_TACHES)
+    lues = list(requete.order_by("ferme", "echeance", "pk")[:MAX_LIGNES + 1])
+    noms = contexte_taches(lues)
+    lignes = [[t.rattachement, noms["activites"].get(t.cle_activite, ""), t.intitule,
+               noms["entites"].get(t.entite_id, ""), t.responsable, t.echeance,
+               "Oui" if t.en_retard else "Non", ETATS_TACHE[t.statut],
+               "" if t.statut in ("faite", "annulee") else CHEZ[t.chez], t.evenements, t.renvois, t.piece_attendue,
+               noms["pieces"].get(t.document_id, ""), t.faite_le and timezone.localtime(t.faite_le).date()]
+              for t in lues]
+    return classeur("Suivi", ENTETES_TACHES, lignes, "suivi.xlsx")
 
 
 def _dossiers(request):

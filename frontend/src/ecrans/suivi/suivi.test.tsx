@@ -1,0 +1,111 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { violations } from "../../test/accessibilite";
+import { monter, nettoyer } from "../../test/monter";
+import { PROJET } from "../../test/projets";
+import type { FauxServeur } from "../../test/serveur";
+import { unCompte } from "../../test/serveur";
+import { FAITE, listesTaches, TACHE } from "../../test/taches";
+
+afterEach(nettoyer);
+
+const COMPTES = [
+  unCompte("gestion", { role: "gestionnaire", centrale: true }),
+  unCompte("focal", { role: "point_focal", centrale: false, entite_id: PROJET.entite_id }),
+  unCompte("autre", { role: "lecteur", centrale: false, entite_id: PROJET.entite_id }),
+];
+const ouvrir = (chemin: string, qui = "focal", tache = TACHE, creations: FauxServeur["creations"] = {}) =>
+  monter(chemin, { comptes: COMPTES, connecteComme: qui, listes: listesTaches(tache), creations });
+const fiche = async (qui = "focal", tache = TACHE, creations: FauxServeur["creations"] = {}) => {
+  const m = await ouvrir(`/projets/suivi/${tache.id}`, qui, tache, creations);
+  await screen.findByRole("heading", { level: 1, name: tache.intitule });
+  await screen.findAllByTestId("echange");
+  return m;
+};
+const bouton = (name: string) => screen.getByRole("button", { name });
+const ecrits = (m: { serveur: FauxServeur }) => m.serveur.appels.filter((a) => a.methode !== "GET");
+
+describe("le tableau de suivi", () => {
+  it("dit l'état, chez qui, les va-et-vient et le document qui manque", async () => {
+    await ouvrir("/projets?vue=suivi");
+    const ligne = await screen.findByTestId("ligne");
+    expect(ligne).toHaveTextContent("Réception des forages");
+    for (const texte of ["P-1", "En cours", "En retard", "Bailleur", "1 échange", "À déposer : PV signé"]) expect(ligne).toHaveTextContent(texte);
+    expect(within(ligne).getByRole("link")).toHaveAttribute("href", `/projets/suivi/${TACHE.id}`);
+    expect(await screen.findByText("1 sur 3")).toBeInTheDocument();
+    expect(await violations(document.body)).toEqual([]);
+  });
+
+  it("une tâche faite offre son document à télécharger", async () => {
+    await ouvrir("/projets?vue=suivi", "autre", FAITE);
+    const ligne = await screen.findByTestId("ligne");
+    expect(ligne).toHaveTextContent("Faite");
+    expect(ligne).toHaveTextContent("1 renvoi");
+    expect(within(ligne).getByRole("button", { name: /pv-signe\.pdf/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nouvelle tâche" })).not.toBeInTheDocument();
+  });
+
+  it("se filtre par retard, et ne montre que le projet ouvert depuis sa fiche", async () => {
+    const m = await ouvrir(`/projets/${PROJET.id}?vue=suivi`);
+    await screen.findByTestId("ligne");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Retard" }), "true");
+    await waitFor(() => expect(m.serveur.appels.some((a) => a.url.includes("filtre.retard=true") && a.url.includes(`projet=${PROJET.id}`))).toBe(true));
+  });
+
+  it("ouvre une tâche du projet", async () => {
+    const m = await ouvrir(`/projets/${PROJET.id}?vue=suivi`, "focal", TACHE, { "/taches": () => ({ statut: 201, corps: TACHE }) });
+    await screen.findByTestId("ligne");
+    await userEvent.click(bouton("Nouvelle tâche"));
+    const formulaire = within(await screen.findByRole("form"));
+    await userEvent.type(formulaire.getByLabelText("Tâche"), "Audit");
+    await userEvent.type(formulaire.getByLabelText("Responsable"), "Chef");
+    await userEvent.type(formulaire.getByLabelText("Échéance"), "2026-05-01");
+    await userEvent.click(bouton("Enregistrer"));
+    await screen.findByRole("heading", { level: 1, name: TACHE.intitule });
+    expect(ecrits(m)[0]?.corps).toMatchObject({ projet_id: PROJET.id, intitule: "Audit", responsable: "Chef", echeance: "2026-05-01" });
+  });
+});
+
+describe("la tâche", () => {
+  it("ne se termine que par le dépôt du document", async () => {
+    const m = await fiche("focal", TACHE, { "/documents": () => ({ statut: 201, corps: { id: "d9" } }) });
+    expect(screen.queryByRole("button", { name: /marquer|faite/i })).not.toBeInTheDocument();
+    await userEvent.click(bouton("Déposer le document et terminer"));
+    await userEvent.click(bouton("Joindre"));
+    expect(ecrits(m)).toEqual([]); // sans fichier, rien ne part
+    await userEvent.upload(screen.getByLabelText("Fichier"), new File(["%PDF-1.4 essai"], "pv.pdf", { type: "application/pdf" }));
+    await userEvent.click(bouton("Joindre"));
+    await screen.findByText("Le document est déposé : la tâche est faite.");
+    expect(ecrits(m)[0]?.corps).toMatchObject({ tache_id: TACHE.id, terminer: "1", type: "preuve" });
+  });
+
+  it("raconte les va-et-vient, et garde le document renvoyé", async () => {
+    await fiche();
+    const lignes = screen.getAllByTestId("echange");
+    expect(lignes[0]).toHaveTextContent("Renvoyée pour correction");
+    expect(lignes[0]).toHaveTextContent("Il manque la signature");
+    expect(within(lignes[1]!).getByRole("button", { name: /pv\.pdf/ })).toBeInTheDocument();
+    expect(await violations(document.body)).toEqual([]);
+  });
+
+  it("la centrale renvoie une tâche faite, avec un motif", async () => {
+    const m = await fiche("gestion", FAITE, { [`/taches/${FAITE.id}/evenements`]: () => ({ statut: 201, corps: {} }) });
+    await userEvent.click(bouton("Renvoyer pour correction"));
+    await userEvent.click(bouton("Enregistrer"));
+    expect(ecrits(m)).toEqual([]);
+    await userEvent.type(screen.getByLabelText("Motif"), "Il manque la page 2");
+    await userEvent.click(bouton("Enregistrer"));
+    await screen.findByText("C'est noté dans les va-et-vient.");
+    expect(ecrits(m)[0]?.corps).toMatchObject({ genre: "renvoyee", chez: "ministere", note: "Il manque la page 2" });
+  });
+
+  it("un lecteur regarde sans rien pouvoir faire ; le point focal ne se renvoie pas sa tâche", async () => {
+    await fiche("autre");
+    expect(screen.queryByRole("button", { name: "Noter un échange" })).not.toBeInTheDocument();
+    nettoyer();
+    document.body.innerHTML = "";
+    await fiche("focal", FAITE);
+    expect(screen.queryByRole("button", { name: "Renvoyer pour correction" })).not.toBeInTheDocument();
+  });
+});

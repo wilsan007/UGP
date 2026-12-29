@@ -62,6 +62,10 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
   dans `.claude/launch.json` (non commité), puis relancer le serveur. Le défaut du code, Fly et
   `backend/.env` n'ont pas été touchés.
 
+- [x] **Lot 14 bis, suivi des tâches** (29/12, branche `lot-14b-suivi-taches`, copie `.claude/worktrees/suivi-taches`) :
+  repris de Compta, une tâche n'est faite qu'avec son document déposé ; migration `0009_suivi_taches.py`, API `/taches`
+- [ ] Fusionner `lot-14b-suivi-taches` **après** la migration `0008` : passer d'abord sa dépendance de `0007` à `0008`
+
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->

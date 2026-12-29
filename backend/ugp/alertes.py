@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .feu import trimestre_attendu
-from .models import DonObligation, DonVue, Dossier, Projet, Ptba, Rapport, Versement
+from .models import DonObligation, DonVue, Dossier, Projet, Ptba, Rapport, Tache, Versement
 from .signataires import demandes_a_signer
 
 PALIERS_CONVENTION = (90, 30, 7)
@@ -74,6 +74,24 @@ def _dossiers_immobiles(jour):
             for dossier in Dossier.objects.filter(statut="en_cours", depuis__lte=limite)]
 
 
+def _taches(utilisateur, jour):
+    """Une tâche renvoyée, ou en retard : à celui chez qui elle se trouve. La centrale suit aussi ce qui attend
+    au-dehors (bailleur, Parlement…). La clé porte le rang du dernier événement, comme pour un dossier."""
+    ouvertes = Tache.objects.filter(statut__in=["a_faire", "en_cours", "a_corriger"])
+    chez_lui = ouvertes.exclude(chez="ministere") if utilisateur.est_centrale else ouvertes.filter(chez="ministere")
+    alertes = []
+    for tache in chez_lui:
+        if tache.echeance < jour:
+            motif, message = "retard", f"La tâche « {tache.intitule} » devait être faite le {tache.echeance:%d/%m/%Y}."
+        elif tache.statut == "a_corriger":
+            motif, message = "renvoi", f"La tâche « {tache.intitule} » a été renvoyée pour correction."
+        else:
+            continue
+        alertes.append({"type": "TACHE", "cle": f"TACHE:{tache.id}:{motif}:{tache.evenements}",
+                        "lien": f"/projets/suivi/{tache.id}", "message": message})
+    return alertes
+
+
 def _ptba_absents(jour):
     """Aucun PTBA approuvé pour l'année en cours : le ministère et les gestionnaires sont prévenus."""
     approuves = set(Ptba.objects.filter(annee=jour.year, statut="approuve").values_list("projet_id", flat=True))
@@ -118,7 +136,7 @@ def alertes_pour(utilisateur, aujourdhui=None):
     if utilisateur.role == "gestionnaire" and utilisateur.est_centrale:
         alertes += _conventions(jour) + _obligations(jour) + _versements(jour) + _dossiers_immobiles(jour)
     if utilisateur.role in ROLES_SAISIE:
-        alertes += _ptba_absents(jour)
+        alertes += _ptba_absents(jour) + _taches(utilisateur, jour)
     if utilisateur.role in ("point_focal", "responsable_entite"):
         alertes += _mises_a_jour(jour)
     alertes += _signatures_en_attente(utilisateur)

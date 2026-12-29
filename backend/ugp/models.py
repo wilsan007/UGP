@@ -212,6 +212,53 @@ class DossierEvenement(models.Model):
         db_table = "dossier_evenement"
 
 
+class Tache(models.Model):
+    """Une tâche d'un projet ou d'un dossier. `statut` à `bouge_le` sont tenus par la base (10_suivi_taches.sql)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField(null=True)
+    dossier_id = models.UUIDField(null=True)
+    cle_activite = models.UUIDField(null=True)
+    intitule = models.TextField()
+    piece_attendue = models.TextField(default="")
+    responsable = models.TextField()
+    echeance = models.DateField()
+    statut = models.TextField(default="a_faire")
+    chez = models.TextField(default="ministere")
+    evenements = models.SmallIntegerField(default=0)
+    renvois = models.SmallIntegerField(default=0)
+    document_id = models.UUIDField(null=True)
+    faite_le = models.DateTimeField(null=True)
+    bouge_le = models.DateTimeField(auto_now_add=True)
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "tache"
+
+
+class TacheEvenement(models.Model):
+    """Les va-et-vient, en ajout seul."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    tache_id = models.UUIDField()
+    numero = models.SmallIntegerField(default=0)  # donné par le déclencheur
+    genre = models.TextField()
+    chez = models.TextField()
+    note = models.TextField(default="")
+    document_id = models.UUIDField(null=True)
+    par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "tache_evenement"
+
+
 class DonAvenant(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()
@@ -498,6 +545,7 @@ class Document(models.Model):
     projet_id = models.UUIDField(null=True)
     decaissement_id = models.UUIDField(null=True)
     dossier_id = models.UUIDField(null=True)
+    tache_id = models.UUIDField(null=True)
     type = models.TextField()
     nom = models.TextField()
     mime = models.TextField()

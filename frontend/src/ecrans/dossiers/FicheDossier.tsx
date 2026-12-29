@@ -18,13 +18,15 @@ import { Pieces } from "../documents/Pieces";
 import { useDevises, useDroitsDons } from "../dons/donnees";
 import type { Dossier, EtatEtape, Evenement, Genre } from "./donnees";
 import { frise, PIECE_DE_L_ETAPE, TOUJOURS_REQUISES, useEvenements } from "./donnees";
+import { useDroitsTaches } from "../suivi/donnees";
+import { SuiviTaches } from "../suivi/SuiviTaches";
 import { EtatDuDossier } from "./EtatDuDossier";
 import { SaisieDossier } from "./SaisieDossier";
 import { SaisieEvenement } from "./SaisieEvenement";
 import "../../shared/gabarits/detail.css";
 import "./dossiers.css";
 
-const ONGLETS = ["historique", "documents"] as const;
+const ONGLETS = ["historique", "suivi", "documents"] as const;
 const PIECES = ["requete", "evaluation", "convention", "texte_officiel", "entree_vigueur", "autre"] as const;
 const ICONES: Record<EtatEtape, IconName> = { franchie: "check", non_requise: "forward", en_cours: "clock", arretee: "close", a_venir: "info" };
 
@@ -42,6 +44,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
   const { t, i18n } = useTranslation();
   const { ecrit } = useDroitsDons();
   const { decimales } = useDevises();
+  const { suit } = useDroitsTaches();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "historique");
   const { data, error } = useEvenements(dossier.id);
@@ -156,6 +159,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
             ) : (
               <Squelette />
             ))}
+          {onglet === "suivi" && <SuiviTaches dossier={dossier.id} ecrit={suit(dossier.entite_id) && enCours} />}
           {onglet === "documents" && (
             <Pieces
               filtre={`dossier=${dossier.id}`}

@@ -1,0 +1,18 @@
+/* Le suivi des tâches. Propriétés logiques uniquement. */
+.suivi__etat {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+.suivi__dessous {
+  display: block;
+  font-size: var(--t-sm);
+}
+.suivi__preuve {
+  max-inline-size: 100%;
+  padding-inline: 0;
+  align-self: start;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

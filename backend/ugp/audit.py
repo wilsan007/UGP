@@ -48,6 +48,8 @@ def noms(lignes):
                        UNION ALL SELECT id, code FROM dossier
                        UNION ALL SELECT id, code FROM projet
                        UNION ALL SELECT id, numero FROM decaissement
+                       UNION ALL SELECT id, intitule FROM tache
+                       UNION ALL SELECT id, nom FROM document
                        UNION ALL SELECT id, intitule FROM ptba_activite) x
                      WHERE x.id = ANY(%s::uuid[])""", [list(cherches - {None})])
         return dict(c.fetchall())
