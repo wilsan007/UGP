@@ -113,17 +113,15 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 01:14.
+Dernier changement relevé le 30/12/2026 à 01:24.
 
 - Branche : `lot-14-dossiers`
-- Dernier commit : `5d6555e` du 30/12 00:53, Lot 14 ter : une table par famille de documents, tableau de bord en trois temps
-- Fichiers non commités : 2
+- Dernier commit : `82d841e` du 30/12 01:14, Suivi : dépôt GitHub wilsan007/UGP et intégration continue
+- Fichiers non commités : 1
 - Dernière migration : `0011_documents.py`
 - Fichiers de tests : 32 serveur, 40 interface
 
-Derniers fichiers touchés (là où le travail en était) :
-
-- 30/12 01:13 `.gitignore`
+Rien en attente : tout est commité.
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
@@ -147,9 +145,13 @@ réponse de Claude se termine, est interrompue ou échoue. Ne pas le modifier à
 | 11 | Durcissement, [SECURITE.md](SECURITE.md), `infra/nginx.conf` | commité | preuves à compléter |
 | 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | commité | commité |
 
-**Dépôt et intégration continue** (30/12) : aucun remote n'existait ; dépôt GitHub `wilsan007/UGP` (privé) créé,
-`origin` ajouté, toutes les branches poussées. `.github/workflows/ci.yml` s'exécute donc à chaque poussée :
-base (SQL), noyau Django, interface (types, lint, tests, construction) et secrets (gitleaks).
+**Dépôt et intégration continue** (30/12) : aucun remote n'existait ; dépôt GitHub `wilsan007/UGP` créé, `origin`
+ajouté, les six branches poussées (`main`, `travail-apres-lot-11`, `lot-14-dossiers` et les trois copies de travail).
+`.github/workflows/ci.yml` s'exécute à chaque poussée : base (SQL), noyau Django, interface (types, lint, tests,
+construction) et secrets (gitleaks) — **vert sur les six branches** (30/12).
+- [x] Dépôt **public** : les minutes Actions des dépôts privés du compte sont bloquées (paiement en échec ou plafond
+  atteint) et aucun travail ne démarre. gitleaks passé sur les 58 commits avant l'ouverture : aucun secret
+- [ ] Facturation GitHub à régler si le dépôt doit redevenir privé : la CI s'arrêterait de nouveau
 
 Fait après le lot 11, commité le 29/12 :
 
