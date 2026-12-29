@@ -77,7 +77,22 @@ cd backend && umask 077 && printf 'Mot de passe Supabase : ' && read -rs MDP && 
 ```
 
 2. `./supabase.sh` : rôles, schéma, migrations 0001 → 0006, puis `check --database default` sous
-   `ugp_app` (le rôle du site ne doit pas pouvoir contourner la RLS).
+   `ugp_app` (le rôle du site ne doit pas pouvoir contourner la RLS). Les mots de passe de `ugp_owner`
+   et d'`ugp_app` sont tirés au hasard à la première exécution et ajoutés à `backend/.env.supabase`.
+
+3. Modes courts, une fois la base en place :
+
+```sh
+./supabase.sh verifier   # contrôles seuls (rôle du site, search_path, check --database)
+./supabase.sh amorcer    # devises, organisation, circuit, premier administrateur (mot de passe affiché une fois)
+./supabase.sh demo       # jeu de démonstration fictif (4 ministères, 6 dons, 8 projets)
+./supabase.sh servir     # API locale sur 127.0.0.1:8000, branchée sur Supabase avec ugp_app
+```
+
+Pour l'interface contre cette base : `cd frontend && UGP_API=http://127.0.0.1:8000 npm run dev`.
+
+Le mot de passe provisoire du premier administrateur peut être gardé hors du dépôt dans
+`backend/.amorcer.txt` (`0600`, ignoré par git) ; à supprimer après la première connexion.
 
 ## Vérifications
 
