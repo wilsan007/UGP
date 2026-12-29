@@ -124,24 +124,15 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 01:47.
+Dernier changement relevé le 30/12/2026 à 01:53.
 
 - Branche : `main`
-- Dernier commit : `22bae82` du 30/12 01:35, Fusion de lot-14b-suivi-taches dans main : lot 15 (mise en place), avis sur le PTBA, lot 14 ter
-- Fichiers non commités : 42
+- Dernier commit : `a2dccc8` du 30/12 01:48, Fusion de lot-16-avis-bailleur dans main : accord du bailleur, paiement direct
+- Fichiers non commités : 0
 - Dernière migration : `0014_avis_ptba.py`
 - Fichiers de tests : 35 serveur, 42 interface
 
-Derniers fichiers touchés (là où le travail en était) :
-
-- 30/12 01:44 `backend/ugp/management/commands/donnees_demo.py`
-- 30/12 01:44 `backend/ugp/management/commands/donnees_demo.py`
-- 30/12 01:44 `backend/ugp/management/commands/donnees_demo.py`
-- 30/12 01:43 `backend/ugp/vues/tableau.py`
-- 30/12 01:43 `backend/ugp/vues/tableau.py`
-- 30/12 01:43 `backend/ugp/vues/tableau.py`
-- 30/12 01:43 `backend/ugp/feu.py`
-- 30/12 01:40 `PLAN_IMPLEMENTATION.md`
+Rien en attente : tout est commité.
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
