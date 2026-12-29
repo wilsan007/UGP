@@ -7,7 +7,8 @@ Suivi des dons reçus et des projets qu'ils financent. Le plan complet est dans
 |---|---|
 | `plan/` | Référence **testée**, en lecture seule : SQL (rôles, 27 tables, RLS, règles, tests) et noyau Django |
 | `backend/` | Copie du noyau Django (`plan/noyau`), là où s'écrit le serveur |
-| `infra/` | Base PostgreSQL 16 de développement (Docker), préparation des rôles |
+| `infra/` | Base PostgreSQL 16 de développement (Docker), préparation des rôles, `nginx.conf` de production |
+| `SECURITE.md` | Tableau du §11 : chaque menace, sa parade et sa preuve |
 | `frontend/` | Interface React (lot 3) |
 
 ## Installation (lot 0)
@@ -40,6 +41,7 @@ contournerait la RLS.
 | `manage.py donnees_demo` | 4 ministères, 6 dons, 8 projets, PTBA, rapports et décaissements fictifs (refuse si `DEBUG` est faux) |
 | `manage.py alertes` | Alertes du jour pour chaque compte actif (sous `ugp_app` : la RLS borne chaque compte) |
 | `manage.py purger_fichiers` | Efface les pièces jointes sans ligne en base, vieilles de plus de 24 h |
+| `manage.py donnees_charge` | 200 dons, 500 projets, 20 000 décaissements fictifs pour mesurer le tableau de bord |
 
 `amorcer`, `donnees_demo` et `purger_fichiers` se lancent avec `UGP_ROLE=proprietaire`.
 
