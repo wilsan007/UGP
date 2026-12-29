@@ -32,7 +32,8 @@ de celle du lot 14, migration `0008`) : l'avancement était saisi à la main et 
 **Suivi des tâches, repris de Compta** (29/12, lot 14 bis ; copie de travail `.claude/worktrees/suivi-taches`, branche
 `lot-14b-suivi-taches`, migration `0009`) : fait, commité là-bas. S'y ajoutent, commités aussi (30/12) : le parcours
 d'un projet financé sur sources et les douze étapes du dossier avec dates limites (migration `0010`).
-- [x] Fusionné dans `lot-14-dossiers` (30/12) : `0009` suit `0008`. **`0009` et `0010` ne sont pas encore jouées sur `ugp-db`**
+- [x] Fusionné dans `lot-14-dossiers` (30/12) : `0009` suit `0008`. `0009` et `0010` jouées sur `ugp-db` (30/12), données inchangées ;
+  sauvegarde d'avant : `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0009.dump`. La démonstration n'a pas été rechargée : aucune tâche
 
 **Personnel, charge, tâches et vues** (30/12, demande du responsable du projet) : [ANALYSE_PERSONNEL_TACHES.md](ANALYSE_PERSONNEL_TACHES.md).
 - [x] Comparer UGP, Compta, TOMOTO et Wadashaqayn ; liste des éléments à reprendre, aucun code
@@ -44,7 +45,9 @@ d'un projet financé sur sources et les douze étapes du dossier avec dates limi
 - [x] Plan amendé : §1, §4, §7.2, §7.6, §7.7 (nouveau), lots 16 et 18, §15. Aucun code
 - [x] Tranché (30/12) : l'avis du bailleur sur un paiement vient avant la signature du financement extérieur
 - [ ] Confirmer le reste du §7 de l'analyse (valeurs par défaut en place)
-- [ ] Coder les lots 16 puis 18 : sur accord (fusion de `0008` à `0010` faite ; `0011` est prise par `lot-14c-documents`)
+- [ ] **Lot 16, avis du bailleur** (commencé le 30/12 ; copie `.claude/worktrees/avis-bailleur`, branche `lot-16-avis-bailleur`,
+  migration `0012`, car `0011` est prise par `lot-14c-documents`) : migration, API et alertes, tests, écrans, navigateur, plan
+- [ ] Coder le lot 18 : sur accord, après le lot 16
 
 **Élargissement au cycle complet d'un financement** (requête → ratification → unité de gestion → marchés →
 co-validation du bailleur) : [ANALYSE_CYCLE_FINANCEMENT.md](ANALYSE_CYCLE_FINANCEMENT.md).
@@ -103,24 +106,18 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 00:30.
+Dernier changement relevé le 30/12/2026 à 00:31.
 
 - Branche : `lot-14-dossiers`
-- Dernier commit : `48f8ee1` du 30/12 00:27, Avancement calculé sur les activités planifiées ; plan du TDR au paiement par tranche
-- Fichiers non commités : 52
+- Dernier commit : `79c99c0` du 30/12 00:30, Fusion du suivi des tâches et des douze étapes du dossier avec l'avancement calculé
+- Fichiers non commités : 4
 - Dernière migration : `0010_dossier_etapes.py`
 - Fichiers de tests : 30 serveur, 40 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 00:27 `backend/ugp/migrations/0009_suivi_taches.py`
-- 30/12 00:27 `frontend/src/i18n/fr.json`
-- 30/12 00:27 `frontend/src/i18n/fr.json`
-- 30/12 00:27 `frontend/src/i18n/fr.json`
-- 30/12 00:27 `frontend/src/ecrans/projets/FicheProjet.tsx`
-- 30/12 00:27 `frontend/src/ecrans/projets/FicheProjet.tsx`
-- 30/12 00:27 `frontend/src/ecrans/projets/FicheProjet.tsx`
-- 30/12 00:27 `frontend/src/ecrans/administration/Audit.tsx`
+- 30/12 00:02 `frontend/tsconfig.tsbuildinfo`
+- 29/12 18:05 `backend/0`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
