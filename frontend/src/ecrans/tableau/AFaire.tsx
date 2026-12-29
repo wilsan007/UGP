@@ -23,6 +23,9 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
     return p ? `${p.code} — ${p.intitule}` : t("tableau.un_projet");
   };
 
+  const limite = (jours: number | null) =>
+    jours === null ? [] : [jours < 0 ? t("tableau.limite_depassee") : t("tableau.limite_reste", { jours: t("dossier.jours", { count: jours }) })];
+
   const demande = (d: Demande) => (
     <li key={d.id}>
       <Link to="/decaissements/$id" params={{ id: d.id }} className="detail__lien detail__lien--long">
@@ -73,7 +76,7 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
             {d.code} — {d.intitule}
           </Link>
           <span className="muted">
-            {[t(`dossier.etape_${d.etape}`), t(`dossier.chez_${d.chez}`), t("dossier.jours", { count: d.jours })].join(" · ")}
+            {[t(`dossier.etape_${d.etape}`), t(`dossier.chez_${d.chez}`), t("dossier.jours", { count: d.jours }), ...limite(d.jours_limite)].join(" · ")}
           </span>
         </li>
       )),

@@ -167,7 +167,7 @@ domaine ─ besoin                                                              
 | Table | Lot | À savoir |
 |---|---|---|
 | `dossier` | 14 | `nature` prêt ou don. Un dossier de don donne au plus **un** don. |
-| `dossier_evenement` | 14 | Étapes et allers-retours, en ajout seul. L'étape courante s'en déduit. |
+| `dossier_evenement` | 14 | Étapes et échanges, en ajout seul. L'étape courante s'en déduit. |
 | `projet_membre`, `compte_projet` | 15 | L'équipe avec ses rôles ; le compte, numéro masqué. |
 | `avis_bailleur` | 16 | Demande et réponse. Décidé, il est figé : après un refus, on redemande. |
 | `composante`, `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
@@ -342,27 +342,37 @@ Règles tranchées après les écrans (migration `0006_regles_decidees`) :
 
 ### 7.2 bis Parcours d'un dossier
 
-| Rang | Étape | Chez qui, en général | Pièce |
-|---|---|---|---|
-| 1 | Requête | Centrale, puis bailleur | Lettre de requête |
-| 2 | Étude et évaluation | Bailleur | Rapport ou aide-mémoire |
-| 3 | Négociation | Centrale et bailleur | Procès-verbal ou projet de convention |
-| 4 | Signature | Gouvernement | Convention |
-| 5 | Conseil des ministres | Gouvernement | Projet de loi ou décret |
-| 6 | Parlement | Parlement | Loi de ratification |
-| 7 | Promulgation | Présidence | Référence du texte |
-| 8 | Entrée en vigueur | Bailleur | Notification |
+Amendé le 30/12/2026 d'après [PARCOURS_PROJET_FINANCE.md](PARCOURS_PROJET_FINANCE.md), migration `0010`.
 
+| Rang | Étape | Chez qui, en général | Pièce exigée |
+|---|---|---|---|
+| 1 | Visa des Finances (conformité au programme d'investissement et à la dette) | Centrale | |
+| 2 | Requête | Centrale, puis bailleur | Lettre de requête |
+| 3 | Préparation | Ministère et bailleur | |
+| 4 | Évaluation | Bailleur | |
+| 5 | Négociation | Centrale et bailleur | |
+| 6 | Approbation du bailleur | Bailleur | Décision |
+| 7 | Signature | Gouvernement | Convention |
+| 8 | Conseil des ministres | Gouvernement | |
+| 9 | Parlement | Parlement | Loi de ratification |
+| 10 | Promulgation | Présidence | |
+| 11 | Preuve juridique que l'accord engage l'État | Centrale | Avis juridique ou certificat |
+| 12 | Entrée en vigueur | Bailleur | Notification |
+
+- **Date limite.** L'approbation peut fixer celle de la signature ; la signature, celle de l'entrée en vigueur. Elle vient du bailleur et se saisit, jamais de délai codé en dur. La seconde remplace la première.
+- **Après la date limite**, l'étape visée est refusée (`DATE_LIMITE_DEPASSEE`), selon la date de l'événement. Il faut d'abord noter un **report** : nouvelle date et motif. Un report sert aussi à inscrire une date oubliée.
+- Un retour avant l'approbation, ou à l'approbation, efface la date limite.
+- Un dossier ouvert avant la migration garde son étape ; les étapes ajoutées avant elle s'affichent « non renseignée ».
 - Chaque événement est daté, porte son auteur, et dit **chez qui** le dossier se trouve. Un retour en arrière est un événement de plus, motivé.
-- On ne franchit une étape que si les précédentes sont franchies ou « non requises ». « Non requise » se motive et ne vaut que pour les rangs 2, 3, 5, 6 et 7.
-- La pièce est exigée aux étapes 1, 4, 6 et 8, si l'étape est franchie.
+- On ne franchit une étape que si les précédentes sont franchies ou « non requises ». « Non requise » se motive et ne vaut que hors requête, signature et entrée en vigueur.
+- La pièce du tableau est exigée si l'étape est franchie.
 - Une date d'événement n'est jamais future, ni antérieure à celle de l'étape précédente.
 - À la signature d'un dossier de **don**, le don est créé en brouillon, avec le montant et la devise de la convention. Un dossier de **prêt** n'en crée jamais.
 - **Un don ne devient actif que si son dossier est en vigueur**, sinon `CONVENTION_NON_EN_VIGUEUR`. Un don sans dossier (don ancien, importé, ou hors ratification) exige un motif écrit. Les dons présents avant la migration reçoivent le motif « antérieur aux dossiers » et ne changent pas d'état.
 - Une fois la convention signée, on ne revient qu'à la **signature**, pour la corriger : le don en brouillon suit. Sinon on abandonne le dossier, et son don est annulé avec lui.
 - Les valeurs d'un don né d'un dossier (montant, devise, dates, bailleur) ne se saisissent pas : elles viennent de la convention. Le don porte le code du dossier.
 
-L'ordre des étapes 5 et 6 reste à confirmer (§15).
+Le Conseil des ministres précède le Parlement : confirmé par la loi n° 17/AN/23/9ème L.
 
 ### 7.2 ter Suivi des tâches
 
@@ -422,6 +432,7 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | PTBA de l'année absent | Ministère, gestionnaires | `PTBA:<projet>:<année>` |
 | Signature en attente depuis 3 jours | Signataire de l'étape | `SIGN:<demande>:<rang>` |
 | Dossier sans événement depuis 30 jours | Gestionnaires | `DOSS:<dossier>:<événement>` |
+| Date limite de signature ou d'entrée en vigueur dans 60, 30, 7 jours ou dépassée | Gestionnaires | `LIMITE:<dossier>:<date>:<palier>` |
 | Tâche en retard, ou renvoyée | Celui chez qui elle attend ; la centrale si c'est au-dehors | `TACHE:<tâche>:<motif>:<événement>` |
 
 La commande `alertes` parcourt les comptes actifs. Pour chacun : une transaction, `ouvrir(utilisateur.pk)`, puis insertion de **ses** alertes avec `ON CONFLICT DO NOTHING`. Chacun ne peut ainsi recevoir que ce qu'il a le droit de voir. Modèle dans [test_noyau.py](plan/noyau/tests/test_noyau.py).
@@ -561,7 +572,7 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 
 **Financements** (l'ancien écran Dons, avec deux vues : Dossiers et Dons)
 - Dossiers : intitulé, bailleur, prêt ou don, montant demandé, étape, chez qui, jours d'attente. Trié par attente.
-- Fiche d'un dossier : frise des huit étapes avec un mot pour chaque état, historique des allers-retours, pièces, lien vers le don.
+- Fiche d'un dossier : frise des douze étapes, date limite et temps restant avec un mot pour chaque état, historique des échanges, pièces, lien vers le don.
 - Prêts et dons ne s'additionnent jamais dans un même chiffre.
 
 **Dons**
@@ -965,7 +976,8 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 | Hébergement et durée d'archivage ? | À décider avant le lot 12 |
 | Langues ? | Français ; anglais prévu dans le compte |
 | Suit-on les prêts ? | **Tranché le 29/12/2026** : oui, jusqu'à l'entrée en vigueur |
-| Conseil des ministres avant le Parlement ? | Oui |
+| Conseil des ministres avant le Parlement ? | **Confirmé** : oui (loi n° 17/AN/23/9ème L) |
+| Le visa des Finances précède-t-il chaque requête ? | Oui, « non requis » avec motif sinon ; le texte lu date de 2001 |
 | Toutes les conventions sont-elles ratifiées ? | Non : étape « non requise », avec motif |
 | Qui donne le dernier accord sur un décaissement de don ? | Le bailleur, si la convention l'exige ; réponse saisie avec sa pièce |
 | Jusqu'où suivre les marchés ? | Calendrier, avis, contrat ; ni décompte ni paiement |

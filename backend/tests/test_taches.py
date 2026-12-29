@@ -1,4 +1,4 @@
-"""Lot 14 bis — tâches : va-et-vient, document obligatoire pour « faite », renvoi, cloisonnement (§7.2 ter)."""
+"""Lot 14 bis — tâches : échanges, document obligatoire pour « faite », renvoi, cloisonnement (§7.2 ter)."""
 import uuid
 from datetime import date, timedelta
 from io import BytesIO

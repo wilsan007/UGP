@@ -1,12 +1,14 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { afficherDate } from "../../shared/dates";
 import { useSaisie } from "../../shared/formulaire/useSaisie";
 import { Grille } from "../../shared/liste/Grille";
 import type { ColonneGrille } from "../../shared/liste/Grille";
 import type { RechercheListe } from "../../shared/liste/recherche";
 import { useChangerRecherche } from "../../shared/liste/useRechercheListe";
 import { Bouton } from "../../shared/ui/Bouton";
+import { Pastille } from "../../shared/ui/Pastille";
 import { Montant } from "../../shared/ui/Montant";
 import { PageEntete } from "../../shared/ui/PageEntete";
 import { useDevises, useDroitsDons } from "../dons/donnees";
@@ -19,7 +21,7 @@ import "../../shared/gabarits/detail.css";
 
 /** Les financements qui se négocient, le plus ancien en attente d'abord (plan, §10.2). */
 export function Dossiers() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const naviguer = useNavigate();
   const recherche = useSearch({ strict: false }) as RechercheListe;
   const { centrale, ecrit } = useDroitsDons();
@@ -62,6 +64,24 @@ export function Dossiers() {
       titre: t("dossier.attente"),
       tri: "decroissant",
       cellule: (d) => (d.jours === null ? t("commun.sans_objet") : t("dossier.jours", { count: d.jours })),
+    },
+    {
+      cle: "limite",
+      titre: t("dossier.limite"),
+      tri: "croissant",
+      cellule: (d) =>
+        d.date_limite === null || d.jours_limite === null ? (
+          t("commun.sans_objet")
+        ) : (
+          <>
+            {afficherDate(d.date_limite, i18n.language)}
+            {d.jours_limite <= 30 && (
+              <Pastille variante={d.jours_limite < 0 ? "alerte" : "attention"}>
+                {d.jours_limite < 0 ? t("dossier.depassee") : t("dossier.jours", { count: d.jours_limite })}
+              </Pastille>
+            )}
+          </>
+        ),
     },
   ];
   return (

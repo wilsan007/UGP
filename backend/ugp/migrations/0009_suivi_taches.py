@@ -1,4 +1,4 @@
-"""Suivi des tâches d'un projet ou d'un dossier : va-et-vient en ajout seul, « faite » avec un document (lot 14 bis)."""
+"""Suivi des tâches d'un projet ou d'un dossier : échanges en ajout seul, « faite » avec un document (lot 14 bis)."""
 from pathlib import Path
 
 from django.db import migrations

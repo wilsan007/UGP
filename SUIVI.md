@@ -64,6 +64,10 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 
 - [x] **Lot 14 bis, suivi des tâches** (29/12, branche `lot-14b-suivi-taches`, copie `.claude/worktrees/suivi-taches`) :
   repris de Compta, une tâche n'est faite qu'avec son document déposé ; migration `0009_suivi_taches.py`, API `/taches`
+- [x] Parcours réel d'un projet financé, sur sources officielles : [PARCOURS_PROJET_FINANCE.md](PARCOURS_PROJET_FINANCE.md) (29/12) ;
+  « va-et-vient » devient « échanges »
+- [x] Corrections 1 et 2 de son §5 (30/12) : douze étapes, dates limites, report, alertes ; migration `0010_dossier_etapes.py`
+- [ ] Corrections 3 à 8 (conditions de l'accord, unité de gestion, PTBA, marchés, missions, clôture) : à lancer sur accord
 - [ ] Fusionner `lot-14b-suivi-taches` **après** la migration `0008` : passer d'abord sa dépendance de `0007` à `0008`
 
 ## Où le travail s'est arrêté

@@ -134,7 +134,7 @@ function Fiche({ tache }: { tache: Tache }) {
   );
 }
 
-/** Les va-et-vient, le plus récent d'abord ; chaque document déposé reste téléchargeable, même renvoyé. */
+/** Les échanges, le plus récent d'abord ; chaque document déposé reste téléchargeable, même renvoyé. */
 function Echanges({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const { data, error } = useEchanges(id);

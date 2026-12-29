@@ -13,7 +13,7 @@ import { Squelette } from "../../shared/ui/Squelette";
 import type { Piece } from "../documents/Pieces";
 import { useDevises } from "../dons/donnees";
 import type { Dossier, Genre } from "./donnees";
-import { CHEZ, CHEZ_APRES, ETAPES, PIECE_DE_L_ETAPE } from "./donnees";
+import { CHEZ, CHEZ_APRES, ETAPES, FIXE_LA_LIMITE, PIECE_DE_L_ETAPE } from "./donnees";
 
 /**
  * Ce qui arrive au dossier. Si l'étape demande une pièce et que le dossier ne l'a pas, on la joint
@@ -86,6 +86,17 @@ export function SaisieEvenement({
           { nom: "date_debut", etiquette: t("don.debut"), genre: "date", obligatoire: true },
           { nom: "date_fin", etiquette: t("don.fin"), genre: "date", obligatoire: true },
         ] satisfies ChampSaisie[])
+      : []),
+    ...(genre === "report" || (genre === "franchie" && FIXE_LA_LIMITE.includes(dossier.etape))
+      ? [
+          {
+            nom: "date_limite",
+            etiquette: t(genre === "report" ? "dossier.nouvelle_limite" : convention ? "dossier.limite_vigueur" : "dossier.limite_signature"),
+            genre: "date" as const,
+            obligatoire: genre === "report",
+            ...(genre === "report" ? {} : { aide: t("dossier.limite_aide") }),
+          },
+        ]
       : []),
     ...(pieces.length > 0
       ? [

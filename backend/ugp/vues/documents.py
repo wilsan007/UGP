@@ -22,7 +22,7 @@ from ..models import Decaissement, Document, DonVue, Dossier, Projet, Tache, Tac
 
 GESTION = roles("gestionnaire", centrale=True)
 TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre",
-         "requete", "evaluation", "texte_officiel", "entree_vigueur"]
+         "requete", "evaluation", "approbation", "texte_officiel", "avis_juridique", "entree_vigueur"]
 SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 

@@ -76,17 +76,24 @@ DONS = [
 # Le parcours, dans l'ordre : F franchie, N non requise, R le bailleur renvoie à l'étude.
 DOSSIERS = [
     ("FIN-SAN-01", "don", "SAN", "FD", "Laboratoires d'analyses", "USD", "900000", 3, "centrale", ""),
-    ("FIN-EDU-01", "don", "EDU", "BM", "Manuels scolaires", "USD", "1500000", 42, "bailleur", "F"),
-    ("FIN-EAU-01", "don", "EAU", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFRFRF"),
-    ("FIN-AGR-01", "pret", "AGR", "BM", "Périmètres irrigués", "USD", "6000000", 8, "centrale", "FFF"),
-    ("FIN-SAN-02", "don", "SAN", "UE", "Vaccination", "EUR", "750000", 5, "gouvernement", "FFFF"),
-    ("FIN-EDU-02", "pret", "EDU", "BM", "Lycées techniques", "USD", "9000000", 35, "parlement", "FFFFF"),
-    ("FIN-EAU-02", "pret", "EAU", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFF"),
-    ("FIN-AGR-02", "don", "AGR", "FD", "Semences améliorées", "DJF", "80000000", 9, "bailleur", "FFFFNNN"),
-    ("FIN-EAU-03", "pret", "EAU", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFF"),
+    ("FIN-EDU-01", "don", "EDU", "BM", "Manuels scolaires", "USD", "1500000", 5, "centrale", "F"),
+    ("FIN-AGR-03", "don", "AGR", "UE", "Pistes rurales", "EUR", "1800000", 42, "ministere", "FF"),
+    ("FIN-SAN-03", "pret", "SAN", "BM", "Hôpital régional", "USD", "7000000", 15, "bailleur", "FFF"),
+    ("FIN-EAU-01", "don", "EAU", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFFFRFRF"),
+    ("FIN-EDU-03", "don", "EDU", "FD", "Cantines scolaires", "USD", "600000", 18, "bailleur", "FFFFF"),
+    ("FIN-AGR-01", "pret", "AGR", "BM", "Périmètres irrigués", "USD", "6000000", 8, "centrale", "FFFFFF"),
+    ("FIN-SAN-02", "don", "SAN", "UE", "Vaccination", "EUR", "750000", 5, "gouvernement", "FFFFFFF"),
+    ("FIN-EDU-02", "pret", "EDU", "BM", "Lycées techniques", "USD", "9000000", 35, "parlement", "FFFFFFFF"),
+    ("FIN-EAU-02", "pret", "EAU", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFFFFF"),
+    ("FIN-SAN-04", "pret", "SAN", "BM", "Centres de santé", "USD", "4000000", 7, "centrale", "FFFFFFFFFF"),
+    ("FIN-AGR-02", "don", "AGR", "FD", "Semences améliorées", "DJF", "80000000", 9, "bailleur", "FFFFFFFNNNN"),
+    ("FIN-EAU-03", "pret", "EAU", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFFFFFF"),
 ]
-PIECES_DOSSIER = {"requete": "requete", "signature": "convention", "parlement": "texte_officiel",
+PIECES_DOSSIER = {"requete": "requete", "approbation": "approbation", "signature": "convention",
+                  "parlement": "texte_officiel", "avis_juridique": "avis_juridique",
                   "entree_vigueur": "entree_vigueur"}
+# Jours laissés par le bailleur (fictif) : pour signer après son accord, pour entrer en vigueur après la signature.
+LIMITES_DOSSIER = {"approbation": 540, "signature": 130}
 # rattachement, tâche, document attendu, échéance (jours), parcours : E échange, R renvoi, F faite.
 # Le dernier échange dit chez qui la tâche attend.
 TACHES = [
@@ -303,10 +310,13 @@ class Command(BaseCommand):
                 if pas == "F" and etape == "signature":
                     convention = {"montant": D(montant), "devise": devise,
                                   "date_debut": self.aujourdhui, "date_fin": ajouter_mois(self.aujourdhui, 48)}
+                quand = dernier - timedelta(days=25 * (len(parcours) - rang))
+                if pas == "F" and etape in LIMITES_DOSSIER:
+                    convention["date_limite"] = quand + timedelta(days=LIMITES_DOSSIER[etape])
                 DossierEvenement.objects.create(
                     org_id=self.org.id, entite_id=d.entite_id, dossier_id=d.id, genre=genre, etape=etape,
                     chez=chez if fin else "bailleur", note=note, document_id=piece, par=gestion.pk,
-                    date_evenement=dernier - timedelta(days=25 * (len(parcours) - rang)), **convention)
+                    date_evenement=quand, **convention)
 
     def _dons_et_projets(self):
         gestion = self.comptes["gestion@demo.dj"]

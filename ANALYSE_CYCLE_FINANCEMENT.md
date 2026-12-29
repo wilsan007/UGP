@@ -4,6 +4,8 @@ Analyse du 29/12/2026, sur la lecture du code d'UGP, de TOMOTO et de compta. Les
 sont tranchés le même jour : suivis jusqu'à l'entrée en vigueur. Le [plan](PLAN_IMPLEMENTATION.md) est amendé
 en conséquence (lots 14 à 20, soit A à G ci-dessous). **Rien n'est codé.**
 
+> **Le §2 est remplacé par [PARCOURS_PROJET_FINANCE.md](PARCOURS_PROJET_FINANCE.md)**, établi sur des textes officiels.
+
 ## 1. Le constat
 
 UGP commence trop tard. Il connaît le don **signé** et ce qui suit : versements, PTBA, décaissements, rapports.

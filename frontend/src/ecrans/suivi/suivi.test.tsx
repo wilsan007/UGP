@@ -27,7 +27,7 @@ const bouton = (name: string) => screen.getByRole("button", { name });
 const ecrits = (m: { serveur: FauxServeur }) => m.serveur.appels.filter((a) => a.methode !== "GET");
 
 describe("le tableau de suivi", () => {
-  it("dit l'état, chez qui, les va-et-vient et le document qui manque", async () => {
+  it("dit l'état, chez qui, les échanges et le document qui manque", async () => {
     await ouvrir("/projets?vue=suivi");
     const ligne = await screen.findByTestId("ligne");
     expect(ligne).toHaveTextContent("Réception des forages");
@@ -80,7 +80,7 @@ describe("la tâche", () => {
     expect(ecrits(m)[0]?.corps).toMatchObject({ tache_id: TACHE.id, terminer: "1", type: "preuve" });
   });
 
-  it("raconte les va-et-vient, et garde le document renvoyé", async () => {
+  it("raconte les échanges, et garde le document renvoyé", async () => {
     await fiche();
     const lignes = screen.getAllByTestId("echange");
     expect(lignes[0]).toHaveTextContent("Renvoyée pour correction");
@@ -96,7 +96,7 @@ describe("la tâche", () => {
     expect(ecrits(m)).toEqual([]);
     await userEvent.type(screen.getByLabelText("Motif"), "Il manque la page 2");
     await userEvent.click(bouton("Enregistrer"));
-    await screen.findByText("C'est noté dans les va-et-vient.");
+    await screen.findByText("C'est noté dans l'historique des échanges.");
     expect(ecrits(m)[0]?.corps).toMatchObject({ genre: "renvoyee", chez: "ministere", note: "Il manque la page 2" });
   });
 

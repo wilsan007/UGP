@@ -209,7 +209,7 @@ class EvenementSaisie(serializers.ModelSerializer):
 @api_view(["GET", "POST"])
 @permission_classes([selon_methode(roles("gestionnaire", "responsable_entite", "point_focal", "decideur"))])
 def tache_evenements(request, id):
-    """Les va-et-vient, du plus récent au plus ancien. On y ajoute ; on n'y corrige ni n'y efface rien."""
+    """Les échanges, du plus récent au plus ancien. On y ajoute ; on n'y corrige ni n'y efface rien."""
     cible = get_object_or_404(Tache, pk=id)
     if request.method == "GET":
         evenements = list(TacheEvenement.objects.filter(tache_id=id).order_by("-numero"))

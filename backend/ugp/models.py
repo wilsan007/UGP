@@ -161,7 +161,7 @@ class Don(models.Model):
 
 
 class Dossier(models.Model):
-    """De la requête à l'entrée en vigueur. `etape` à `evenements` sont tenus par la base (08_dossiers.sql)."""
+    """Du visa à l'entrée en vigueur. `etape` à `date_limite` sont tenus par la base (08_dossiers.sql)."""
 
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()
@@ -173,12 +173,13 @@ class Dossier(models.Model):
     besoin_id = models.UUIDField(null=True)
     devise = models.CharField(max_length=3)
     montant_demande = models.DecimalField(max_digits=20, decimal_places=2)
-    etape = models.TextField(default="requete")
+    etape = models.TextField(default="visa")
     chez = models.TextField(default="centrale")
     statut = models.TextField(default="en_cours")
     signe = models.BooleanField(default=False)
     depuis = models.DateField(null=True)
     evenements = models.SmallIntegerField(default=0)
+    date_limite = models.DateField(null=True)  # pour signer, puis pour entrer en vigueur
     cree_par = models.UUIDField()
 
     class Meta:
@@ -205,6 +206,7 @@ class DossierEvenement(models.Model):
     devise = models.CharField(max_length=3, null=True)
     date_debut = models.DateField(null=True)
     date_fin = models.DateField(null=True)
+    date_limite = models.DateField(null=True)
     par = models.UUIDField()
 
     class Meta:
@@ -240,7 +242,7 @@ class Tache(models.Model):
 
 
 class TacheEvenement(models.Model):
-    """Les va-et-vient, en ajout seul."""
+    """Les échanges, en ajout seul."""
 
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()

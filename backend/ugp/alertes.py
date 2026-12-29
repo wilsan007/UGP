@@ -14,6 +14,8 @@ PALIERS_CONVENTION = (90, 30, 7)
 PALIERS_OBLIGATION = (30, 7)
 JOURS_SIGNATURE_EN_ATTENTE = 3
 JOURS_DOSSIER_IMMOBILE = 30
+PALIERS_LIMITE = (60, 30, 7)
+JOURS_LIMITE_PROCHE = 30
 ROLES_SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
@@ -72,6 +74,26 @@ def _dossiers_immobiles(jour):
              "lien": f"/dons/dossiers/{dossier.id}",
              "message": f"Le dossier {dossier.code} n'a pas bougé depuis {(jour - dossier.depuis).days} jours."}
             for dossier in Dossier.objects.filter(statut="en_cours", depuis__lte=limite)]
+
+
+def _dates_limites(jour):
+    """Signer ou entrer en vigueur avant la date du bailleur : au-delà, l'offre ou l'accord tombe. La clé porte la
+    date : un report ouvre une nouvelle série d'alertes."""
+    alertes = []
+    for dossier in Dossier.objects.filter(statut="en_cours", date_limite__isnull=False):
+        jours = (dossier.date_limite - jour).days
+        but = "l'entrée en vigueur" if dossier.signe else "la signature"
+        if jours < 0:
+            palier, message = "depassee", f"La date limite pour {but} du dossier {dossier.code} est dépassée depuis " \
+                                          f"le {dossier.date_limite:%d/%m/%Y}."
+        elif (palier := _palier(jours, PALIERS_LIMITE)) is not None:
+            message = f"Dossier {dossier.code} : il reste {jours} jours pour {but} " \
+                      f"(le {dossier.date_limite:%d/%m/%Y})."
+        else:
+            continue
+        alertes.append({"type": "DOSSIER_LIMITE", "cle": f"LIMITE:{dossier.id}:{dossier.date_limite}:{palier}",
+                        "lien": f"/dons/dossiers/{dossier.id}", "message": message})
+    return alertes
 
 
 def _taches(utilisateur, jour):
@@ -134,7 +156,8 @@ def alertes_pour(utilisateur, aujourdhui=None):
     jour = aujourdhui or date.today()
     alertes = []
     if utilisateur.role == "gestionnaire" and utilisateur.est_centrale:
-        alertes += _conventions(jour) + _obligations(jour) + _versements(jour) + _dossiers_immobiles(jour)
+        alertes += _conventions(jour) + _obligations(jour) + _versements(jour)
+        alertes += _dossiers_immobiles(jour) + _dates_limites(jour)
     if utilisateur.role in ROLES_SAISIE:
         alertes += _ptba_absents(jour) + _taches(utilisateur, jour)
     if utilisateur.role in ("point_focal", "responsable_entite"):

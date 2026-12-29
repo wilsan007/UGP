@@ -58,14 +58,16 @@ def exports(request, liste):
 
 
 NATURES = {"don": "Don", "pret": "Prêt"}
-ETAPES_DOSSIER = {"requete": "Requête", "evaluation": "Étude et évaluation", "negociation": "Négociation",
+ETAPES_DOSSIER = {"visa": "Visa des Finances", "requete": "Requête", "preparation": "Préparation",
+                  "evaluation": "Évaluation", "negociation": "Négociation", "approbation": "Approbation du bailleur",
                   "signature": "Signature", "conseil": "Conseil des ministres", "parlement": "Parlement",
-                  "promulgation": "Promulgation", "entree_vigueur": "Entrée en vigueur"}
+                  "promulgation": "Promulgation", "avis_juridique": "Preuve juridique",
+                  "entree_vigueur": "Entrée en vigueur"}
 CHEZ = {"ministere": "Ministère", "centrale": "Administration centrale", "bailleur": "Bailleur",
         "gouvernement": "Gouvernement", "parlement": "Parlement", "presidence": "Présidence"}
 ETATS_DOSSIER = {"en_cours": "En cours", "en_vigueur": "En vigueur", "refuse": "Refusé", "abandonne": "Abandonné"}
 ENTETES_DOSSIERS = ["Code", "Intitulé", "Nature", "Ministère", "Bailleur", "Devise", "Montant demandé", "Étape",
-                    "Chez", "Depuis le", "État"]
+                    "Chez", "Depuis le", "Date limite", "État"]
 ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "Engagé", "Payé", "Fin", "État"]
 ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
                    "Dépensé (%)"]
@@ -97,7 +99,7 @@ def _dossiers(request):
     bailleurs = dict(Donateur.objects.values_list("id", "nom"))
     lignes = [[d.code, d.intitule, NATURES[d.nature], entites.get(d.entite_id, ""), bailleurs.get(d.donateur_id, ""),
                d.devise, d.montant_demande, ETAPES_DOSSIER[d.etape], CHEZ[d.chez] if d.statut == "en_cours" else "",
-               d.depuis, ETATS_DOSSIER[d.statut]] for d in requete.order_by("ferme", "depuis", "code")]
+               d.depuis, d.date_limite, ETATS_DOSSIER[d.statut]] for d in requete.order_by("ferme", "depuis", "code")]
     return classeur("Dossiers", ENTETES_DOSSIERS, lignes, "dossiers.xlsx")
 
 

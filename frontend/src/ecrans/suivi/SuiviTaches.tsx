@@ -47,7 +47,7 @@ export function SuiviTaches({ projet, dossier, ecrit }: { projet?: string; dossi
     { cle: "chez", titre: t("dossier.chez"), cellule: (x) => (fermee(x) ? t("commun.sans_objet") : t(`dossier.chez_${x.chez}`)) },
     {
       cle: "mouvement",
-      titre: t("tache.echanges"),
+      titre: t("tache.colonne_echanges"),
       tri: "decroissant",
       cellule: (x) => (
         <>
