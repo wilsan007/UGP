@@ -6,6 +6,7 @@ paie). C'est le meilleur test d'intégration des règles du §7.
 
 Refuse de tourner si `DEBUG` est faux ou si des dons existent déjà.
 """
+import calendar
 import hashlib
 import secrets
 import uuid
@@ -17,6 +18,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from ugp.contexte import ouvrir
+from ugp.dates import aujourdhui
+from ugp.feu import trimestre_attendu
 from ugp.models import (
     Besoin,
     Decaissement,
@@ -41,7 +44,10 @@ from ugp.models import (
     Versement,
 )
 
-AN = date.today().year  # l'année de démonstration : PTBA et rapports portent sur l'année en cours
+# Les dates ci-dessous racontent la situation au 30 septembre 2026. Au chargement, elles glissent toutes du
+# même nombre de trimestres, jusqu'au dernier trimestre dont la mise à jour est due : la démonstration montre
+# la même situation quel que soit le jour, et la liste de contrôle reste satisfaite.
+REFERENCE = date(2026, 9, 30)
 
 MINISTERES = [("SAN", "Ministère de la Santé"), ("EDU", "Ministère de l'Éducation"),
               ("EAU", "Ministère de l'Eau"), ("AGR", "Ministère de l'Agriculture")]
@@ -106,16 +112,42 @@ PROJETS = [
      "2026-01-01", "2029-03-31", "identification", "20.00"),
 ]
 ACTIVITES = [("Études, équipements et travaux", D("0.40")), ("Formation, suivi et évaluation", D("0.30"))]
-# projet, activité (n°), montant, date d'opération, état atteint, référence de paiement
+# projet, activité (n°), montant, jours avant la fin du trimestre de référence, état atteint, référence
+# Montants calés sur l'avancement déclaré de chaque projet (voir PROJETS) : la démonstration ne doit
+# pas montrer un projet à 62 % d'avancement avec 3 % de dépenses. Le total payé par activité reste
+# sous son budget (40 % et 30 % de l'allocation), et sous les fonds reçus du don.
 DECAISSEMENTS = [
-    ("P-SAN-1", 1, "100000", f"{AN}-10-15", "paye", "VIR-2026-001"),
-    ("P-SAN-1", 1, "50000", f"{AN}-11-10", "signe", ""),
-    ("P-SAN-1", 2, "20000", f"{AN}-12-15", "brouillon", ""),
-    ("P-EAU-1", 1, "150000", f"{AN}-11-05", "paye", "VIR-2026-002"),
-    ("P-EDU-1", 1, "30000", f"{AN}-12-10", "en_signature", ""),
-    ("P-AGR-1", 1, "20000000", f"{AN}-09-20", "paye", "VIR-2026-003"),
-    ("P-AGR-2", 1, "5000000", f"{AN}-12-20", "signe", ""),
+    # P-SAN-1 : 62 % de 3 000 000 = 1 860 000 (l'activité 1 plafonne à 1 200 000)
+    ("P-SAN-1", 1, "1200000", 90, "paye", "VIR-DEMO-001"),
+    ("P-SAN-1", 2, "600000", 45, "paye", "VIR-DEMO-002"),
+    ("P-SAN-1", 2, "50000", 30, "signe", ""),
+    ("P-SAN-1", 2, "30000", 12, "en_signature", ""),
+    ("P-SAN-1", 2, "20000", 5, "brouillon", ""),
+    # P-EAU-1 : 40 % de 2 500 000 = 1 000 000
+    ("P-EAU-1", 1, "800000", 80, "paye", "VIR-DEMO-003"),
+    ("P-EAU-1", 2, "200000", 40, "paye", "VIR-DEMO-004"),
+    # P-EDU-1 : 55 % de 1 500 000 = 825 000
+    ("P-EDU-1", 1, "600000", 75, "paye", "VIR-DEMO-005"),
+    ("P-EDU-1", 2, "225000", 35, "paye", "VIR-DEMO-006"),
+    # P-AGR-1 : 45 % de 400 000 000 = 180 000 000
+    ("P-AGR-1", 1, "160000000", 85, "paye", "VIR-DEMO-007"),
+    ("P-AGR-1", 2, "20000000", 50, "paye", "VIR-DEMO-008"),
+    # P-AGR-2 : 20 % de 100 000 000 = 20 000 000, plus une demande en signature
+    ("P-AGR-2", 1, "20000000", 60, "paye", "VIR-DEMO-009"),
+    ("P-AGR-2", 1, "5000000", 3, "signe", ""),
+    # P-SAN-2 : 35 % de 200 000 = 70 000
+    ("P-SAN-2", 1, "70000", 55, "paye", "VIR-DEMO-010"),
+    # P-EAU-2 : 25 % de 500 000 = 125 000
+    ("P-EAU-2", 1, "125000", 45, "paye", "VIR-DEMO-011"),
+    # P-EDU-2 : 30 % de 500 000 = 150 000
+    ("P-EDU-2", 1, "150000", 40, "paye", "VIR-DEMO-012"),
 ]
+
+
+def ajouter_mois(jour, mois):
+    rang = jour.year * 12 + jour.month - 1 + mois
+    annee, mois = rang // 12, rang % 12 + 1
+    return date(annee, mois, min(jour.day, calendar.monthrange(annee, mois)[1]))
 
 
 class Command(BaseCommand):
@@ -128,12 +160,19 @@ class Command(BaseCommand):
             raise CommandError("Lancez d'abord `amorcer` : il n'y a encore aucune organisation.")
         if Don.objects.exists():
             raise CommandError("Des dons existent déjà : les données de démonstration ne se rejouent pas.")
+        self.annee_courante = aujourdhui().year
+        self.fin, self.annee, self.trimestre = trimestre_attendu(aujourdhui())
+        self.mois = 12 * (self.fin.year - REFERENCE.year) + self.fin.month - REFERENCE.month
         mdp = secrets.token_urlsafe(12)
         with transaction.atomic():
             self._creer(mdp)
         self.stdout.write(self.style.SUCCESS("Données de démonstration chargées."))
         self.stdout.write("Comptes : gestion@demo.dj, decideur@demo.dj, focal.san@demo.dj, resp.san@demo.dj, …")
         self.stdout.write(f"Mot de passe (affiché une seule fois) : {mdp}")
+
+    def jour(self, texte):
+        """Une date de l'histoire, décalée jusqu'à aujourd'hui ; `None` reste `None`."""
+        return ajouter_mois(date.fromisoformat(texte), self.mois) if texte else None
 
     def comme(self, courriel):
         """Ouvre le contexte de ce compte : la base relit son rôle et son entité (§6.2)."""
@@ -179,9 +218,9 @@ class Command(BaseCommand):
         self.domaines = {code: Domaine.objects.create(org_id=self.org.id, code=code, nom=nom)
                          for code, nom in DOMAINES.items()}
         for code, montant in BESOINS.items():
-            Besoin.objects.create(org_id=self.org.id, domaine_id=self.domaines[code].id, annee_debut=AN,
-                                  annee_fin=AN + 2, intitule=f"Plan {DOMAINES[code].lower()}", source="Fictif",
-                                  montant=D(montant))
+            Besoin.objects.create(org_id=self.org.id, domaine_id=self.domaines[code].id,
+                                  annee_debut=self.annee_courante, annee_fin=self.annee_courante + 2,
+                                  intitule=f"Plan {DOMAINES[code].lower()}", source="Fictif", montant=D(montant))
         for devise, taux in (("USD", "177.721"), ("EUR", "193.5")):
             TauxChange.objects.create(org_id=self.org.id, devise=devise, date_taux=date(2020, 1, 1),
                                       taux=D(taux), source="Fictif")
@@ -196,8 +235,8 @@ class Command(BaseCommand):
         for code, donateur, intitule, devise, montant, signature, debut, fin in DONS:
             d = Don(id=uuid.uuid4(), org_id=self.org.id, code=code, intitule=intitule,
                     donateur_id=self.donateurs[donateur].id, devise=devise, montant_initial=D(montant),
-                    date_signature=date.fromisoformat(signature) if signature else None,
-                    date_debut=date.fromisoformat(debut), date_fin=date.fromisoformat(fin), cree_par=gestion.pk)
+                    date_signature=self.jour(signature),
+                    date_debut=self.jour(debut), date_fin=self.jour(fin), cree_par=gestion.pk)
             d.save(force_insert=True)
             if signature:  # un don signé s'active ; le brouillon reste brouillon
                 d.statut = "actif"
@@ -206,51 +245,55 @@ class Command(BaseCommand):
         for code, lignes in VERSEMENTS.items():
             for numero, prevue, prevu, recue, recu, reference in lignes:
                 Versement.objects.create(org_id=self.org.id, don_id=self.dons[code].id, numero=numero,
-                                         date_prevue=date.fromisoformat(prevue), montant_prevu=D(prevu),
-                                         date_recue=date.fromisoformat(recue) if recue else None,
+                                         date_prevue=self.jour(prevue), montant_prevu=D(prevu),
+                                         date_recue=self.jour(recue),
                                          montant_recu=D(recu) if recu else None, reference=reference)
         a = self.dons["DON-FD-AGR"]
-        DonAvenant.objects.create(org_id=self.org.id, don_id=a.id, numero=1, date_avenant=date(2025, 6, 1),
-                                  montant=D("600000000"), date_fin=date(2029, 6, 30),
+        DonAvenant.objects.create(org_id=self.org.id, don_id=a.id, numero=1, date_avenant=self.jour("2025-06-01"),
+                                  montant=D("600000000"), date_fin=self.jour("2029-06-30"),
                                   motif="Prolongation et revalorisation", cree_par=gestion.pk)
         for code, intitule, echeance, remplie in OBLIGATIONS:
             DonObligation.objects.create(org_id=self.org.id, don_id=self.dons[code].id, intitule=intitule,
-                                         echeance=date.fromisoformat(echeance),
-                                         remplie_le=date.fromisoformat(remplie) if remplie else None)
+                                         echeance=self.jour(echeance),
+                                         remplie_le=self.jour(remplie))
         self.projets = {}
         for code, entite, domaine, intitule, don, allocation, debut, fin, etape, avancement in PROJETS:
             p = Projet.objects.create(org_id=self.org.id, entite_id=self.entites[entite].id, code=code,
                                       intitule=intitule, domaine_id=self.domaines[domaine].id,
-                                      responsable="Chef de projet", date_debut=date.fromisoformat(debut),
-                                      date_fin=date.fromisoformat(fin), etape=etape, cree_par=gestion.pk)
+                                      responsable="Chef de projet", date_debut=self.jour(debut),
+                                      date_fin=self.jour(fin), etape=etape, cree_par=gestion.pk)
             self.projets[code] = (p, entite, D(allocation), don, D(avancement))
             ProjetDon.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                                      don_id=self.dons[don].id, montant_alloue=D(allocation))
         for code, intitule, etape, prevue, reelle in JALONS:
             p = self.projets[code][0]
             Jalon.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id, intitule=intitule,
-                                 etape=etape, date_prevue=date.fromisoformat(prevue),
-                                 date_reelle=date.fromisoformat(reelle) if reelle else None)
+                                 etape=etape, date_prevue=self.jour(prevue),
+                                 date_reelle=self.jour(reelle))
 
     def _ptba_et_rapports(self):
-        """PTBA de l'année, préparé par le ministère puis approuvé par le décideur (séparation des tâches)."""
+        """PTBA de l'année du dernier trimestre, et de l'année en cours si elle a changé.
+
+        Préparés par le ministère puis approuvés par le décideur (séparation des tâches)."""
         self.ptbas, a_approuver, rapports = {}, [], []
         for code, (p, entite, allocation, don, _avancement) in self.projets.items():
             focal = f"focal.{entite.lower()}@demo.dj"
             self.comme(focal)
-            ptba = Ptba(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id, annee=AN,
-                        cree_par=self.comptes[focal].pk)
-            ptba.save(force_insert=True)
-            for numero, (intitule, part) in enumerate(ACTIVITES, start=1):
-                PtbaActivite.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
-                                            ptba_id=ptba.id, numero=numero, intitule=intitule,
-                                            responsable="Chef de projet", don_id=self.dons[don].id,
-                                            trimestre_debut=1, trimestre_fin=4,
-                                            budget=(allocation * part).quantize(D("0.01")))
-            ptba.statut = "soumis"
-            ptba.save(update_fields=["statut"])
-            self.ptbas[code] = ptba
-            a_approuver.append(ptba)
+            for annee in sorted({self.annee, self.annee_courante}):
+                ptba = Ptba(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
+                            annee=annee, cree_par=self.comptes[focal].pk)
+                ptba.save(force_insert=True)
+                for numero, (intitule, part) in enumerate(ACTIVITES, start=1):
+                    PtbaActivite.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
+                                                ptba_id=ptba.id, numero=numero, intitule=intitule,
+                                                responsable="Chef de projet", don_id=self.dons[don].id,
+                                                trimestre_debut=1, trimestre_fin=4,
+                                                budget=(allocation * part).quantize(D("0.01")))
+                ptba.statut = "soumis"
+                ptba.save(update_fields=["statut"])
+                a_approuver.append(ptba)
+                if annee == self.annee:  # celui que suivent le rapport et les décaissements
+                    self.ptbas[code] = ptba
         self.comme("decideur@demo.dj")
         for ptba in a_approuver:
             ptba.statut = "approuve"
@@ -259,9 +302,9 @@ class Command(BaseCommand):
         for code, (p, entite, _allocation, _don, avancement) in self.projets.items():
             focal = f"focal.{entite.lower()}@demo.dj"
             self.comme(focal)
-            r = Rapport(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id, annee=AN,
-                        trimestre=3, avancement_global=avancement,
-                        realisations="Travaux et formations réalisés au troisième trimestre.",
+            r = Rapport(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
+                        annee=self.annee, trimestre=self.trimestre, avancement_global=avancement,
+                        realisations="Travaux et formations du trimestre réalisés.",
                         difficultes="Retards d'approvisionnement.", cree_par=self.comptes[focal].pk)
             r.save(force_insert=True)
             for a in PtbaActivite.objects.filter(ptba_id=self.ptbas[code].id).order_by("numero"):
@@ -278,7 +321,8 @@ class Command(BaseCommand):
 
     def _decaissements(self):
         """Chaque demande : pièce jointe, contrôle, circuit copié, signatures dans l'ordre, paiement."""
-        for i, (code, numero_activite, montant, jour, etat, reference) in enumerate(DECAISSEMENTS, start=1):
+        for i, (code, numero_activite, montant, avant, etat, reference) in enumerate(DECAISSEMENTS, start=1):
+            jour = self.fin - timedelta(days=avant)
             p, entite, _allocation, _don, _avancement = self.projets[code]
             c = entite.lower()
             focal = f"focal.{c}@demo.dj"
@@ -287,7 +331,7 @@ class Command(BaseCommand):
             d = Decaissement(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                              don_id=activite.don_id, activite_id=activite.id,
                              objet=f"Paiement {i} — {activite.intitule}", beneficiaire="Fournisseur fictif",
-                             montant=D(montant), date_operation=date.fromisoformat(jour),
+                             montant=D(montant), date_operation=jour,
                              cree_par=self.comptes[focal].pk)
             d.save(force_insert=True)
             d.refresh_from_db()  # `numero` est donné par le déclencheur
@@ -315,6 +359,6 @@ class Command(BaseCommand):
                 continue
             self.comme("gestion@demo.dj")
             d.statut, d.reference_paiement = "paye", reference
-            d.paye_le = date.fromisoformat(jour) + timedelta(days=5)
+            d.paye_le = jour + timedelta(days=5)
             d.save(update_fields=["statut", "paye_le", "reference_paiement"])
 
