@@ -13,6 +13,8 @@ export interface RechercheListe {
   q?: string | undefined;
   /** Un tri de la liste fermée du serveur ; absent : l'ordre naturel de la liste. */
   tri?: string | undefined;
+  /** Le regroupement choisi à l'écran (`entite`, `etape`…) ; le serveur n'en sait rien. */
+  groupe?: string | undefined;
   /** Les filtres de colonne, `filtre.<colonne>` (le préfixe compris) : la valeur est dans l'adresse. */
   [cle: `filtre.${string}`]: string | undefined;
 }
@@ -37,13 +39,14 @@ const valeurFiltre = (brut: unknown): string =>
  * la recherche brute avec ce résultat, une valeur invalide doit donc être écrasée.
  */
 export function validerRecherche(brut: Record<string, unknown>): RechercheListe {
-  const { page, q, tri } = brut;
+  const { page, q, tri, groupe } = brut;
   // Le routeur lit `?q=2026` comme un nombre : c'est pourtant bien un texte cherché.
   const texte = typeof q === "number" ? String(q) : typeof q === "string" ? q.trim().slice(0, Q_MAX) : "";
   const resultat: RechercheListe = {
     page: typeof page === "number" && Number.isSafeInteger(page) && page > 1 ? page : undefined,
     q: texte || undefined,
     tri: typeof tri === "string" && TRI.test(tri) ? tri : undefined,
+    groupe: typeof groupe === "string" && NOM_FILTRE.test(groupe) ? groupe.slice(0, FILTRE_MAX) : undefined,
   };
   for (const [cle, valeur] of Object.entries(brut)) {
     if (!cle.startsWith(FILTRE_PREFIXE)) continue;
@@ -66,9 +69,9 @@ export function avecFiltre(recherche: RechercheListe, colonne: string, valeur: s
   return { ...recherche, [`${FILTRE_PREFIXE}${colonne}`]: valeur || undefined, page: undefined };
 }
 
-/** La même liste sans aucun filtre de colonne (la recherche et le tri restent). */
+/** La même liste sans aucun filtre de colonne (la recherche, le tri et le regroupement restent). */
 export function sansFiltres(recherche: RechercheListe): RechercheListe {
-  const reste: RechercheListe = { page: undefined, q: recherche.q, tri: recherche.tri };
+  const reste: RechercheListe = { page: undefined, q: recherche.q, tri: recherche.tri, groupe: recherche.groupe };
   return reste;
 }
 

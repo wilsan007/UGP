@@ -95,6 +95,30 @@ describe("la liste des plans", () => {
   });
 });
 
+describe("le Gantt des activités", () => {
+  it("une ligne par activité, l'état et les trimestres en texte, la barre du premier au dernier trimestre", async () => {
+    const m = await ouvrir(DEUX);
+    await userEvent.click(screen.getByRole("tab", { name: "Gantt des activités" }));
+    const lignes = await screen.findAllByTestId("gantt-ligne");
+    expect(lignes).toHaveLength(2);
+    expect(net(lignes[0]!.textContent)).toContain("1. Forer");
+    expect(net(lignes[0]!.textContent)).toContain("En retard");
+    expect(net(lignes[0]!.textContent)).toContain("DON-1 · T1 à T2");
+    expect(net(lignes[1]!.textContent)).toContain("2. Former");
+    expect(net(lignes[1]!.textContent)).toContain("Non commencé");
+    expect(net(lignes[1]!.textContent)).toContain("DON-E · T4 ·");
+    const barre = lignes[0]!.querySelector<HTMLElement>(".gantt__barre")!;
+    expect(barre.className).toContain("gantt__barre--en_retard");
+    expect(lignes[1]!.querySelector<HTMLElement>(".gantt__barre")!.className).toContain("gantt__barre--non_commence");
+    expect(m.routeur.state.location.search).toMatchObject({ vue: "gantt" });
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText(/Trimestre en cours : T/)).toBeInTheDocument();
+    expect(await violations(m.rendu.container)).toEqual([]);
+    await userEvent.click(screen.getByRole("tab", { name: "Tableau" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+});
+
 describe("l'année et la version", () => {
   it("propose les années du projet, celles qui ont un plan, la courante et la suivante", () => {
     expect(anneesProposees("2024-05-01", "2025-02-01", [{ ...PLAN, annee: 2030 }], 2026)).toEqual([2030, 2027, 2026, 2025, 2024]);

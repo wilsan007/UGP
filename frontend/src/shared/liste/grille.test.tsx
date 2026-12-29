@@ -196,3 +196,57 @@ describe("la grille : cartes, montants et changement de liste", () => {
     expect(derniere(m, "/operations/")).toBe("page=1");
   });
 });
+
+const net = (texte: string | null | undefined) => (texte ?? "").replace(/\s/g, " ");
+
+describe("la grille : colonnes au choix", () => {
+  it("masque une colonne décochée, s'en souvient, et « Tout afficher » la remet", async () => {
+    const m = await ouvrir("/comptes-groupes");
+    expect(screen.getByRole("columnheader", { name: "Nature" })).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Colonnes", { selector: "summary" }));
+    const nature = screen.getByRole("checkbox", { name: "Nature" });
+    expect(nature).toBeChecked();
+    await userEvent.click(nature);
+    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Nature" })).not.toBeInTheDocument());
+    expect(JSON.parse(window.localStorage.getItem("ugp.colonnes./comptes/") ?? "[]")).toEqual(["nature"]);
+    expect(await violations(m.rendu.container)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Tout afficher" }));
+    await waitFor(() => expect(screen.getByRole("columnheader", { name: "Nature" })).toBeInTheDocument());
+    expect(window.localStorage.getItem("ugp.colonnes./comptes/")).toBeNull();
+  });
+
+  it("ne laisse pas masquer la dernière colonne visible", async () => {
+    await ouvrir("/comptes-groupes");
+    await userEvent.click(screen.getByText("Colonnes", { selector: "summary" }));
+    for (const nom of ["Classe", "Nature", "Sens normal", "Imputable", "Actif", "Libellé"]) {
+      await userEvent.click(screen.getByRole("checkbox", { name: nom }));
+    }
+    const code = screen.getByRole("checkbox", { name: "Code" });
+    expect(code).toBeChecked();
+    expect(code).toBeDisabled();
+  });
+});
+
+describe("la grille : regrouper", () => {
+  const elements = [
+    { ...COMPTES[0]!, code: "C1", nature: "bilan", classe: 1 },
+    { ...COMPTES[1]!, code: "C2", nature: "gestion", classe: 2 },
+    { ...COMPTES[2]!, code: "C3", nature: "bilan", classe: 1 },
+  ];
+
+  it("range les lignes par groupe, chaque groupe dépliable avec son compte, et le choix reste dans l'adresse", async () => {
+    const m = await ouvrir("/comptes-groupes", listes(elements));
+    expect(screen.getAllByTestId("ligne")).toHaveLength(3);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Regrouper par" }), "Nature");
+    await waitFor(() => expect(m.rendu.container.querySelectorAll(".liste__groupe")).toHaveLength(2));
+    const groupes = [...m.rendu.container.querySelectorAll<HTMLDetailsElement>(".liste__groupe")];
+    expect(groupes.map((g) => net(g.querySelector("summary")!.textContent))).toEqual(["Bilan 2 lignes", "Gestion 1 ligne"]);
+    expect(groupes.every((g) => g.open)).toBe(true);
+    expect(within(groupes[0]!).getAllByTestId("ligne")).toHaveLength(2);
+    expect(m.routeur.state.location.search).toMatchObject({ groupe: "nature" });
+    expect(await violations(m.rendu.container)).toEqual([]);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Regrouper par" }), "");
+    await waitFor(() => expect(screen.getAllByTestId("ligne")).toHaveLength(3));
+    expect(m.rendu.container.querySelectorAll(".liste__groupe")).toHaveLength(0);
+  });
+});

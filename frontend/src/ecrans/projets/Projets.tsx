@@ -104,6 +104,11 @@ export function Projets() {
               recherche={recherche}
               onRecherche={changer}
               chercher={t("projet.chercher")}
+              colonnesAuChoix
+              groupes={[
+                { cle: "entite", titre: t("projet.entite"), valeur: (p) => p.entite_nom },
+                { cle: "etape", titre: t("projet.etape"), valeur: (p) => t(`projet.etape_${p.etape}`) },
+              ]}
               filtres={[
                 { cle: "etape", titre: t("projet.etape"), options: ETAPES.map((valeur) => ({ valeur, libelle: t(`projet.etape_${valeur}`) })) },
                 { cle: "statut", titre: t("projet.etat"), options: STATUTS_PROJET.map((valeur) => ({ valeur, libelle: t(`projet.etat.${valeur}`) })) },

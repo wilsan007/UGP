@@ -10,9 +10,11 @@ import { Formulaire } from "../../shared/formulaire/Formulaire";
 import { useSaisie } from "../../shared/formulaire/useSaisie";
 import { Confirmation } from "../../shared/gabarits/Confirmation";
 import type { PageListe } from "../../shared/liste/recherche";
+import { useVue } from "../../shared/liste/vue";
 import { estNul, formater } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
+import { Onglets } from "../../shared/ui/Onglets";
 import { Squelette } from "../../shared/ui/Squelette";
 import { useDevises } from "../dons/donnees";
 import type { Composante, Financement, Projet } from "../projets/donnees";
@@ -21,10 +23,13 @@ import { AvisDuPlan } from "./AvisDuPlan";
 import type { Activite, Ptba } from "./donnees";
 import { enCours, useDecide, useDetail } from "./donnees";
 import { EtatDuPtba } from "./Etats";
+import { GanttPtba } from "./GanttPtba";
 import type { DonDuProjet } from "./TableauPtba";
 import { IMPORTANCES, TableauPtba } from "./TableauPtba";
 
 type Geste = { genre: "ajouter" | "soumettre" | "approuver" | "rejeter" } | { genre: "retirer"; activite: Activite };
+
+const VUES = ["tableau", "gantt"] as const;
 
 /** Une version du plan : son bandeau d'état, les gestes qu'elle permet, son tableau. */
 export function VersionPtba({
@@ -48,6 +53,7 @@ export function VersionPtba({
   const { decimales } = useDevises();
   const { data: detail, error, refetch } = useDetail(ptba.id);
   const { zone, ...saisie } = useSaisie<Geste>();
+  const [vue, choisirVue] = useVue(VUES, "tableau");
   const [refus, definirRefus] = useState<string | null>(null);
   const occupe = useRef(false);
   const modifiable = peutSaisir && ptba.statut === "brouillon";
@@ -261,15 +267,26 @@ export function VersionPtba({
           <p role="status">{t(modifiable && dons.data?.length ? "ptba.sans_activite_saisie" : "ptba.sans_activite")}</p>
         </div>
       ) : (
-        <TableauPtba
-          ptba={detail}
-          modifiable={modifiable}
-          dons={dons.data ?? []}
-          composantes={composantes}
-          suivre={suivre}
-          onErreur={noterErreur}
-          onRetirer={(activite) => ouvrir({ genre: "retirer", activite })}
-        />
+        <Onglets
+          nom={t("ptba.vues")}
+          onglets={VUES.map((code) => ({ code, titre: t(`ptba.vue_${code}`) }))}
+          actif={vue}
+          onChange={choisirVue}
+        >
+          {vue === "gantt" ? (
+            <GanttPtba annee={ptba.annee} activites={detail.activites} />
+          ) : (
+            <TableauPtba
+              ptba={detail}
+              modifiable={modifiable}
+              dons={dons.data ?? []}
+              composantes={composantes}
+              suivre={suivre}
+              onErreur={noterErreur}
+              onRetirer={(activite) => ouvrir({ genre: "retirer", activite })}
+            />
+          )}
+        </Onglets>
       )}
       {detail?.taux_manquant && <p className="muted">{t("ptba.taux_manquant")}</p>}
       {detail && detail.retirees.length > 0 && detail.comparee_a && (

@@ -161,10 +161,30 @@ function Operations() {
   );
 }
 
+/** La même grille, avec les colonnes au choix et le regroupement (nature, classe). */
+function ComptesGroupes() {
+  return (
+    <Grille
+      legende="Comptes"
+      chemin="/comptes/"
+      colonnes={COLONNES_COMPTES}
+      identifiant={(c) => c.code}
+      chercher="Code ou libellé"
+      colonnesAuChoix
+      groupes={[
+        { cle: "nature", titre: "Nature", valeur: (c) => libelle(NATURES, c.nature) },
+        { cle: "classe", titre: "Classe", valeur: (c) => `Classe ${c.classe}` },
+      ]}
+      vide="Aucun élément : créez le premier."
+      recherche={useListe()}
+      onRecherche={useChangerRecherche()}
+    />
+  );
+}
+
 const racine = createRootRouteWithContext()({ component: Outlet });
 const temoin = (path: string, component: () => React.ReactNode) =>
   createRoute({ getParentRoute: () => racine, path, component, validateSearch: validerRecherche });
-
 export async function monterTemoin(chemin: string, reponses: Partial<Pick<FauxServeur, "listes" | "creations">> = {}) {
   const serveur = demarrerServeur([unCompte("amina")]);
   serveur.ouvrirSession("amina@exemple.test");
@@ -173,7 +193,12 @@ export async function monterTemoin(chemin: string, reponses: Partial<Pick<FauxSe
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   brancherFraicheur(queryClient);
   const routeur = createRouter({
-    routeTree: racine.addChildren([temoin("/comptes", Comptes), temoin("/tiers", LesTiers), temoin("/operations", Operations)]),
+    routeTree: racine.addChildren([
+      temoin("/comptes", Comptes),
+      temoin("/comptes-groupes", ComptesGroupes),
+      temoin("/tiers", LesTiers),
+      temoin("/operations", Operations),
+    ]),
     history: createMemoryHistory({ initialEntries: [chemin] }),
   });
   const rendu = render(

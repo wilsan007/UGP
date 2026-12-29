@@ -12,6 +12,7 @@ import { Selecteur } from "../ui/Selecteur";
 import type { OptionSelecteur } from "../ui/Selecteur";
 import { Squelette } from "../ui/Squelette";
 import { useLargeurs } from "./largeurs";
+import { useColonnesMasquees } from "./colonnes";
 import { Poignee } from "./Poignee";
 import { adresseExport, avecFiltre, FILTRE_PREFIXE, filtresActifs, PAR_PAGE, parametresListe, Q_MAX, sansFiltres } from "./recherche";
 import type { PageListe, RechercheListe } from "./recherche";
@@ -36,6 +37,13 @@ export interface FiltreGrille {
   options: OptionSelecteur[];
 }
 
+/** Regrouper les lignes d'une page : le ministère, l'étape… — le groupe d'une ligne donne son titre. */
+export interface GroupeGrille<T> {
+  cle: string;
+  titre: string;
+  valeur: (element: T) => string;
+}
+
 interface Props<T> {
   /** Le nom de la liste, lu par les lecteurs d'écran. */
   legende: string;
@@ -49,6 +57,10 @@ interface Props<T> {
   chercher?: string | undefined;
   /** Les filtres de colonne : `filtre.<cle>=valeur` dans l'adresse, la demande et le classeur. */
   filtres?: FiltreGrille[] | undefined;
+  /** Les regroupements proposés (`?groupe=<cle>`) : chaque groupe s'ouvre et se ferme. */
+  groupes?: GroupeGrille<T>[] | undefined;
+  /** Laisser cocher les colonnes à montrer (le choix reste dans ce navigateur). */
+  colonnesAuChoix?: boolean | undefined;
   /** Une phrase et l'action suivante, quand la liste est vide sans qu'on ait rien cherché. */
   vide: string;
   /** Le chemin du classeur Excel ; absent : cette liste ne s'exporte pas. */
@@ -108,14 +120,98 @@ function Boite({ largeur, entier = false, children }: { largeur: number | undefi
   );
 }
 
+/** Les lignes d'une page, rangées par groupe (le libellé du groupe sert de clé), groupes triés. */
+function grouperPar<T>(lignes: T[], valeur: (element: T) => string): [string, T[]][] {
+  const groupes = new Map<string, T[]>();
+  for (const ligne of lignes) groupes.set(valeur(ligne), [...(groupes.get(valeur(ligne)) ?? []), ligne]);
+  return [...groupes.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+interface TableauProps<T> {
+  legende: string;
+  lignes: T[];
+  colonnes: ColonneGrille<T>[];
+  largeurs: Record<string, number>;
+  regler: (colonne: string, largeur: number | null) => void;
+  reglee: boolean;
+  tri: string | undefined;
+  trier: (cle: string | undefined) => void;
+  identifiant: (element: T) => string;
+  actions?: ((element: T) => ReactNode) | undefined;
+}
+
+/** Le tableau d'une page — montré seul, ou dans chaque groupe. */
+function Tableau<T>({ legende, lignes, colonnes, largeurs, regler, reglee, tri, trier, identifiant, actions }: TableauProps<T>) {
+  const { t } = useTranslation();
+  return (
+    <div className="table-defilante">
+      <table className={reglee ? "table stacked liste__table liste__table--reglee" : "table stacked liste__table"}>
+        <caption className="visually-hidden">{legende}</caption>
+        <thead>
+          <tr>
+            {colonnes.map((c) => (
+              // `aria-label` : le nom de la colonne seul, sans celui de la poignée qu'elle contient.
+              <th
+                key={c.cle}
+                scope="col"
+                aria-label={c.titre}
+                className={c.montant ? "num" : undefined}
+                {...(c.cle === tri ? { "aria-sort": c.tri === "croissant" ? ("ascending" as const) : ("descending" as const) } : {})}
+              >
+                <Boite largeur={largeurs[c.cle]}>
+                  {c.tri ? (
+                    // Un second clic revient à l'ordre naturel de la liste.
+                    <button type="button" className="liste__tri" onClick={() => trier(c.cle === tri ? undefined : c.cle)}>
+                      {c.titre}
+                      <span aria-hidden="true">{c.cle !== tri ? "" : c.tri === "croissant" ? " ▲" : " ▼"}</span>
+                    </button>
+                  ) : (
+                    c.titre
+                  )}
+                </Boite>
+                <Poignee colonne={c.titre} largeur={largeurs[c.cle]} onRegler={(l) => regler(c.cle, l)} />
+              </th>
+            ))}
+            {actions && (
+              <th scope="col">
+                <span className="visually-hidden">{t("liste.actions")}</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((element) => (
+            <tr key={identifiant(element)} data-testid="ligne">
+              {colonnes.map((c) => (
+                <td key={c.cle} data-label={c.titre} className={c.montant ? "num" : undefined}>
+                  <Boite largeur={largeurs[c.cle]} entier={c.montant}>
+                    {c.cellule(element)}
+                  </Boite>
+                </td>
+              ))}
+              {actions && <td className="liste__actions">{actions(element)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /**
  * La liste de l’UGP : pages de 50, recherche et tri faits par le serveur (plan, §8.1) ; largeur des
- * colonnes réglable et mémorisée ; une carte par ligne sur un téléphone.
+ * colonnes réglable et mémorisée ; colonnes au choix ; regroupement par ministère ou étape ; une
+ * carte par ligne sur un téléphone.
  */
-export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, onRecherche, chercher, filtres = [], vide, exportation, actions, rendu }: Props<T>) {
+export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, onRecherche, chercher, filtres = [], groupes = [], colonnesAuChoix = false, vide, exportation, actions, rendu }: Props<T>) {
   const { t } = useTranslation();
   const { largeurs, regler, retablir } = useLargeurs(chemin.split("?")[0] ?? chemin);
-  const reglee = colonnes.some((c) => largeurs[c.cle] !== undefined);
+  const { masquees, basculer, toutMontrer } = useColonnesMasquees(chemin.split("?")[0] ?? chemin);
+  // Toutes masquées : on montre tout plutôt qu'un tableau sans colonne.
+  const visibles = colonnes.filter((c) => !masquees.includes(c.cle));
+  const montrees = visibles.length > 0 ? visibles : colonnes;
+  const reglee = montrees.some((c) => largeurs[c.cle] !== undefined);
+  const groupe = groupes.find((g) => g.cle === recherche.groupe) ?? null;
   // Un tri que la liste n'offre pas (adresse retouchée) vaut l'ordre naturel, pas un refus du serveur.
   const triables = colonnes.filter((c) => c.tri);
   const tri = triables.find((c) => c.cle === recherche.tri)?.cle;
@@ -170,6 +266,41 @@ export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, o
           <Bouton variante="discret" onClick={() => onRecherche(sansFiltres)}>
             {t("liste.effacer_filtres")}
           </Bouton>
+        )}
+        {groupes.length > 0 && !rendu && (
+          <Selecteur
+            etiquette={t("liste.regrouper")}
+            valeur={groupe?.cle ?? ""}
+            options={[{ valeur: "", libelle: t("liste.groupe_aucun") }, ...groupes.map((g) => ({ valeur: g.cle, libelle: g.titre }))]}
+            onChange={(cle) => onRecherche((r) => ({ ...r, groupe: cle || undefined, page: undefined }))}
+          />
+        )}
+        {colonnesAuChoix && !rendu && colonnes.length > 2 && (
+          <details className="liste__colonnes">
+            <summary className="liste__colonnes-bouton">{t("liste.colonnes")}</summary>
+            <fieldset className="liste__colonnes-liste">
+              <legend className="visually-hidden">{t("liste.colonnes")}</legend>
+              {colonnes.map((c) => {
+                const montree = montrees.includes(c);
+                return (
+                  <label key={c.cle} className="liste__colonne">
+                    <input
+                      type="checkbox"
+                      checked={montree}
+                      disabled={montree && montrees.length === 1}
+                      onChange={() => basculer(c.cle)}
+                    />
+                    {c.titre}
+                  </label>
+                );
+              })}
+              {montrees.length < colonnes.length && (
+                <Bouton variante="discret" onClick={toutMontrer}>
+                  {t("liste.colonnes_toutes")}
+                </Bouton>
+              )}
+            </fieldset>
+          </details>
         )}
         {triables.length > 0 && (
           // Sur un téléphone les en-têtes disparaissent : c'est le seul moyen de trier.
@@ -231,57 +362,42 @@ export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, o
         <>
           {rendu ? (
             <div aria-busy={isFetching}>{rendu(data.lignes)}</div>
+          ) : groupe ? (
+            <div className="liste__groupes" aria-busy={isFetching}>
+              {grouperPar(data.lignes, groupe.valeur).map(([titre, lignes]) => (
+                <details key={titre} className="liste__groupe" open>
+                  <summary className="liste__groupe-resume">
+                    {titre} <span className="muted">{t("liste.groupe_nombre", { count: lignes.length })}</span>
+                  </summary>
+                  <Tableau
+                    legende={t("liste.groupe_table", { liste: legende, groupe: titre })}
+                    lignes={lignes}
+                    colonnes={montrees}
+                    largeurs={largeurs}
+                    regler={regler}
+                    reglee={reglee}
+                    tri={tri}
+                    trier={trier}
+                    identifiant={identifiant}
+                    actions={actions}
+                  />
+                </details>
+              ))}
+            </div>
           ) : (
-            <div className="table-defilante" aria-busy={isFetching}>
-              <table className={reglee ? "table stacked liste__table liste__table--reglee" : "table stacked liste__table"}>
-                <caption className="visually-hidden">{legende}</caption>
-                <thead>
-                  <tr>
-                    {colonnes.map((c) => (
-                      // `aria-label` : le nom de la colonne seul, sans celui de la poignée qu'elle contient.
-                      <th
-                        key={c.cle}
-                        scope="col"
-                        aria-label={c.titre}
-                        className={c.montant ? "num" : undefined}
-                        {...(c.cle === tri ? { "aria-sort": c.tri === "croissant" ? ("ascending" as const) : ("descending" as const) } : {})}
-                      >
-                        <Boite largeur={largeurs[c.cle]}>
-                          {c.tri ? (
-                            // Un second clic revient à l'ordre naturel de la liste.
-                            <button type="button" className="liste__tri" onClick={() => trier(c.cle === tri ? undefined : c.cle)}>
-                              {c.titre}
-                              <span aria-hidden="true">{c.cle !== tri ? "" : c.tri === "croissant" ? " ▲" : " ▼"}</span>
-                            </button>
-                          ) : (
-                            c.titre
-                          )}
-                        </Boite>
-                        <Poignee colonne={c.titre} largeur={largeurs[c.cle]} onRegler={(l) => regler(c.cle, l)} />
-                      </th>
-                    ))}
-                    {actions && (
-                      <th scope="col">
-                        <span className="visually-hidden">{t("liste.actions")}</span>
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.lignes.map((element) => (
-                    <tr key={identifiant(element)} data-testid="ligne">
-                      {colonnes.map((c) => (
-                        <td key={c.cle} data-label={c.titre} className={c.montant ? "num" : undefined}>
-                          <Boite largeur={largeurs[c.cle]} entier={c.montant}>
-                            {c.cellule(element)}
-                          </Boite>
-                        </td>
-                      ))}
-                      {actions && <td className="liste__actions">{actions(element)}</td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div aria-busy={isFetching}>
+              <Tableau
+                legende={legende}
+                lignes={data.lignes}
+                colonnes={montrees}
+                largeurs={largeurs}
+                regler={regler}
+                reglee={reglee}
+                tri={tri}
+                trier={trier}
+                identifiant={identifiant}
+                actions={actions}
+              />
             </div>
           )}
           <nav className="liste__pages" aria-label={t("liste.pagination", { liste: legende })}>

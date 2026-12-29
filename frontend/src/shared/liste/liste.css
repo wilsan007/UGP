@@ -75,3 +75,58 @@
 .table .num .montant {
   justify-content: flex-end;
 }
+
+/* Choisir les colonnes à montrer : un menu discret, mémorisé par liste. */
+.liste__colonnes {
+  position: relative;
+}
+.liste__colonnes-bouton {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding-inline: var(--s2);
+  border-radius: var(--r1);
+  color: var(--brand);
+  font-weight: 600;
+  cursor: pointer;
+}
+.liste__colonnes-liste {
+  display: grid;
+  gap: var(--s1);
+  min-inline-size: 12rem;
+  margin: var(--s2) 0 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  box-shadow: var(--e2);
+}
+.liste__colonne {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-block-size: var(--tap);
+  font-size: var(--t-sm);
+}
+/* Les groupes d'une liste (par ministère, par étape) : chacun s'ouvre et se ferme. */
+.liste__groupes {
+  display: grid;
+  gap: var(--s3);
+}
+.liste__groupe {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+}
+.liste__groupe-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) var(--s4);
+  min-block-size: var(--tap);
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+

@@ -169,6 +169,7 @@ const ptba = createRoute({
     projet: typeof brut.projet === "string" && UUID.test(brut.projet) ? brut.projet : undefined,
     annee: entier(brut.annee, 2000, 2100),
     version: entier(brut.version, 1, 32767),
+    vue: brut.vue === "gantt" ? "gantt" : brut.vue === "tableau" ? "tableau" : undefined,
   }),
   component: EcranPtba,
 });

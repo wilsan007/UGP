@@ -101,6 +101,8 @@ export interface RecherchePtba extends RechercheListe {
   projet?: string | undefined;
   annee?: number | undefined;
   version?: number | undefined;
+  /** La vue du plan ouvert : son tableau, ou le Gantt de ses activités. */
+  vue?: "tableau" | "gantt" | undefined;
 }
 
 export const enCours = (ptba: Ptba): boolean => ptba.statut === "brouillon" || ptba.statut === "soumis";

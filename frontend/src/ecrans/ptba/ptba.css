@@ -241,3 +241,102 @@ textarea.ptba__saisie {
     visibility: visible;
   }
 }
+
+/* Le Gantt des activités : le texte à gauche, les quatre trimestres à droite, une barre par activité. */
+.gantt__entete,
+.gantt__ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: var(--s2) var(--s5);
+  align-items: center;
+}
+.gantt__entete {
+  padding-block-end: var(--s2);
+  border-block-end: 1px solid var(--line);
+}
+.gantt__trimestres {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  font-family: var(--font-data);
+  font-size: var(--t-xs);
+  color: var(--muted);
+  text-align: center;
+}
+.gantt__trimestre--courant {
+  color: var(--navy);
+  font-weight: 700;
+}
+.gantt__lignes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gantt__ligne {
+  padding-block: var(--s3);
+  border-block-start: 1px solid var(--line);
+}
+.gantt__ligne:first-child {
+  border-block-start: 0;
+}
+.gantt__texte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  font-size: var(--t-sm);
+}
+.gantt__nom {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gantt__piste {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  min-block-size: var(--tap);
+  border-radius: var(--r1);
+  background: var(--sunken);
+  overflow: hidden;
+}
+.gantt__case {
+  border-inline-start: 1px solid var(--line);
+}
+.gantt__case:first-child {
+  border-inline-start: 0;
+}
+.gantt__case--courant {
+  background: var(--brand-soft);
+}
+.gantt__barre {
+  position: absolute;
+  inset-block: calc(50% - 8px) auto;
+  block-size: 16px;
+  min-inline-size: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--card);
+}
+.gantt__barre--en_cours {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.gantt__barre--termine {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+}
+.gantt__barre--en_retard {
+  border-color: var(--crit-line);
+  background: var(--crit-soft);
+}
+.gantt__legende {
+  margin-block: var(--s3) 0;
+  font-size: var(--t-sm);
+}
+@container page (max-width: 760px) {
+  .gantt__entete,
+  .gantt__ligne {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
