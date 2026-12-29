@@ -54,4 +54,5 @@ MESSAGES = {
     "CONTROLE_FONDS_RECUS": "Les fonds reçus du donateur sont insuffisants.",
     "CONTROLE_PIECES": "Joignez une facture, une preuve ou un procès-verbal.",
     "CONTROLE_RAPPORT_EN_RETARD": "La dernière mise à jour trimestrielle n'est pas validée.",
+    "CONVENTION_ABSENTE": "Joignez la convention signée avant d'activer le don.",
 }

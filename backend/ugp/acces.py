@@ -42,6 +42,25 @@ def roles(*permis, centrale=None):
     return ParRole
 
 
+def selon_methode(ecriture, lecture=SessionComplete):
+    """Un GET se lit avec `lecture`, une écriture exige `ecriture` (plan, §8).
+
+    @permission_classes([selon_methode(roles("gestionnaire", centrale=True))])
+    """
+
+    class ParMethode(ecriture):
+        def has_permission(self, request, view):
+            if request.method in ("GET", "HEAD", "OPTIONS"):
+                interne = lecture()
+                accorde = interne.has_permission(request, view)
+                self.message = getattr(interne, "message", None)
+                return accorde
+            return super().has_permission(request, view)
+
+    return ParMethode
+
+
+
 class ParIP(AnonRateThrottle):
     scope = "connexion_ip"
 

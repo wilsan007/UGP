@@ -30,10 +30,11 @@ def test_tout_est_ferme_sans_connexion():
 
 def test_isolation_par_ministere(connecter):
     centrale, sante = connecter("gestion"), connecter("focal.sante")
-    assert [d["code"] for d in centrale.get("/api/dons").data] == ["DON-A", "DON-B"]
-    assert [d["code"] for d in sante.get("/api/dons").data] == ["DON-A"]
+    # §8.1 : une liste rend {lignes, total}
+    assert [d["code"] for d in centrale.get("/api/dons").data["lignes"]] == ["DON-A", "DON-B"]
+    assert [d["code"] for d in sante.get("/api/dons").data["lignes"]] == ["DON-A"]
     assert sante.get(f"/api/dons/{DON_B}").status_code == 404
-    assert connecter("gestion.b").get("/api/dons").data == []
+    assert connecter("gestion.b").get("/api/dons").data == {"lignes": [], "total": 0}
 
 
 def test_creation_rejouee_sans_doublon_et_montant_en_texte(connecter):
@@ -42,12 +43,13 @@ def test_creation_rejouee_sans_doublon_et_montant_en_texte(connecter):
     assert (r.status_code, r.data["montant"]) == (201, "10.50")
     r = c.post("/api/dons", corps, format="json")
     assert (r.status_code, r.data["code"]) == (409, "DEJA_EXISTANT")
-    assert len(c.get("/api/dons").data) == 3  # la connexion reste utilisable après un refus
+    assert len(c.get("/api/dons").data["lignes"]) == 3  # la connexion reste utilisable après un refus
 
 
 def test_un_ministere_ne_cree_pas_de_don(connecter):
     r = connecter("focal.sante").post("/api/dons", corps_don(), format="json")
-    assert (r.status_code, r.data["code"]) == (403, "ACCES_REFUSE")
+    # §5 : l'API applique le tableau des rôles avant la base (`roles("gestionnaire", centrale=True)`)
+    assert (r.status_code, r.data["code"]) == (403, "ROLE_NON_AUTORISE")
 
 
 def test_double_facteur_exige_puis_active():
