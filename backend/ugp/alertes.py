@@ -7,8 +7,9 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .feu import trimestre_attendu
-from .models import DonObligation, DonVue, Dossier, Projet, Ptba, Rapport, Tache, Versement
+from .models import DonObligation, DonVue, Dossier, Projet, ProjetDon, Ptba, Rapport, Tache, Versement
 from .signataires import demandes_a_signer
+from .vues.ptba import avis_attendus
 
 PALIERS_CONVENTION = (90, 30, 7)
 PALIERS_OBLIGATION = (30, 7)
@@ -16,6 +17,7 @@ JOURS_SIGNATURE_EN_ATTENTE = 3
 JOURS_DOSSIER_IMMOBILE = 30
 PALIERS_LIMITE = (60, 30, 7)
 JOURS_LIMITE_PROCHE = 30
+PALIERS_PTBA_SUIVANT = (45, 15, 7)  # le premier tombe le 1er octobre
 ROLES_SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
@@ -129,6 +131,28 @@ def _ptba_absents(jour):
     return alertes
 
 
+def _ptba_suivants(jour):
+    """Le PTBA de l'année suivante part chez le bailleur avant le 15 novembre, si l'accord exige son avis. Il est
+    prêt à partir une fois soumis, et adopté par le comité de pilotage quand il y en a un."""
+    limite, annee = date(jour.year, 11, 15), jour.year + 1
+    jours = (limite - jour).days
+    palier = "depassee" if jours < 0 else _palier(jours, PALIERS_PTBA_SUIVANT)
+    if palier is None:
+        return []
+    exiges = set(ProjetDon.objects.filter(avis_ptba=True, montant_alloue__gt=0).values_list("projet_id", flat=True))
+    plans = Ptba.objects.filter(annee=annee, statut__in=["soumis", "approuve"], projet_id__in=exiges)
+    prets = {p.projet_id for p in plans if p.statut == "approuve"}
+    soumis = {p.id: p.projet_id for p in plans if p.statut == "soumis"}
+    prets |= {soumis[id] for id, avis in avis_attendus(soumis).items()
+              if all(a == "favorable" for don, _, a in avis if don is None)}
+    message = "devait partir chez le bailleur avant le" if jours < 0 else "doit partir chez le bailleur avant le"
+    return [{"type": "PTBA_SUIVANT", "cle": f"PTBA_SUIVANT:{projet.id}:{annee}:{palier}",
+             "lien": f"/ptba?projet={projet.id}&annee={annee}",
+             "message": f"Le PTBA {annee} du projet {projet.code} {message} {limite:%d/%m/%Y}."}
+            for projet in Projet.objects.filter(statut="actif", date_debut__lte=date(annee, 12, 31),
+                                                date_fin__gte=date(annee, 1, 1), pk__in=exiges - prets)]
+
+
 def _mises_a_jour(jour):
     """Le trimestre écoulé, 30 jours après sa fin, doit avoir sa mise à jour."""
     fin, annee, trimestre = trimestre_attendu(jour)
@@ -162,7 +186,7 @@ def alertes_pour(utilisateur, aujourdhui=None):
         alertes += _conventions(jour) + _obligations(jour) + _versements(jour)
         alertes += _dossiers_immobiles(jour) + _dates_limites(jour)
     if utilisateur.role in ROLES_SAISIE:
-        alertes += _ptba_absents(jour) + _taches(utilisateur, jour)
+        alertes += _ptba_absents(jour) + _ptba_suivants(jour) + _taches(utilisateur, jour)
     if utilisateur.role in ("point_focal", "responsable_entite"):
         alertes += _mises_a_jour(jour)
     alertes += _signatures_en_attente(utilisateur)

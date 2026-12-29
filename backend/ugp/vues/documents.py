@@ -18,7 +18,7 @@ from ..acces import SessionComplete, roles
 from ..contexte import verrou_differe, verrouiller_ecriture
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Decaissement, Document, DonVue, Dossier, Projet, Tache, TacheEvenement
+from ..models import Decaissement, Document, DonVue, Dossier, Projet, Ptba, PtbaAvis, Tache, TacheEvenement
 
 GESTION = roles("gestionnaire", centrale=True)
 TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre",
@@ -29,8 +29,8 @@ SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 class DocumentLecture(serializers.ModelSerializer):
     class Meta:
         model = Document
-        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "tache_id", "type", "nom",
-                  "mime", "taille", "sha256"]
+        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "tache_id", "ptba_id",
+                  "type", "nom", "mime", "taille", "sha256"]
 
 
 def _uuid(valeur):
@@ -62,7 +62,16 @@ def documents(request):
     return _deposer(request)
 
 
-def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id):
+class AvisSaisie(serializers.Serializer):
+    """Un avis sur un PTBA, envoyé avec son document. `avis_don` vide : le comité de pilotage."""
+
+    avis = serializers.ChoiceField(choices=["favorable", "defavorable"])
+    avis_don = serializers.UUIDField(required=False, allow_null=True, default=None)
+    rendu_le = serializers.DateField()
+    motif = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+
+
+def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id, ptba=None):
     """(organisation, entité) de la pièce si ce compte peut la déposer, sinon le refus."""
     if don_id or dossier_id:  # requête, convention, avenant, etc. : pièces de l'administration centrale
         vue = get_object_or_404(DonVue, pk=don_id) if don_id else get_object_or_404(Dossier, pk=dossier_id)
@@ -70,7 +79,8 @@ def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id):
             return None, erreur(403, "ROLE_NON_AUTORISE")
         return (vue.org_id, None), None
     projet = get_object_or_404(Projet, pk=projet_id)  # pièces d'un projet : saisie de l'entité qui le mène
-    if not (request.user.role in SAISIE and request.user.entite_id == projet.entite_id):
+    centrale = request.user.role == "gestionnaire" and request.user.est_centrale
+    if not (ptba and centrale) and not (request.user.role in SAISIE and request.user.entite_id == projet.entite_id):
         return None, erreur(403, "ACCES_REFUSE")
     if decaissement_id and get_object_or_404(Decaissement, pk=decaissement_id).projet_id != projet.id:
         raise serializers.ValidationError({"decaissement_id": ["Ce décaissement n'est pas du projet."]})
@@ -90,12 +100,20 @@ def _deposer(request):
     if tache:  # la pièce suit le projet ou le dossier de sa tâche, jamais ce que dit la demande
         don_id = decaissement_id = None
         projet_id, dossier_id = tache.projet_id, tache.dossier_id
+    ptba = get_object_or_404(Ptba, pk=_uuid(donnees["ptba_id"])) if donnees.get("ptba_id") else None
+    if ptba:  # le document d'un avis, et cet avis : les deux, ou rien
+        if tache or type_document != "ptba":
+            raise serializers.ValidationError({"type": ["Un avis sur un PTBA se joint seul, avec le type « PTBA »."]})
+        don_id = decaissement_id = dossier_id = None
+        projet_id = ptba.projet_id
+        avis = AvisSaisie(data={c: donnees[c] for c in AvisSaisie().fields if donnees.get(c)})
+        avis.is_valid(raise_exception=True)
     if [bool(don_id), bool(projet_id), bool(dossier_id)].count(True) != 1:
         raise serializers.ValidationError({"projet_id": ["Joignez le document à un dossier, un don ou un projet."]})
     fichier = request.FILES.get("fichier")
     if fichier is None:
         raise serializers.ValidationError({"fichier": ["Aucun fichier reçu."]})
-    _, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
+    _, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id, ptba)
     if refus is not None:  # un dépôt refusé ne coûte pas une analyse
         return refus
     contenu = fichier.read()
@@ -110,7 +128,7 @@ def _deposer(request):
         return erreur(422, rejet.code, "fichier")
     verrouiller_ecriture()
     # relu sous le verrou : le projet a pu changer de ministère pendant l'analyse
-    rattachement, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
+    rattachement, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id, ptba)
     if refus is not None:
         return refus
     org_id, entite_id = rattachement
@@ -122,13 +140,18 @@ def _deposer(request):
         with transaction.atomic():
             doc = Document(id=id_document, org_id=org_id, entite_id=entite_id, don_id=don_id,
                            projet_id=projet_id, decaissement_id=decaissement_id, dossier_id=dossier_id,
-                           tache_id=tache and tache.id, type=type_document,
+                           tache_id=tache and tache.id, ptba_id=ptba and ptba.id, type=type_document,
                            nom=fichiers.nom_affiche(fichier.name), mime=mime, taille=len(contenu),
                            sha256=fichiers.empreinte(contenu), depose_par=request.user.pk)
             doc.save(force_insert=True)  # la RLS et le déclencheur décident s'ils acceptent
             if tache and donnees.get("terminer") == "1":  # preuve déposée et tâche faite : les deux, ou rien
                 TacheEvenement(org_id=org_id, entite_id=tache.entite_id, tache_id=tache.id, genre="faite",
                                chez=tache.chez, document_id=doc.id, par=request.user.pk).save(force_insert=True)
+            if ptba:
+                lu = avis.validated_data
+                PtbaAvis(org_id=org_id, entite_id=entite_id, projet_id=projet_id, ptba_id=ptba.id,
+                         don_id=lu["avis_don"], avis=lu["avis"], rendu_le=lu["rendu_le"], motif=lu["motif"].strip(),
+                         document_id=doc.id, par=request.user.pk).save(force_insert=True)
     except DatabaseError:
         fichiers.effacer(id_document)  # une transaction refusée ne laisse pas de fichier orphelin
         raise

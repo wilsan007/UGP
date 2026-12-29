@@ -43,6 +43,7 @@ from ugp.models import (
     ProjetMembre,
     Ptba,
     PtbaActivite,
+    PtbaAvis,
     Rapport,
     RapportActivite,
     Signature,
@@ -123,10 +124,12 @@ CONDITIONS = [
     ("P-EAU-2", "Acte de création de l'unité de gestion", "Décret ou arrêté signé", 5, "F", "ministere", "execution"),
 ]
 MEMBRES = {
-    "P-SAN-1": [("Coordonnatrice fictive", "coordonnateur"), ("Comptable fictif", "finances")],
+    "P-SAN-1": [("Coordonnatrice fictive", "coordonnateur"), ("Comptable fictif", "finances"),
+                ("Président fictif", "comite_president")],
     "P-SAN-2": [("Coordonnateur fictif", "coordonnateur"), ("Présidente fictive", "comite_president")],
     "P-EAU-2": [("Coordonnatrice fictive", "coordonnateur"), ("Chargé de marchés fictif", "passation")],
 }
+AVIS_PTBA = {"P-SAN-1", "P-SAN-2"}  # l'accord exige l'avis du bailleur sur leur plan annuel
 COMPTES_PROJET = {"P-SAN-1": "0417", "P-EAU-2": "8823"}  # P-SAN-2 n'en a pas encore : l'exécution lui est refusée
 # code don -> (numéro, date prévue, montant prévu, date reçue, montant reçu, référence)
 VERSEMENTS = {
@@ -385,7 +388,8 @@ class Command(BaseCommand):
                                             ouvert_le=p.date_debut, cree_par=gestion.pk)
             self.projets[code] = (p, entite, D(allocation), don)
             ProjetDon.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
-                                     don_id=self.dons[don].id, montant_alloue=D(allocation))
+                                     don_id=self.dons[don].id, montant_alloue=D(allocation),
+                                     avis_ptba=code in AVIS_PTBA)
         for code, intitule, etape, prevue, reelle in JALONS:
             p = self.projets[code][0]
             Jalon.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id, intitule=intitule,
@@ -432,11 +436,19 @@ class Command(BaseCommand):
                                                 trimestre_debut=debut, trimestre_fin=fin, budget=budget,
                                                 importance=importance, composante_id=composantes[rang].id,
                                                 quantite=prevu and prevu[0], unite=prevu and prevu[1])
-                if annee <= self.annee_courante:  # le passé et l'année en cours sont approuvés
+                # le passé et l'année en cours sont approuvés ; un plan de l'an prochain attend le bailleur
+                if annee <= self.annee_courante or (code == "P-SAN-1" and annee == self.annee_courante + 1):
                     ptba.statut = "soumis"
                     ptba.save(update_fields=["statut"])
-                    a_approuver.append(ptba)
+                    if annee <= self.annee_courante:
+                        a_approuver.append(ptba)
+                    if any(fonction == "comite_president" for _, fonction in MEMBRES.get(code, [])):
+                        self._avis(ptba, focal, "Procès-verbal du comité")
                 self.ptbas[code, annee] = ptba
+        self.comme("gestion@demo.dj")
+        for (code, annee), ptba in self.ptbas.items():
+            if code in AVIS_PTBA and annee <= self.annee_courante:
+                self._avis(ptba, "gestion@demo.dj", "Avis de non-objection", self.dons[self.projets[code][3]].id)
         self.comme("decideur@demo.dj")
         for ptba in a_approuver:
             ptba.statut = "approuve"
@@ -466,6 +478,17 @@ class Command(BaseCommand):
         for r in sorted(rapports, key=lambda r: r.annee):
             r.statut = "valide"
             r.save(update_fields=["statut"])
+
+    def _avis(self, ptba, courriel, piece, don_id=None):
+        """L'avis favorable du comité, ou du bailleur de ce don, avec son document."""
+        contenu, id = f"%PDF-1.4\n% {piece} {ptba.annee} (fictif)\n%%EOF\n".encode(), uuid.uuid4()
+        fichiers.ecrire(id, contenu)
+        rattache = {"org_id": self.org.id, "entite_id": ptba.entite_id, "projet_id": ptba.projet_id, "ptba_id": ptba.id}
+        Document.objects.create(id=id, **rattache, type="ptba", nom=f"{piece} {ptba.annee}.pdf", mime="application/pdf",
+                                taille=len(contenu), sha256=fichiers.empreinte(contenu),
+                                depose_par=self.comptes[courriel].pk)
+        PtbaAvis.objects.create(**rattache, don_id=don_id, avis="favorable", document_id=id,
+                                par=self.comptes[courriel].pk, rendu_le=min(self.aujourdhui, date(ptba.annee, 1, 15)))
 
     def _execution(self, code, annee):
         return ANNEE_SUIVIE[code] if annee == self.annee else ANNEES_PASSEES

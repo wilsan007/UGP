@@ -20,6 +20,22 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.ptba__avis {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ptba__avis > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding-block: var(--s2);
+  border-block-end: 1px solid var(--line);
+}
+.ptba__avis > li > .ptba__motif {
+  flex-basis: 100%;
+}
 .ptba__intitule {
   min-inline-size: 11rem;
 }

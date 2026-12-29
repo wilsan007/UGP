@@ -203,7 +203,7 @@ def projet(request, id):
 class AllocationLecture(serializers.ModelSerializer):
     class Meta:
         model = ProjetDon
-        fields = ["id", "projet_id", "don_id", "montant_alloue"]
+        fields = ["id", "projet_id", "don_id", "montant_alloue", "avis_ptba"]
 
 
 class AllocationSaisie(serializers.ModelSerializer):
@@ -213,11 +213,12 @@ class AllocationSaisie(serializers.ModelSerializer):
 
     class Meta:
         model = ProjetDon
-        fields = ["id", "don_id", "montant_alloue"]
+        fields = ["id", "don_id", "montant_alloue", "avis_ptba"]
 
 
 class AllocationModification(serializers.Serializer):
     montant_alloue = serializers.DecimalField(max_digits=20, decimal_places=2, coerce_to_string=True)
+    avis_ptba = serializers.BooleanField(required=False)
 
 
 def _lignes_allocations(allocations):
@@ -267,7 +268,8 @@ def allocation(request, id):
     vue = DonVue.objects.filter(pk=cible.don_id).first()
     verifier_montant(saisie.validated_data["montant_alloue"], vue.devise, "montant_alloue", strict=False)
     cible.montant_alloue = saisie.validated_data["montant_alloue"]  # 0 = allocation retirée
-    cible.save(update_fields=["montant_alloue"])
+    cible.avis_ptba = saisie.validated_data.get("avis_ptba", cible.avis_ptba)
+    cible.save(update_fields=["montant_alloue", "avis_ptba"])
     return Response(_lignes_allocations([cible])[0])
 
 

@@ -93,6 +93,8 @@ export interface Financement {
   don_statut: EtatDon;
   devise: string;
   montant_alloue: string;
+  /** L'accord exige l'avis du bailleur sur le plan annuel. */
+  avis_ptba: boolean;
   engage: string;
   paye: string;
 }

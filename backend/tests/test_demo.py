@@ -7,7 +7,7 @@ from django.db import connection
 
 from ugp.feu import trimestre_attendu
 from ugp.management.commands import donnees_demo
-from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, Rapport, Tache
+from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, PtbaAvis, Rapport, Tache
 from ugp.vues.dossiers import ETAPES
 
 
@@ -17,8 +17,9 @@ def figer(jour):
         c.execute("RESET ROLE; TRUNCATE organisation CASCADE; TRUNCATE devise CASCADE")
         c.execute("SELECT pg_get_functiondef('controler_decaissement(uuid)'::regprocedure)")
         c.execute(c.fetchone()[0].replace("current_date", f"DATE '{jour}'"))
-        c.execute("SELECT pg_get_functiondef('regle_evenement()'::regprocedure)")
-        c.execute(c.fetchone()[0].replace("(now() AT TIME ZONE 'Africa/Djibouti')::date", f"DATE '{jour}'"))
+        for regle in ("regle_evenement()", "regle_ptba_avis()"):
+            c.execute("SELECT pg_get_functiondef(%s::regprocedure)", [regle])
+            c.execute(c.fetchone()[0].replace("(now() AT TIME ZONE 'Africa/Djibouti')::date", f"DATE '{jour}'"))
 
 
 @pytest.mark.parametrize("jour", [date(2026, 12, 29), date(2027, 1, 1), date(2027, 2, 15), date(2027, 5, 10),
@@ -47,6 +48,9 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     # du projet y figure (voir ACTIVITES dans la commande)
     assert ActiviteVue.objects.filter(statut_ptba="approuve", annee=jour.year).count() == len(
         donnees_demo.ACTIVITES) * 8
+    # un plan de l'an prochain, adopté par son comité, attend le bailleur
+    assert [p.annee for p in Ptba.objects.filter(statut="soumis")] == [jour.year + 1]
+    assert PtbaAvis.objects.filter(don_id__isnull=False).exists()
     # un dossier attend à chaque étape, un prêt est en vigueur, et aucun prêt n'a donné de don
     en_cours = Dossier.objects.filter(statut="en_cours")
     assert set(en_cours.values_list("etape", flat=True)) == set(ETAPES)

@@ -17,6 +17,7 @@ from ..models import ActiviteVue, Decaissement, Derogation, DonVue, Dossier, Pro
 from ..signataires import demandes_a_signer
 from .decaissements import SAISIE_ENTITE
 from .dossiers import ETAPES
+from .ptba import avis_attendus
 
 NON_ACCORDES = ("brouillon", "annule")  # un don pas encore signé, ou qui ne le sera pas, n'est pas « accordé »
 ORDRE_FEU = {"rouge": 0, "orange": 1, "vert": 2}
@@ -167,6 +168,10 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
                         for p in dernieres.values()
                         if p.projet_id in identifiants and p.statut in ("brouillon", "rejete")]
 
+    a_approuver = [p for p in dernieres.values()
+                   if decideur and p.statut == "soumis" and moi.pk not in (p.cree_par, p.soumis_par)]
+    avis = avis_attendus([p.id for p in a_approuver])  # rien à décider tant qu'un avis est attendu
+
     return {
         "signatures": [_a_signer_ligne(d, devises) for d in demandes_a_signer(moi)],
         "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe"],
@@ -174,8 +179,9 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
         "rapports_a_valider": [{"id": r.id, "projet_id": r.projet_id, "annee": r.annee, "trimestre": r.trimestre}
                                for r in rapports if valideur and r.statut == "soumis" and r.cree_par != moi.pk],
         "ptba_a_approuver": [{"id": p.id, "projet_id": p.projet_id, "annee": p.annee, "version": p.version}
-                             for p in dernieres.values()
-                             if decideur and p.statut == "soumis" and moi.pk not in (p.cree_par, p.soumis_par)],
+                             for p in a_approuver
+                             if all(a == "favorable" for *_, a in avis[p.id])
+                             or any(a == "defavorable" for *_, a in avis[p.id])],
         "mises_a_jour": mises_a_jour,
         "ptba_a_finir": ptba_a_finir,
         "demandes_a_finir": [_demande(d, devises) for d in demandes
@@ -230,7 +236,7 @@ def tableau_de_bord(request):
     for allocation in donnees["allocations"]:
         projet = par_projet.get(allocation.projet_id)
         don = next((d for d in dons if d.id == allocation.don_id), None)
-        if projet is None or don is None:
+        if projet is None or don is None or don.statut in NON_ACCORDES:  # signé, mais pas encore en vigueur
             continue
         allocations_entite.append((projet.entite_id, allocation.montant_alloue, don.devise))
         allocations_domaine.append((projet.domaine_id, allocation.montant_alloue, don.devise))

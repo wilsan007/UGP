@@ -182,6 +182,7 @@ domaine ─ besoin                                                              
 | `composante` | 17, **avancée au 29/12/2026** | Découpe la part d'un don dans un projet (migration `0008`). Montant 0 : retirée. |
 | `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
 | `seuil_passation`, `tiers` | 18 | Seuil daté, jamais codé en dur ; liste des titulaires. |
+| `ptba_avis` | 16 | Adoption par le comité ou avis d'un bailleur sur une version du PTBA. Ajout seul, avec son document. |
 | `consultation`, `consultation_etape`, `offre` | 18 | Une par achat, liée à une activité du PTBA par sa `cle`. Étapes en ajout seul. |
 | `contrat`, `contrat_avenant`, `livrable`, `tranche` | 18 | Le contrat réserve le budget. `decaissement.tranche_id` : une tranche, un paiement. |
 | `agent`, `tache_agent`, `absence` | 21 | Personnel sans salaire ni numéro social ; un compte est facultatif. |
@@ -227,6 +228,8 @@ Trois vues donnent les totaux : `v_don`, `v_activite`, `v_projet`. `v_domaine` d
 | Enregistrer la réponse du bailleur | | ✔ | | | | |
 | Préparer et soumettre un PTBA | | interne | | ✔ | ✔ | |
 | Approuver ou rejeter un PTBA | | | ✔ | | | |
+| Noter l'adoption d'un PTBA par le comité | | ✔ | | ✔ | ✔ | |
+| Noter l'avis du bailleur sur un PTBA | | ✔ | | | | |
 | Remplir la mise à jour trimestrielle | | interne | | ✔ | ✔ | |
 | Valider la mise à jour | | ✔ | ✔ | | | |
 | Créer et soumettre un décaissement | | interne | | ✔ | ✔ | |
@@ -415,6 +418,17 @@ Une condition est une tâche (§7.2 ter) qui porte en plus **ce qu'elle bloque**
 - Un projet ancien s'inscrit directement en exécution avec un **motif écrit**, à la saisie comme à l'import. Les projets déjà en exécution avant la migration `0013` y restent.
 - **Équipe et comité de pilotage** : un nom, une fonction, un mandat. **Compte** : les quatre derniers caractères seulement, jamais le numéro entier.
 
+### 7.2 quinquies Avis sur le PTBA
+
+Ordre : préparer → soumettre → adoption par le comité de pilotage → avis du bailleur → approbation par le décideur, **en dernier**. Un plan « approuvé » reste le seul sur lequel on paie : aucune dépense ne précède donc ces avis.
+
+- **Comité de pilotage** : son adoption est attendue dès qu'un président a été désigné dans « Mise en place ». L'unité ou la gestion centrale la note. Sans elle : `PTBA_NON_ADOPTE`.
+- **Bailleur** : attendu si « L'accord exige l'avis du bailleur sur chaque PTBA » est coché sur la part du don, et si le plan emploie ce don. Un avis par don. La gestion centrale le note, sur un plan déjà adopté. Sans avis favorable : `PTBA_SANS_AVIS_BAILLEUR`.
+- Un avis arrive **avec son document** (déposés ensemble, ou rien), sa date et, s'il est défavorable, un motif. Il ne se réécrit pas : le dernier rendu compte, une objection peut donc être levée.
+- Le décideur peut rejeter sans attendre. Une **révision** repasse par les mêmes avis.
+- Si l'accord n'exige rien et qu'aucun comité n'est désigné, rien ne change.
+- **Avant l'entrée en vigueur** : un don né d'une convention signée se répartit déjà, pour préparer le premier plan. Rien ne se paie (`CONVENTION_ACTIVE`), et il ne couvre encore aucun besoin. Tant qu'il est réparti, sa devise ne change pas et son dossier ne s'abandonne pas (`DON_REPARTI`) : ramener d'abord les parts à zéro.
+
 ### 7.3 Signature
 
 1. À la soumission, la base copie le circuit et calcule une **empreinte** SHA-256 du contenu et des pièces.
@@ -478,6 +492,7 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | Signature en attente depuis 3 jours | Signataire de l'étape | `SIGN:<demande>:<rang>` |
 | Dossier sans événement depuis 30 jours | Gestionnaires | `DOSS:<dossier>:<événement>` |
 | Date limite de signature ou d'entrée en vigueur dans 60, 30, 7 jours ou dépassée | Gestionnaires | `LIMITE:<dossier>:<date>:<palier>` |
+| PTBA de l'année suivante à envoyer au bailleur avant le 15 novembre (45, 15, 7 jours avant, puis dépassé), si l'accord exige son avis | Ministère, gestionnaires | `PTBA_SUIVANT:<projet>:<année>:<palier>` |
 | Condition à remplir dans 30 ou 7 jours | Comme une tâche | `TACHE:<tâche>:j<palier>:<événement>` |
 | Tâche en retard, ou renvoyée | Celui chez qui elle attend ; la centrale si c'est au-dehors | `TACHE:<tâche>:<motif>:<événement>` |
 
@@ -889,7 +904,7 @@ Demandé le 29/12/2026, d'après la gestion de projet de compta (`803_pm_preuve_
 
 ### Lot 16 — Accord du bailleur
 
-`avis_bailleur`, repris de `marches/avis.py` et ouvert aux TDR et aux décaissements ; exigence et seuil réglés par don. Paiement direct (§7.7). **Fini quand :** un paiement sans l'accord exigé est refusé par la base, même en SQL direct.
+`avis_bailleur`, repris de `marches/avis.py` et ouvert aux TDR et aux décaissements ; exigence et seuil réglés par don. Paiement direct (§7.7). **Fini quand :** un paiement sans l'accord exigé est refusé par la base, même en SQL direct. L'avis sur le **PTBA** est fait à part (30/12/2026, migration `0014`, §7.2 quinquies).
 
 ### Lot 17 — Composantes et résultats
 
@@ -1062,6 +1077,8 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 | Conseil des ministres avant le Parlement ? | **Confirmé** : oui (loi n° 17/AN/23/9ème L) |
 | Le visa des Finances précède-t-il chaque requête ? | Oui, « non requis » avec motif sinon ; le texte lu date de 2001 |
 | Un projet payé seulement en direct par le bailleur a-t-il un compte ? | Oui, à inscrire (compte désigné ou du Trésor) : exigé avant l'exécution |
+| Quels accords exigent l'avis du bailleur sur le PTBA ? | Aucun tant que la case n'est pas cochée sur la part du don |
+| Date limite d'envoi du PTBA suivant ? | Le 15 novembre, pour tous les accords |
 | Qui lève une condition ? | La gestion centrale, avec un motif |
 | Toutes les conventions sont-elles ratifiées ? | Non : étape « non requise », avec motif |
 | Qui donne le dernier accord sur un décaissement de don ? | Le bailleur, si la convention l'exige ; réponse saisie avec sa pièce |

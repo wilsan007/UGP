@@ -375,6 +375,7 @@ class ProjetDon(models.Model):
     projet_id = models.UUIDField()
     don_id = models.UUIDField()
     montant_alloue = models.DecimalField(max_digits=20, decimal_places=2)
+    avis_ptba = models.BooleanField(default=False)  # l'accord exige l'avis du bailleur sur le plan annuel
 
     class Meta:
         managed = False
@@ -414,6 +415,26 @@ class Ptba(models.Model):
     class Meta:
         managed = False
         db_table = "ptba"
+
+
+class PtbaAvis(models.Model):
+    """L'adoption par le comité de pilotage (`don_id` vide) ou l'avis d'un bailleur. Ajout seul : le dernier compte."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    ptba_id = models.UUIDField()
+    don_id = models.UUIDField(null=True)
+    avis = models.TextField()
+    rendu_le = models.DateField()
+    motif = models.TextField(default="")
+    document_id = models.UUIDField()
+    par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "ptba_avis"
 
 
 class PtbaActivite(models.Model):
@@ -612,6 +633,7 @@ class Document(models.Model):
     decaissement_id = models.UUIDField(null=True)
     dossier_id = models.UUIDField(null=True)
     tache_id = models.UUIDField(null=True)
+    ptba_id = models.UUIDField(null=True)  # le document d'un avis sur ce plan
     type = models.TextField()
     nom = models.TextField()
     mime = models.TextField()

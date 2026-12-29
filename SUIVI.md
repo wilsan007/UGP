@@ -101,7 +101,10 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
   exécution bloquée tant que le projet n'est pas en place ; migration `0013_mise_en_place.py`, onglets « Conditions » et « Mise en place ».
   **`0013` suit `0010`** pour l'instant : `0011` est prise par `lot-14c-documents` et `0012` par `lot-16-avis-bailleur`.
   À la fusion, l'enchaîner après elles et essayer un paiement direct avec une condition « premier versement » ouverte
-- [ ] Corrections 5 à 8 (PTBA, marchés, missions, clôture) : à lancer sur accord
+- [x] **Correction 5, PTBA** (30/12, même branche, migration `0014_avis_ptba.py`) : don signé réparti avant l'entrée en vigueur, adoption par
+  le comité, avis du bailleur, alerte du 15 novembre (plan, §7.2 quinquies). À la fusion de `lot-14c-documents`, la politique `creer` de
+  `document_ptba` doit aussi accepter le gestionnaire de la centrale, sinon la réponse du bailleur ne se dépose plus
+- [ ] Corrections 6 à 8 (marchés, missions, clôture) : à lancer sur accord
 
 ## Où le travail s'est arrêté
 

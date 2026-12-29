@@ -202,7 +202,8 @@ def dons(request):
     if request.method == "GET":
         requete = DonVue.objects.all()
         if request.query_params.get("actif") == "1":  # les dons qu'on peut encore répartir
-            requete = requete.filter(statut="actif")
+            # un don signé se répartit avant son entrée en vigueur : le premier PTBA se prépare alors
+            requete = requete.filter(Q(statut="actif") | Q(statut="brouillon", dossier_id__isnull=False))
         return Response(lister(request, requete, DonLecture, TRIS_DONS, RECHERCHE,
                                contexte=_donateurs_de, filtres=FILTRES_DONS))
     saisie = DonSaisie(data=request.data)

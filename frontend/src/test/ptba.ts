@@ -39,6 +39,7 @@ export const ACTIVITES: Activite[] = [
 export const detail = (ptba: Ptba, autres: Partial<DetailPtba> = {}): DetailPtba => ({
   ...ptba,
   activites: ACTIVITES,
+  avis: [],
   totaux: [
     { devise: "USD", budget: "1000.00", engage: "250.00", paye: "100.00", reste: "650.00", attendu: "400.00", taux_execution: "10.0", realise: "40.0" },
     { devise: "EUR", budget: "300.50", engage: "0.00", paye: "0.00", reste: "300.50", attendu: "0.00", taux_execution: "0.0", realise: "0.0" },
@@ -60,9 +61,9 @@ export function listesPtba(versions: DetailPtba[], autres: FauxServeur["listes"]
       corps: {
         total: 3,
         lignes: [
-          { id: "f1", don_id: DON.id, don_code: "DON-1", devise: "USD", montant_alloue: "2000.00", don_intitule: "Don", don_statut: "actif", engage: "0.00", paye: "0.00" },
-          { id: "f2", don_id: EUROS, don_code: "DON-E", devise: "EUR", montant_alloue: "500.00", don_intitule: "Don", don_statut: "actif", engage: "0.00", paye: "0.00" },
-          { id: "f3", don_id: "retire", don_code: "DON-RETIRE", devise: "USD", montant_alloue: "0.00", don_intitule: "Don", don_statut: "actif", engage: "0.00", paye: "0.00" },
+          { id: "f1", don_id: DON.id, don_code: "DON-1", devise: "USD", montant_alloue: "2000.00", avis_ptba: false, don_intitule: "Don", don_statut: "actif", engage: "0.00", paye: "0.00" },
+          { id: "f2", don_id: EUROS, don_code: "DON-E", devise: "EUR", montant_alloue: "500.00", avis_ptba: false, don_intitule: "Don", don_statut: "actif", engage: "0.00", paye: "0.00" },
+          { id: "f3", don_id: "retire", don_code: "DON-RETIRE", devise: "USD", montant_alloue: "0.00", avis_ptba: false, don_intitule: "Don", don_statut: "actif", engage: "0.00", paye: "0.00" },
         ],
       },
     }),
