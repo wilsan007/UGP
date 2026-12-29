@@ -1,0 +1,26 @@
+# Base de développement du suivi des dons. N'est JAMAIS ouverte hors de 127.0.0.1 :
+# la base de production vit sur le réseau interne (plan, §12).
+# Démarrer :  cd infra && cp .env.example .env (puis remplir) && docker compose up -d
+# Préparer :  ./initialiser.sh
+services:
+  ugp-db:
+    image: postgres:16
+    container_name: ugp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ugp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copier infra/.env.example en infra/.env}
+    # 5432 et 554xx sont déjà occupés par d'autres projets de la machine.
+    ports:
+      - "127.0.0.1:55600:5432"
+    volumes:
+      - ugp-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ugp"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  ugp-db-data:

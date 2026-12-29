@@ -1,0 +1,22 @@
+# Aucun secret dans le dépôt : seul .env.example est versionné.
+.env
+**/.env
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+
+# Interface
+node_modules/
+dist/
+
+# Fichiers joints et sauvegardes locales
+fichiers/
+*.dump
+*.age
+
+# Système
+.DS_Store

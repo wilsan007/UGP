@@ -1,0 +1,81 @@
+name: Intégration continue
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"  # chaque lundi : dépendances vulnérables (plan, lot 11)
+
+jobs:
+  # La base : RLS, plafonds, signatures, audit, accès simultanés (plan, §9).
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la base
+        run: ./plan/sql/verifier.sh
+
+  # Le serveur : droits, erreurs, parcours, sous le rôle ugp_app.
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier le noyau Django
+        run: ./backend/verifier.sh
+
+  # L'interface : n'existe qu'à partir du lot 3 ; ce travail s'active d'elle-même.
+  frontend:
+    if: hashFiles('frontend/package.json') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx tsc --noEmit
+        working-directory: frontend
+      - run: npx eslint .
+        working-directory: frontend
+      - run: npx vitest run
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  # Aucun secret dans le dépôt (plan, §2 règle 8).
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Rapport hebdomadaire des dépendances vulnérables (plan, lot 11).
+  dependances:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Auditer les dépendances Python
+        working-directory: backend
+        run: uv export --format requirements-txt --no-emit-project -o /tmp/requirements.txt && uvx pip-audit -r /tmp/requirements.txt
+      - uses: actions/setup-node@v4
+        if: hashFiles('frontend/package.json') != ''
+        with:
+          node-version: "24"
+      - name: Auditer les dépendances JavaScript
+        if: hashFiles('frontend/package.json') != ''
+        working-directory: frontend
+        run: npm audit --audit-level=high
