@@ -1,8 +1,9 @@
 /* Le tableau de bord et son rapport. Propriétés logiques uniquement. */
 .tableau__chiffres {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: var(--s4);
+  /* Deux colonnes dès le téléphone : les quatre chiffres se lisent par paires. */
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: var(--s3);
 }
 .tableau__chiffres > .card {
   margin: 0;
@@ -65,6 +66,112 @@
   border-radius: inherit;
   background: var(--chart);
 }
+/* D'où vient le total converti : les taux employés, dépliés à la demande. */
+.tableau__conversion {
+  margin-block-start: var(--s4);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.tableau__conversion summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 600;
+}
+.tableau__conversion ul {
+  margin: 0;
+  padding-inline-start: var(--s5);
+  display: grid;
+  gap: var(--s1);
+}
+/* ---------- Surtitre de page et actions de l'en-tête ---------- */
+.page-head__surtitre {
+  margin: 0 0 var(--s1);
+  color: var(--brand);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.page-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* ---------- Tête de section : titre, phrase, puce d'icône (décorative) ---------- */
+.tableau__entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.tableau__entete .muted {
+  margin-block-start: 4px;
+  max-width: 70ch;
+}
+.tableau__puce {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--r2);
+  background: var(--bloom-soft);
+  color: var(--brand);
+}
+.tableau__puce--petite {
+  inline-size: 1.85rem;
+  block-size: 1.85rem;
+  border-radius: var(--r1);
+}
+
+/* ---------- Cartes de chiffres : tête, montants, anneau de proportion ---------- */
+.tableau__chiffre-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.tableau__anneau {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-block-start: var(--s3);
+}
+.tableau__anneau svg {
+  flex: none;
+  inline-size: 3.75rem;
+  block-size: 3.75rem;
+}
+.tableau__anneau-fond {
+  fill: none;
+  stroke: var(--chart-soft);
+  stroke-width: 8;
+}
+.tableau__anneau-trait {
+  fill: none;
+  stroke: var(--chart);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.tableau__anneau-valeur {
+  fill: var(--ink);
+  font-family: var(--font-data);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------- Tableaux du tableau de bord : plus d'air entre les lignes ---------- */
+.tableau__section .table :is(th, td) {
+  padding-block: 12px;
+}
+
 @media print {
   .sans-impression {
     display: none;

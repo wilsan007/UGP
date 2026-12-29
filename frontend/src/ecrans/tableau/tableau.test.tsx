@@ -73,6 +73,18 @@ describe("les chiffres", () => {
     expect(screen.getByText(/il n'y a pas de total converti/)).toBeInTheDocument();
     expect(screen.queryByText(/Au total/)).not.toBeInTheDocument();
   });
+
+  it("nomme la devise sans taux, plutôt que de dire seulement qu'un taux manque", async () => {
+    await ouvrir({ ...TABLEAU, total_converti: null, devises_sans_taux: ["EUR"] });
+    expect(screen.getByText("Aucun taux pour EUR : il n'y a pas de total converti.")).toBeInTheDocument();
+  });
+
+  it("dit d'où vient le total converti : le taux employé et sa date", async () => {
+    await ouvrir();
+    const zone = screen.getByRole("region", { name: "Montants" });
+    await userEvent.click(within(zone).getByText("Taux de change appliqués"));
+    expect(within(zone).getByText("1 USD = 177.721 DJF (taux du 01/01/2026)")).toBeInTheDocument();
+  });
 });
 
 describe("les états de la page", () => {

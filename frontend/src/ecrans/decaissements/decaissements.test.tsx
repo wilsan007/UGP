@@ -120,7 +120,7 @@ describe("la création", () => {
       },
     });
     await userEvent.click(await screen.findByRole("button", { name: "Joindre un document" }));
-    await userEvent.upload(screen.getByLabelText("Fichier"), new File(["%PDF"], "Facture 12.pdf", { type: "application/pdf" }));
+    await userEvent.upload(screen.getByLabelText("Fichier"), new File(["%PDF-1.4"], "Facture 12.pdf", { type: "application/pdf" }));
     await userEvent.click(bouton("Joindre"));
     await waitFor(() => expect(bouton("Étape suivante")).toBeEnabled());
     expect(ecrits(m)[0]?.corps).toMatchObject({ type: "facture", projet_id: PROJET.id, decaissement_id: BROUILLON.id });

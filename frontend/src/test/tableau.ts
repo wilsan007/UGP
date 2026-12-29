@@ -20,6 +20,8 @@ export const VIDE: Tableau = {
   devise_reference: "DJF",
   chiffres: [],
   total_converti: null,
+  taux: [],
+  devises_sans_taux: [],
   projets: [],
   repartitions: { donateurs: [], ministeres: [], domaines: [] },
   ptba: { execution: [], non_approuves: [] },
@@ -31,6 +33,7 @@ export const TABLEAU: Tableau = {
   date_taux: "2026-01-01",
   chiffres: [{ devise: "USD", accorde: "1000.00", recu: "600.00", depense: "250.00", reste_a_recevoir: "400.00" }],
   total_converti: { devise: "DJF", accorde: "177721.00", recu: "106632.60", depense: "44430.25", reste_a_recevoir: "71088.40" },
+  taux: [{ devise: "USD", taux: "177.721", date_taux: "2026-01-01" }],
   projets: [
     {
       id: PROJET.id,

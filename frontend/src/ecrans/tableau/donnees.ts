@@ -56,6 +56,13 @@ export interface Plan {
   statut?: "brouillon" | "soumis" | "rejete";
 }
 
+/** Un taux de change employé pour le total converti. Le taux est une chaîne exacte : jamais un nombre. */
+export interface TauxApplique {
+  devise: string;
+  taux: string;
+  date_taux: string;
+}
+
 export interface Tableau {
   date: string;
   date_taux: string | null;
@@ -63,6 +70,10 @@ export interface Tableau {
   devise_reference: string;
   chiffres: Chiffres[];
   total_converti: Chiffres | null;
+  /** Les taux employés, pour les devises autres que la devise de référence. */
+  taux: TauxApplique[];
+  /** Les devises sans taux : tant qu'il en manque une, il n'y a pas de total converti. */
+  devises_sans_taux: string[];
   projets: LigneProjet[];
   repartitions: { donateurs: Part[]; ministeres: Part[]; domaines: Part[] };
   ptba: {

@@ -31,6 +31,8 @@ const PATHS = {
   soleil:
     "M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2.2M12 19.3v2.2M4.2 12H2M22 12h-2.2M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6",
   lune: "M20 14.7A8.7 8.7 0 0 1 9.3 4 8.7 8.7 0 1 0 20 14.7z",
+  // Rafraîchir une page
+  actualiser: "M20 12a8 8 0 1 1-2.4-5.7M20 4v4.6h-4.6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

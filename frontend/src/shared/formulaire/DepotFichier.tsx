@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { appeler, ErreurApi } from "../api/client";
 import { messageErreur } from "../api/erreurs";
+import { controler } from "../fichier/controle";
+import type { Refus } from "../fichier/controle";
+import { tailleLisible } from "../fichier/taille";
 import { Bouton } from "../ui/Bouton";
 import { Champ } from "../ui/Champ";
 import { Message } from "../ui/Message";
@@ -11,7 +14,6 @@ import type { Choix } from "./Formulaire";
 import "./formulaire.css";
 
 /** Les limites du serveur (backend/ugp/fichiers.py) : les dire avant d'envoyer évite une longue attente pour rien. */
-const TAILLE_MAX = 10 * 1024 * 1024;
 const ACCEPTES = ".pdf,.jpg,.jpeg,.png,.xlsx,.docx";
 
 /** Le dépôt d'une pièce, rattachée à un don ou à un projet. L'identifiant est choisi une fois, à l'ouverture. */
@@ -32,7 +34,7 @@ export function DepotFichier({
   onEnregistre: () => void;
   onFermer: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const [cle] = useState(() => crypto.randomUUID());
   const [type, definirType] = useState(propose);
@@ -43,24 +45,56 @@ export function DepotFichier({
   const enCours = useRef(false);
   const choix = useRef<HTMLSelectElement>(null);
   const champ = useRef<HTMLInputElement>(null);
+  // Un fichier choisi en remplace un autre : seul le dernier contrôle dit quelque chose.
+  const jeton = useRef(0);
   useEffect(() => choix.current?.focus(), []);
+
+  function messageRefus(motif: Refus) {
+    if (motif === "vide") return t("depot.vide");
+    if (motif === "trop_gros") return t("depot.trop_gros");
+    if (motif === "type") return t("depot.refus_type");
+    return t("depot.refus_contenu");
+  }
+
+  async function choisir(f: File | null) {
+    const courant = ++jeton.current;
+    definirErreur(null);
+    definirFichier(null);
+    if (!f) return;
+    const motif = await controler(f);
+    if (courant !== jeton.current) return;
+    if (motif) {
+      definirErreur(messageRefus(motif));
+      champ.current?.focus();
+      return;
+    }
+    definirFichier(f);
+  }
 
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     if (enCours.current) return;
     definirRefus(null);
-    if (!fichier || fichier.size === 0 || fichier.size > TAILLE_MAX) {
-      definirErreur(!fichier ? t("depot.choisir") : fichier.size === 0 ? t("depot.vide") : t("depot.trop_gros"));
+    if (!fichier) {
+      // Un refus de fichier est déjà dit sous le champ : on ne le remplace pas par « Choisissez un fichier ».
+      if (!erreur) definirErreur(t("depot.choisir"));
       champ.current?.focus();
       return;
     }
-    definirErreur(null);
     enCours.current = true;
     definirEnvoi(true);
-    const corps = new FormData();
-    for (const [nom, valeur] of Object.entries({ id: cle, type, ...rattachement })) corps.set(nom, valeur);
-    corps.set("fichier", fichier);
     try {
+      // Le fichier a pu être choisi avant ce contrôle, ou par un navigateur sans type : on le refait.
+      const motif = await controler(fichier);
+      if (motif) {
+        definirErreur(messageRefus(motif));
+        champ.current?.focus();
+        return;
+      }
+      definirErreur(null);
+      const corps = new FormData();
+      for (const [nom, valeur] of Object.entries({ id: cle, type, ...rattachement })) corps.set(nom, valeur);
+      corps.set("fichier", fichier);
       await appeler("/documents", { methode: "POST", corps });
       onEnregistre();
     } catch (echec) {
@@ -107,12 +141,9 @@ export function DepotFichier({
           type="file"
           accept={ACCEPTES}
           etiquette={t("depot.fichier")}
-          aide={t("depot.aide")}
+          aide={fichier ? t("depot.choisi", { nom: fichier.name, taille: tailleLisible(fichier.size, i18n.language, t) }) : t("depot.aide")}
           aria-required
-          onChange={(e) => {
-            definirFichier(e.target.files?.[0] ?? null);
-            definirErreur(null);
-          }}
+          onChange={(e) => void choisir(e.target.files?.[0] ?? null)}
           {...(erreur ? { erreur } : {})}
         />
       </div>

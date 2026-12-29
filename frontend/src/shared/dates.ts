@@ -21,3 +21,38 @@ export const afficherJour = (instant: string, langue: string): string => affiche
 /** Un horodatage du serveur, à la minute : « 15/02/2026 09:30 ». */
 export const afficherInstant = (instant: string, langue: string): string =>
   `${afficherJour(instant, langue)} ${new Intl.DateTimeFormat(langue, { hour: "2-digit", minute: "2-digit" }).format(new Date(instant))}`;
+
+/**
+ * Les jours, en heure locale (repris de compta `lib/dateRange.ts` et `lib/dayMath.ts`).
+ *
+ * `new Date("2026-09-29")` lit minuit **UTC** : à l'ouest de Greenwich, la date affichée est la
+ * veille, et une borne calculée ainsi décale toute une période. Ici, un jour se lit toujours à
+ * minuit local et se rend en `AAAA-MM-JJ`, jamais par `toISOString()`.
+ */
+
+/** Minuit local d'un jour `AAAA-MM-JJ`. Le jour doit être valide (`dateIsoValide`). */
+export function minuitLocal(jour: string): Date {
+  const [annee, mois, numero] = jour.split("-").map(Number) as [number, number, number];
+  return new Date(annee, mois - 1, numero);
+}
+
+/** Le jour suivant : `2026-12-31` → `2027-01-01` ; le 28 février d'une année bissextile → le 29. */
+export function jourSuivant(jour: string): string {
+  const date = minuitLocal(jour);
+  date.setDate(date.getDate() + 1);
+  return aujourdhui(date);
+}
+
+/** Le nombre de jours de `debut` à `fin` (`fin - debut`), sans passer par UTC. */
+export function joursEntre(debut: string, fin: string): number {
+  return Math.round((minuitLocal(fin).getTime() - minuitLocal(debut).getTime()) / 86_400_000);
+}
+
+/**
+ * Les bornes d'une période de jours, `debut` et `fin` **inclus** : minuit local du premier jour, et
+ * minuit local du lendemain du dernier — la fin est **exclue**, pour comparer avec `>= debut` et
+ * `< fin` sans jamais compter deux fois le jour de la fin.
+ */
+export function bornesPeriode(debut: string, fin: string): { debut: Date; finExclusive: Date } {
+  return { debut: minuitLocal(debut), finExclusive: minuitLocal(jourSuivant(fin)) };
+}

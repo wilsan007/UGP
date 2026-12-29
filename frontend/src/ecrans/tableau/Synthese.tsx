@@ -2,8 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { afficherDate } from "../../shared/dates";
 import { comparer, partDe } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
+import { Icon } from "../../shared/ui/icons";
+import type { IconName } from "../../shared/ui/icons";
 import { Message } from "../../shared/ui/Message";
 import { Montant } from "../../shared/ui/Montant";
 import { Pastille } from "../../shared/ui/Pastille";
@@ -13,8 +16,66 @@ import type { LigneProjet, Part, Tableau } from "./donnees";
 import "../../shared/liste/liste.css";
 
 const CHIFFRES = ["accorde", "recu", "depense", "reste_a_recevoir"] as const;
+const ICONES: Record<(typeof CHIFFRES)[number], IconName> = {
+  accorde: "dons",
+  recu: "check",
+  depense: "decaissements",
+  reste_a_recevoir: "clock",
+};
 const FEUX = { vert: "succes", orange: "attention", rouge: "alerte" } as const;
 const PROJETS_VISIBLES = 10;
+
+/** Tête de section : un titre, une phrase, et une puce d'icône à droite (décorative). */
+function EnteteSection({
+  id,
+  titre,
+  sous,
+  icone,
+}: {
+  id?: string;
+  titre: string;
+  sous?: string;
+  icone: IconName;
+}) {
+  return (
+    <div className="tableau__entete">
+      <div>
+        <h2 id={id} className="detail__titre">
+          {titre}
+        </h2>
+        {sous && <p className="muted">{sous}</p>}
+      </div>
+      <span className="tableau__puce" aria-hidden="true">
+        <Icon name={icone} size={18} />
+      </span>
+    </div>
+  );
+}
+
+/** Anneau de proportion : le pourcentage est écrit au centre, la légende suit en toutes lettres. */
+function Anneau({ part, legende }: { part: number; legende: string }) {
+  const rayon = 26;
+  const tour = 2 * Math.PI * rayon;
+  const portion = Math.max(0, Math.min(100, part));
+  return (
+    <div className="tableau__anneau">
+      <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <circle className="tableau__anneau-fond" cx="32" cy="32" r={rayon} />
+        <circle
+          className="tableau__anneau-trait"
+          cx="32"
+          cy="32"
+          r={rayon}
+          strokeDasharray={`${(portion / 100) * tour} ${tour}`}
+        />
+        <text className="tableau__anneau-valeur" x="32" y="37">
+          {portion} %
+        </text>
+      </svg>
+      <span className="muted">{legende}</span>
+    </div>
+  );
+}
 
 /** Les chiffres, les projets, les répartitions et le PTBA : l'écran et la page d'impression montrent les mêmes. */
 export function Synthese({ tableau, entier = false }: { tableau: Tableau; entier?: boolean }) {
@@ -35,10 +96,17 @@ function useMontant() {
 
 /** Quatre chiffres, devise par devise, puis le total converti : il n'existe que si tous les taux existent. */
 function Argent({ tableau }: { tableau: Tableau }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const montant = useMontant();
-  const { chiffres, total_converti: total, devise_reference: reference } = tableau;
+  const { chiffres, total_converti: total, devise_reference: reference, taux, devises_sans_taux: sansTaux } = tableau;
   const aConvertir = chiffres.some((c) => c.devise !== reference);
+  // L'anneau se rapporte au montant accordé : le total converti s'il existe, sinon l'unique devise.
+  const base = total ?? (chiffres.length === 1 ? chiffres[0]! : null);
+  const part = (cle: (typeof CHIFFRES)[number]) => {
+    if (!base || cle === "accorde") return null;
+    const valeur = Number(partDe(base[cle], base.accorde));
+    return Number.isFinite(valeur) ? Math.round(valeur) : null;
+  };
   return (
     <section aria-labelledby="tableau-argent" className="detail__zone">
       <h2 id="tableau-argent" className="visually-hidden">
@@ -47,7 +115,12 @@ function Argent({ tableau }: { tableau: Tableau }) {
       <div className="tableau__chiffres">
         {CHIFFRES.map((cle) => (
           <div key={cle} className="card tableau__chiffre">
-            <h3 className="tableau__nom">{t(`tableau.${cle}`)}</h3>
+            <div className="tableau__chiffre-tete">
+              <h3 className="tableau__nom">{t(`tableau.${cle}`)}</h3>
+              <span className="tableau__puce tableau__puce--petite" aria-hidden="true">
+                <Icon name={ICONES[cle]} size={16} />
+              </span>
+            </div>
             <ul className="tableau__montants">
               {chiffres.map((c) => (
                 <li key={c.devise}>{montant(c[cle], c.devise)}</li>
@@ -58,10 +131,32 @@ function Argent({ tableau }: { tableau: Tableau }) {
                 {t("tableau.soit")} {montant(total[cle], total.devise)}
               </p>
             )}
+            {part(cle) !== null && <Anneau part={part(cle)!} legende={t("tableau.part_accorde")} />}
           </div>
         ))}
       </div>
-      {aConvertir && !total && <Message variante="attention">{t("tableau.taux_manquant")}</Message>}
+      {aConvertir && !total && (
+        <Message variante="attention">
+          {sansTaux.length > 0 ? t("tableau.taux_manquant_devises", { devises: sansTaux.join(", ") }) : t("tableau.taux_manquant")}
+        </Message>
+      )}
+      {aConvertir && total && taux.length > 0 && (
+        <details className="tableau__conversion">
+          <summary>{t("tableau.conversion")}</summary>
+          <ul>
+            {taux.map((applique) => (
+              <li key={applique.devise}>
+                {t("tableau.conversion_ligne", {
+                  devise: applique.devise,
+                  taux: applique.taux,
+                  reference,
+                  date: afficherDate(applique.date_taux, i18n.language),
+                })}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
@@ -75,10 +170,8 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
     p.taux_financier !== null ? pourcent(p.taux_financier) : t(p.taux_manquant ? "projet.taux_manquant" : "projet.sans_financement");
   const titres = [t("ptba.projet"), t("projet.entite"), t("projet.etape"), t("projet.feu"), t("projet.avancement"), t("tableau.depense_pourcent")];
   return (
-    <section className="card detail__zone" aria-labelledby="tableau-projets">
-      <h2 id="tableau-projets" className="detail__titre">
-        {t("tableau.projets")}
-      </h2>
+    <section className="card detail__zone tableau__section" aria-labelledby="tableau-projets">
+      <EnteteSection id="tableau-projets" titre={t("tableau.projets")} sous={t("tableau.sous_projets")} icone="projets" />
       {projets.length === 0 ? (
         <p className="muted">{t("tableau.aucun_projet")}</p>
       ) : (
@@ -140,13 +233,13 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
 }
 
 /** Barres horizontales, de la plus grande à la plus petite (le serveur les trie), chaque valeur écrite. */
-function Barres({ titre, parts }: { titre: string; parts: Part[] }) {
+function Barres({ titre, parts, icone }: { titre: string; parts: Part[]; icone: IconName }) {
   const { t } = useTranslation();
   const montant = useMontant();
   const plusGrand = parts.reduce((max, p) => (p.montant !== null && comparer(p.montant, max) > 0 ? p.montant : max), "0");
   return (
     <section className="card">
-      <h2 className="detail__titre">{titre}</h2>
+      <EnteteSection titre={titre} sous={t("tableau.sous_part")} icone={icone} />
       {parts.length === 0 && <p className="muted">{t("tableau.rien_a_repartir")}</p>}
       <ul className="tableau__barres">
         {parts.map((p) => (
@@ -170,9 +263,9 @@ function Repartitions({ tableau }: { tableau: Tableau }) {
   const { donateurs, ministeres, domaines } = tableau.repartitions;
   return (
     <div className="detail__cartes">
-      <Barres titre={t("tableau.par_donateur")} parts={donateurs} />
-      <Barres titre={t("tableau.par_ministere")} parts={ministeres} />
-      <Barres titre={t("tableau.par_domaine")} parts={domaines} />
+      <Barres titre={t("tableau.par_donateur")} parts={donateurs} icone="dons" />
+      <Barres titre={t("tableau.par_ministere")} parts={ministeres} icone="administration" />
+      <Barres titre={t("tableau.par_domaine")} parts={domaines} icone="besoins" />
     </div>
   );
 }
@@ -186,10 +279,13 @@ function PlanAnnuel({ tableau }: { tableau: Tableau }) {
   const taux = (valeur: string | null) => (valeur === null ? t("commun.sans_objet") : pourcent(valeur));
   const titres = [t("tableau.devise"), t("tableau.budget"), t("tableau.paye"), t("tableau.execution"), t("tableau.realise")];
   return (
-    <section className="card detail__zone" aria-labelledby="tableau-ptba">
-      <h2 id="tableau-ptba" className="detail__titre">
-        {t("tableau.ptba", { annee: tableau.date.slice(0, 4) })}
-      </h2>
+    <section className="card detail__zone tableau__section" aria-labelledby="tableau-ptba">
+      <EnteteSection
+        id="tableau-ptba"
+        titre={t("tableau.ptba", { annee: tableau.date.slice(0, 4) })}
+        sous={t("tableau.sous_ptba")}
+        icone="ptba"
+      />
       {execution.length === 0 ? (
         <p className="muted">{t("tableau.aucun_ptba")}</p>
       ) : (

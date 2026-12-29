@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { messageErreur } from "../../shared/api/erreurs";
 import { telechargerFichier } from "../../shared/api/telecharger";
 import { DepotFichier } from "../../shared/formulaire/DepotFichier";
+import { tailleLisible } from "../../shared/fichier/taille";
 import { useSaisie } from "../../shared/formulaire/useSaisie";
 import { Grille } from "../../shared/liste/Grille";
 import type { RechercheListe } from "../../shared/liste/recherche";
@@ -43,11 +44,7 @@ export function Pieces({
   const recherche = useSearch({ strict: false }) as RechercheListe;
   const { zone, ...saisie } = useSaisie<true>();
   const [refus, definirRefus] = useState<string | null>(null);
-  const taille = (octets: number) => {
-    const mo = octets >= 1024 * 1024;
-    const nombre = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: mo ? 1 : 0 });
-    return t(mo ? "depot.mo" : "depot.ko", { nombre: nombre.format(mo ? octets / 1024 / 1024 : Math.max(1, octets / 1024)) });
-  };
+  const taille = (octets: number) => tailleLisible(octets, i18n.language, t);
   async function telecharger(piece: Piece) {
     definirRefus(null);
     try {

@@ -461,7 +461,7 @@ describe("avenants, obligations et documents", () => {
     await userEvent.click(bouton("Joindre"));
     expect(champ("Fichier")).toHaveAccessibleDescription(/dépasse 10 Mo/);
     expect(ecrits(m)).toHaveLength(0);
-    await userEvent.upload(champ("Fichier"), new File(["x"], "petit.pdf", { type: "application/pdf" }));
+    await userEvent.upload(champ("Fichier"), new File(["%PDF-1.4"], "petit.pdf", { type: "application/pdf" }));
     await userEvent.click(bouton("Joindre"));
     await waitFor(() => expect(champ("Fichier")).toHaveAccessibleDescription(/antivirus/));
   });

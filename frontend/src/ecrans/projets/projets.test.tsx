@@ -317,7 +317,7 @@ describe("les documents d'un projet", () => {
     const m = await fiche("documents", "focal", PROJET, { creations: { "/documents": () => ({ statut: 201, corps: {} }) } });
     await userEvent.click(bouton("Joindre un document"));
     expect(within(champ("Type")).queryByRole("option", { name: "Convention" })).not.toBeInTheDocument();
-    await userEvent.upload(champ("Fichier"), new File(["x"], "pv.pdf", { type: "application/pdf" }));
+    await userEvent.upload(champ("Fichier"), new File(["%PDF-1.4"], "pv.pdf", { type: "application/pdf" }));
     await userEvent.click(bouton("Joindre"));
     await screen.findByText("Document joint.");
     expect(ecrits(m)[0]?.corps).toMatchObject({ id: UUID, type: "preuve", projet_id: PROJET.id });
