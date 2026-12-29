@@ -48,13 +48,21 @@ USE_TZ = True
 
 base = env.db("DATABASE_OWNER_URL" if PROPRIETAIRE else "DATABASE_URL")
 base["OPTIONS"] = {"options": "-c search_path=ugp -c statement_timeout=30000 -c lock_timeout=10000"}
+# Pooler en mode transaction (Supabase, port 6543) : pas de requêtes préparées nommées, elles
+# seraient créées sur un serveur et réutilisées sur un autre.
+if env.bool("POOLER", default=False):
+    base["OPTIONS"]["prepare_threshold"] = None
 if not DEBUG and not PROPRIETAIRE:
     base["CONN_MAX_AGE"] = 60
 base["OPTIONS"] |= {"sslmode": env("DB_SSLMODE")} if env("DB_SSLMODE", default="") else {}
+base["TIME_ZONE"] = TIME_ZONE  # `current_date` de la base = le jour à Djibouti, pas à Londres
 DATABASES = {"default": base}
 
 # Compteurs de tentatives partagés entre les processus, sans service de plus à exploiter.
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_technique"}}
+# Au-delà de MAX_ENTRIES, Django efface des lignes encore valables : avec 300 (le défaut), quelques centaines
+# d'adresses inventées remettaient à zéro le compteur du compte visé.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_technique",
+                      "OPTIONS": {"MAX_ENTRIES": 100_000}}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{n}", "OPTIONS": o}
@@ -82,7 +90,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["ugp.acces.SessionComplete"],  # fermé par défaut
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_PARSER_CLASSES": ["ugp.corps.ObjetJSON"],
     "EXCEPTION_HANDLER": "ugp.erreurs.gestionnaire",
     "DEFAULT_THROTTLE_RATES": {"connexion_ip": "30/min", "connexion_compte": "8/hour"},
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),

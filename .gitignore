@@ -1,6 +1,8 @@
 # Aucun secret dans le dépôt : seul .env.example est versionné.
 .env
 **/.env
+**/.env.*
+!**/.env.example
 
 # Python
 __pycache__/

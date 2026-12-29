@@ -9,7 +9,7 @@ Suivi des dons reçus et des projets qu'ils financent. Le plan complet est dans
 | `backend/` | Copie du noyau Django (`plan/noyau`), là où s'écrit le serveur |
 | `infra/` | Base PostgreSQL 16 de développement (Docker), préparation des rôles, `nginx.conf` de production |
 | `SECURITE.md` | Tableau du §11 : chaque menace, sa parade et sa preuve |
-| `frontend/` | Interface React (lot 3) |
+| `frontend/` | Interface React (lot 3 ; écrans Tableau de bord, Dons, Projets, PTBA, Décaissements, mises à jour trimestrielles, Besoins de financement avec les taux de change, notifications et Administration ; lots 4 à 10) |
 
 ## Installation (lot 0)
 
@@ -29,6 +29,14 @@ UGP_ROLE=proprietaire uv run python manage.py migrate
 UGP_ROLE=proprietaire uv run python manage.py createcachetable
 ```
 
+```bash
+# 3. L'interface : http://localhost:5173 (le serveur doit tourner sur le port 8000)
+cd backend && uv run python manage.py runserver      # dans un premier terminal
+cd frontend && npm ci && npm run dev                 # dans un second
+```
+
+Port 8000 déjà pris par un autre projet : `runserver 8001` d'un côté, `UGP_API=http://127.0.0.1:8001 npm run dev` de l'autre.
+
 `UGP_ROLE=proprietaire` n'est posé qu'à la main, pour `migrate`, l'amorçage et les tests.
 Le serveur, lui, tourne toujours sous `ugp_app` et refuse de démarrer avec un rôle qui
 contournerait la RLS.
@@ -45,11 +53,42 @@ contournerait la RLS.
 
 `amorcer`, `donnees_demo` et `purger_fichiers` se lancent avec `UGP_ROLE=proprietaire`.
 
+## Base Supabase (distante)
+
+Le site peut tourner sur une base Supabase (PostgreSQL managé). Trois différences avec la base locale :
+
+| Sujet | Base locale (Docker) | Supabase |
+|---|---|---|
+| Rôles | `ugp_owner` (BYPASSRLS) + `ugp_app` | `postgres` migre et amorce (il contourne déjà la RLS) ; `ugp_app`, créé par `infra/supabase_roles.sql`, sert le site |
+| Connexion | `127.0.0.1:55600` | pooler `aws-1-eu-west-1.pooler.supabase.com` : port **5432** (session) pour les migrations, **6543** (transaction) pour le site |
+| Réglages | — | `POOLER=1` (pas de requêtes préparées nommées), `DB_SSLMODE=require` |
+
+`infra/supabase_roles.sql` ne touche pas au schéma `public` (l'API REST de Supabase s'en sert) et crée
+`ugp_owner` seulement si le compte `postgres` en a le droit ; sinon le propriétaire reste `postgres`.
+
+1. Écrire le mot de passe dans `backend/.env.supabase` (`0600`, ignoré par git), sans qu'il passe par
+   l'historique du shell ni par un chat :
+
+```sh
+cd backend && umask 077 && printf 'Mot de passe Supabase : ' && read -rs MDP && echo && \
+  MDP_ENCODE=$(MDP="$MDP" python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["MDP"], safe=""))') && \
+  printf 'SUPABASE_MDP=%s\nSECRET_KEY=%s\n' "$MDP_ENCODE" "$(openssl rand -hex 40)" > .env.supabase && \
+  unset MDP MDP_ENCODE && chmod 600 .env.supabase && ls -l .env.supabase
+```
+
+2. `./supabase.sh` : rôles, schéma, migrations 0001 → 0006, puis `check --database default` sous
+   `ugp_app` (le rôle du site ne doit pas pouvoir contourner la RLS).
+
 ## Vérifications
 
 ```bash
 ./plan/sql/verifier.sh        # la base, sur un conteneur jetable
 ./backend/verifier.sh         # le noyau Django, sur un conteneur jetable
+```
+
+```bash
+cd frontend
+npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 Les mêmes commandes tournent en intégration continue (`.github/workflows/ci.yml`).
