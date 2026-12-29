@@ -27,7 +27,7 @@ from ..models import (
     Rapport,
     TauxChange,
 )
-from ..signataires import demandes_a_signer
+from ..signataires import demandes_sans_accord, demandes_signables
 from .decaissements import SAISIE_ENTITE
 from .dossiers import ETAPES
 from .ptba import avis_attendus
@@ -147,11 +147,14 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
 
     statuts = set()
     if central and role == "gestionnaire":
-        statuts.add("signe")
+        statuts |= {"signe", "en_signature"}
     if saisit or decideur:
         statuts.add("brouillon")
     lues = Decaissement.objects.filter(statut__in=statuts).order_by("date_operation", "numero")
     demandes = list(lues) if statuts else []
+    # la gestion centrale demande l'accord du bailleur, puis suit sa réponse
+    sans_accord, jour = demandes_sans_accord() if "en_signature" in statuts else {}, date.today()
+    attendus = sorted((d for d in demandes if sans_accord.get(d.id)), key=lambda d: sans_accord[d.id])
     derogations = []
     if decideur:
         brouillons = {d.id: d for d in demandes if d.statut == "brouillon" and d.cree_par != moi.pk}
@@ -186,8 +189,10 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
     avis = avis_attendus([p.id for p in a_approuver])  # rien à décider tant qu'un avis est attendu
 
     return {
-        "signatures": [_a_signer_ligne(d, devises) for d in demandes_a_signer(moi)],
-        "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe"],
+        "signatures": [_a_signer_ligne(d, devises) for d in demandes_signables(moi)],
+        "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe" and d.id not in sans_accord],
+        "avis_a_demander": [_demande(d, devises) for d in demandes if d.id in sans_accord and not sans_accord[d.id]],
+        "avis_en_attente": [_demande(d, devises) | {"jours": (jour - sans_accord[d.id]).days} for d in attendus],
         "derogations": derogations,
         "rapports_a_valider": [{"id": r.id, "projet_id": r.projet_id, "annee": r.annee, "trimestre": r.trimestre}
                                for r in rapports if valideur and r.statut == "soumis" and r.cree_par != moi.pk],
@@ -218,7 +223,10 @@ def tableau_de_bord(request):
     projets = list(ProjetVue.objects.all())
     rapports = list(Rapport.objects.all())
     parts = list(ProjetDonVue.objects.all())
-    donnees = charger(projets, jour, dons={don.id: don for don in dons}, rapports=rapports, allocations=parts)
+    # Lues une fois : le feu s'en sert pour toutes les années, l'exécution pour l'année en cours.
+    activites = list(ActiviteVue.objects.filter(statut_ptba="approuve").order_by("annee", "numero"))
+    donnees = charger(projets, jour, dons={don.id: don for don in dons}, rapports=rapports, allocations=parts,
+                      activites=activites)
     noms, reference = _noms()
     taux, dates_taux, date_taux = {}, {}, None
     for ligne in TauxChange.objects.order_by("date_taux"):
@@ -227,7 +235,6 @@ def tableau_de_bord(request):
             dates_taux[ligne.devise] = ligne.date_taux
             date_taux = ligne.date_taux
     ptbas = list(Ptba.objects.all())
-    activites = list(ActiviteVue.objects.filter(statut_ptba="approuve", annee=jour.year))
     par_projet = {projet.id: projet for projet in projets}
 
     def converti(valeurs):
@@ -269,7 +276,7 @@ def tableau_de_bord(request):
         allocations_domaine.append((projet.domaine_id, allocation.alloue, don.devise))
 
     execution = {}
-    for activite in activites:
+    for activite in (a for a in activites if a.annee == jour.year):
         ligne = execution.setdefault(activite.devise, {"budget": Decimal(0), "paye": Decimal(0), "importance": 0,
                                                        "realise_pondere": Decimal(0)})
         ligne["budget"] += activite.budget

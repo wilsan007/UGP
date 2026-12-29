@@ -9,6 +9,7 @@ import uuid
 from django.db import connection
 from django.db.models import Exists, Max, OuterRef
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -19,6 +20,7 @@ from ..dates import aujourdhui, date_passee
 from ..erreurs import reponse as erreur
 from ..liste import lister
 from ..models import (
+    AvisBailleur,
     Decaissement,
     DecaissementEtape,
     Derogation,
@@ -31,7 +33,7 @@ from ..models import (
     Signature,
 )
 from ..montants import verifier_montant
-from ..signataires import demandes_a_signer
+from ..signataires import demandes_a_signer, demandes_signables
 
 SAISIE_ENTITE = ("gestionnaire", "responsable_entite", "point_focal")
 DECIDEUR = roles("decideur", centrale=True)
@@ -52,14 +54,15 @@ class DecaissementLecture(serializers.ModelSerializer):
         model = Decaissement
         fields = ["id", "numero", "entite_id", "projet_id", "don_id", "activite_id", "objet", "beneficiaire",
                   "montant", "date_operation", "statut", "empreinte", "cree_par", "soumis_le", "paye_le",
-                  "reference_paiement", "motif_annulation"]
+                  "reference_paiement", "motif_annulation", "paiement_direct"]
 
     def to_representation(self, d):
         projet, don = self.context["projets"][d.projet_id], self.context["dons"][d.don_id]
         return super().to_representation(d) | {
             "projet_code": projet.code, "projet_intitule": projet.intitule,
             "entite_nom": self.context["entites"].get(d.entite_id, ""), "don_code": don.code, "devise": don.devise,
-            "etape": self.context["etapes"].get(d.id)}  # celle qu'on attend, tant que la demande se signe
+            "etape": self.context["etapes"].get(d.id),  # celle qu'on attend, tant que la demande se signe
+            "accord": self.context["accords"][d.id]}  # non_exige, a_demander, demande, obtenu ou refuse
 
 
 def _contexte(demandes):
@@ -71,9 +74,11 @@ def _contexte(demandes):
                                                             WHERE s.decaissement_id = d.id)""",
                   [[d.id for d in demandes]])
         etapes = dict(c.fetchall())
+        c.execute("SELECT id, accord_bailleur(id) FROM decaissement WHERE id = ANY(%s)", [[d.id for d in demandes]])
+        accords = dict(c.fetchall())
     return {"projets": Projet.objects.in_bulk({d.projet_id for d in demandes}),
             "dons": DonVue.objects.in_bulk({d.don_id for d in demandes}),
-            "entites": dict(Entite.objects.values_list("id", "nom")), "etapes": etapes}
+            "entites": dict(Entite.objects.values_list("id", "nom")), "etapes": etapes, "accords": accords}
 
 
 def _lire(id):
@@ -88,10 +93,11 @@ class DecaissementSaisie(serializers.ModelSerializer):
     beneficiaire = serializers.CharField(max_length=300)
     montant = serializers.DecimalField(max_digits=20, decimal_places=2, coerce_to_string=True)
     date_operation = serializers.DateField()
+    paiement_direct = serializers.BooleanField(required=False, default=False)
 
     class Meta:
         model = Decaissement
-        fields = ["id", "activite_id", "objet", "beneficiaire", "montant", "date_operation"]
+        fields = ["id", "activite_id", "objet", "beneficiaire", "montant", "date_operation", "paiement_direct"]
 
 
 class DecaissementModification(serializers.ModelSerializer):
@@ -100,10 +106,11 @@ class DecaissementModification(serializers.ModelSerializer):
     beneficiaire = serializers.CharField(max_length=300, required=False)
     montant = serializers.DecimalField(max_digits=20, decimal_places=2, required=False, coerce_to_string=True)
     date_operation = serializers.DateField(required=False)
+    paiement_direct = serializers.BooleanField(required=False)
 
     class Meta:
         model = Decaissement
-        fields = ["activite_id", "objet", "beneficiaire", "montant", "date_operation"]
+        fields = ["activite_id", "objet", "beneficiaire", "montant", "date_operation", "paiement_direct"]
 
 
 class SignatureSaisie(serializers.Serializer):
@@ -119,6 +126,21 @@ class SignatureSaisie(serializers.Serializer):
 class PaiementSaisie(serializers.Serializer):
     reference_paiement = serializers.CharField(max_length=100)
     paye_le = serializers.DateField(required=False)
+
+
+class AvisLecture(serializers.ModelSerializer):
+    class Meta:
+        model = AvisBailleur
+        fields = ["id", "decaissement_id", "statut", "demande_le", "repondu_le", "reference", "motif", "document_id"]
+
+
+class AvisSaisie(serializers.ModelSerializer):
+    id = serializers.UUIDField()
+    demande_le = serializers.DateField(required=False)
+
+    class Meta:
+        model = AvisBailleur
+        fields = ["id", "demande_le"]
 
 
 class DerogationLecture(serializers.ModelSerializer):
@@ -170,6 +192,13 @@ def _signatures(decaissement_id):
                  "signe_le": signe_le} for rang, nom, fonction, approuve, motif, signe_le in c.fetchall()]
 
 
+def _avis(decaissement_id):
+    """Les demandes d'accord au bailleur, dans l'ordre, avec le nom de la réponse écrite."""
+    avis = list(AvisBailleur.objects.filter(decaissement_id=decaissement_id).order_by("demande_le", "repondu_le"))
+    pieces = dict(Document.objects.filter(avis_id__in=[a.id for a in avis]).values_list("id", "nom"))
+    return [AvisLecture(a).data | {"document_nom": pieces.get(a.document_id)} for a in avis]
+
+
 def _origine(decaissement):
     """D'où vient la demande : qui l'a créée et quand, et la ligne du PTBA qui la porte."""
     activite = PtbaActivite.objects.get(pk=decaissement.activite_id)
@@ -189,7 +218,7 @@ def filtrer(request, requete):
     if request.query_params.get("statut"):
         requete = requete.filter(statut=request.query_params["statut"])
     if request.query_params.get("a_signer"):
-        requete = requete.filter(id__in=[d["id"] for d in demandes_a_signer(request.user)])
+        requete = requete.filter(id__in=[d["id"] for d in demandes_signables(request.user)])
     if request.query_params.get("a_deroger"):  # une dérogation y attend le décideur, pour le montant actuel
         attendues = Derogation.objects.filter(decaissement_id=OuterRef("pk"), statut="demandee",
                                               montant_vise=OuterRef("montant"),
@@ -219,6 +248,7 @@ def decaissements(request):
                            projet_id=activite.projet_id, don_id=activite.don_id,
                            activite_id=activite.id, objet=donnees["objet"], beneficiaire=donnees["beneficiaire"],
                            montant=donnees["montant"], date_operation=donnees["date_operation"],
+                           paiement_direct=donnees["paiement_direct"],
                            cree_par=request.user.pk)
     nouveau.save(force_insert=True)  # `numero` est donné par le déclencheur
     return Response(_lire(nouveau.id), 201)
@@ -249,6 +279,7 @@ def decaissement(request, id):
             "etapes": [{"rang": e.rang, "libelle": e.libelle, "cote": e.cote, "role": e.role,
                         "signee": e.rang in rangs_signes} for e in etapes],
             "signatures": signatures,
+            "avis": _avis(id),
             "a_signer": any(d["id"] == id for d in demandes_a_signer(request.user)),
             "derogations": DerogationLecture(Derogation.objects.filter(decaissement_id=id), many=True).data,
             "documents": [{"id": d.id, "nom": d.nom, "type": d.type, "taille": d.taille}
@@ -348,6 +379,22 @@ def annulation(request, id):
     courant.statut, courant.motif_annulation = "annule", motif
     courant.save(update_fields=["statut", "motif_annulation"])
     return Response(_lire(id))
+
+
+@api_view(["POST"])
+@permission_classes([GESTION])
+def avis(request, id):
+    """Demander l'accord du bailleur. Sa réponse se dépose avec sa pièce : POST /documents, `avis_id`."""
+    courant = get_object_or_404(Decaissement, pk=id)
+    saisie = AvisSaisie(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    demande_le = date_passee(saisie.validated_data.get("demande_le"), "demande_le") or aujourdhui()
+    if courant.soumis_le and demande_le < timezone.localdate(courant.soumis_le):
+        raise serializers.ValidationError({"demande_le": ["L'accord se demande après l'envoi de la demande."]})
+    AvisBailleur(id=saisie.validated_data["id"], org_id=courant.org_id, entite_id=courant.entite_id,
+                 projet_id=courant.projet_id, decaissement_id=courant.id, demande_le=demande_le,
+                 demande_par=request.user.pk).save(force_insert=True)  # le moment et l'exigence sont jugés en base
+    return Response(_lire(id), 201)
 
 
 @api_view(["GET", "POST"])

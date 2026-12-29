@@ -5,6 +5,8 @@ import { PROJET } from "./projets";
 const RIEN: Tableau["a_faire"] = {
   signatures: [],
   paiements: [],
+  avis_a_demander: [],
+  avis_en_attente: [],
   derogations: [],
   demandes_a_finir: [],
   rapports_a_valider: [],

@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import { appeler } from "../../shared/api/client";
 import { messageErreur } from "../../shared/api/erreurs";
 import { afficherDate } from "../../shared/dates";
+import { Formulaire } from "../../shared/formulaire/Formulaire";
 import { useSaisie } from "../../shared/formulaire/useSaisie";
 import { ChargerFiche, Info } from "../../shared/gabarits/ChargerFiche";
 import { Confirmation } from "../../shared/gabarits/Confirmation";
 import { Tableau } from "../../shared/liste/Tableau";
 import { useVue } from "../../shared/liste/vue";
-import { soustraire } from "../../shared/money/montant";
+import { formater, pourSaisie, soustraire } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import { Montant } from "../../shared/ui/Montant";
@@ -18,7 +19,7 @@ import { Onglets } from "../../shared/ui/Onglets";
 import { PageEntete } from "../../shared/ui/PageEntete";
 import { Pieces } from "../documents/Pieces";
 import type { Allocation, Don, EtatDon } from "./donnees";
-import { useDevises, useDroitsDons } from "./donnees";
+import { ferme, useDevises, useDroitsDons } from "./donnees";
 import { EtatDuDon } from "./EtatDuDon";
 import { OngletAvenants } from "./OngletAvenants";
 import { OngletObligations } from "./OngletObligations";
@@ -55,9 +56,10 @@ export function FicheDon() {
 function Fiche({ don }: { don: Don }) {
   const { t, i18n } = useTranslation();
   const { ecrit } = useDroitsDons();
+  const { decimales } = useDevises();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "repartition");
-  const { zone, ...saisie } = useSaisie<{ geste: "modifier" | Geste }>();
+  const { zone, ...saisie } = useSaisie<{ geste: "modifier" | "accord" | Geste }>();
   const [refus, definirRefus] = useState<string | null>(null);
   const enCours = useRef(false);
   const ouverte = saisie.ouverte?.geste;
@@ -113,6 +115,17 @@ function Fiche({ don }: { don: Don }) {
                 {t("commun.modifier")}
               </Bouton>
             )}
+            {!ferme(don) && (
+              <Bouton
+                variante="secondaire"
+                onClick={() => {
+                  definirRefus(null);
+                  saisie.ouvrir({ geste: "accord" });
+                }}
+              >
+                {t("don.accord_regler")}
+              </Bouton>
+            )}
             {OFFERTS[don.statut].map((geste) => (
               <Bouton key={geste} variante={geste === "activer" ? "primaire" : "secondaire"} onClick={() => demander(geste)}>
                 {t(`don.geste_${geste}`)}
@@ -124,7 +137,28 @@ function Fiche({ don }: { don: Don }) {
         {ouverte === "modifier" && (
           <SaisieDon don={don} onFermer={saisie.fermer} onEnregistre={() => saisie.reussir(t("don.modifie"))} />
         )}
-        {ouverte && ouverte !== "modifier" && (
+        {ouverte === "accord" && (
+          <Formulaire
+            titre={t("don.accord_regler")}
+            intro={t("don.accord_intro")}
+            chemin={`/dons/${don.id}`}
+            methode="PATCH"
+            champs={[
+              {
+                nom: "accord_bailleur",
+                etiquette: t("don.accord"),
+                genre: "choix",
+                obligatoire: true,
+                choix: (["jamais", "seuil", "toujours"] as const).map((valeur) => ({ valeur, libelle: t(`don.accord_${valeur}`) })),
+              },
+              { nom: "accord_seuil", etiquette: t("don.accord_montant_en", { devise: don.devise }), genre: "montant", aide: t("don.accord_montant_aide") },
+            ]}
+            initiales={{ accord_bailleur: don.accord_bailleur, accord_seuil: don.accord_seuil ? pourSaisie(don.accord_seuil, i18n.language) : "" }}
+            onEnregistre={() => saisie.reussir(t("don.accord_regle"))}
+            onFermer={saisie.fermer}
+          />
+        )}
+        {ouverte && ouverte !== "modifier" && ouverte !== "accord" && (
           <Confirmation
             titre={t(`don.question_${ouverte}`)}
             message={t(`don.effet_${ouverte}`)}
@@ -148,6 +182,11 @@ function Fiche({ don }: { don: Don }) {
             ) : (
               don.sans_dossier_motif || t("commun.non_renseigne")
             )}
+          </Info>
+          <Info nom={t("don.accord")}>
+            {don.accord_seuil
+              ? t("don.accord_a_partir", { montant: `${formater(don.accord_seuil, i18n.language, decimales(don.devise))}\u00a0${don.devise}` })
+              : t(`don.accord_${don.accord_bailleur}`)}
           </Info>
           <Info nom={t("don.signature")}>{date(don.date_signature)}</Info>
           <Info nom={t("don.debut")}>{date(don.date_debut)}</Info>
@@ -215,7 +254,7 @@ function Chiffres({ don }: { don: Don }) {
           {centrale && chiffre(t("don.non_reparti"), soustraire(don.montant, don.alloue))}
           {chiffre(t("don.engage"), don.engage)}
           {chiffre(t("don.depense"), don.paye)}
-          {centrale && chiffre(t("don.disponible"), soustraire(soustraire(don.recu, don.engage), don.paye))}
+          {centrale && chiffre(t("don.disponible"), soustraire(soustraire(don.recu, soustraire(don.engage, don.engage_direct)), don.paye))}
         </dl>
       </section>
     </div>

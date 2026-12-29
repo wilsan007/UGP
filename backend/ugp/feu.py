@@ -41,18 +41,22 @@ def paye_plus_que_realise(activite):
             and activite.taux_depense - activite.realise >= SEUIL_ECART_DEPENSE_REALISE)
 
 
-def charger(projets, aujourdhui=None, dons=None, rapports=None, allocations=None):
+def charger(projets, aujourdhui=None, dons=None, rapports=None, allocations=None, activites=None):
     """Ce dont `feu` a besoin pour toute une liste de projets : une requête par table, pas par projet.
 
-    `dons` : {don_id: DonVue} déjà lu ; `rapports`, `allocations` : lignes déjà lues par le tableau de bord.
+    `dons` : {don_id: DonVue} déjà lu ; `rapports`, `allocations`, `activites` : lignes déjà lues par le
+    tableau de bord (`activites` : celles de `v_activite`, statut approuvé, triées par année et numéro).
     """
     jour = aujourdhui or date.today()
     identifiants = [projet.id for projet in projets]
     fin, annee, trimestre = trimestre_attendu(jour)
     jalons, conventions, trop_payees = defaultdict(list), defaultdict(list), defaultdict(list)
-    for activite in ActiviteVue.objects.filter(
-            projet_id__in=identifiants, statut_ptba="approuve", paye__gt=0).order_by("annee", "numero"):
-        if paye_plus_que_realise(activite):
+    if activites is None:
+        activites = ActiviteVue.objects.filter(
+            projet_id__in=identifiants, statut_ptba="approuve", paye__gt=0).order_by("annee", "numero")
+    for activite in activites:
+        if (activite.projet_id in identifiants and (activite.paye or 0) > 0
+                and paye_plus_que_realise(activite)):
             trop_payees[activite.projet_id].append(activite)
     for jalon in Jalon.objects.filter(projet_id__in=identifiants, date_reelle__isnull=True,
                                       date_prevue__lt=jour):

@@ -183,11 +183,16 @@ class DonModification(serializers.ModelSerializer):
     date_debut = serializers.DateField(required=False)
     date_fin = serializers.DateField(required=False)
     sans_dossier_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    # se règle encore sur un don signé : la convention l'exige, un avenant ne le dit pas
+    accord_bailleur = serializers.ChoiceField(choices=["jamais", "seuil", "toujours"], required=False)
+    accord_seuil = serializers.DecimalField(max_digits=20, decimal_places=2, required=False, allow_null=True,
+                                            coerce_to_string=True)
 
     class Meta:
         model = Don
         fields = ["code", "intitule", "donateur_id", "nature", "devise", "montant_initial",
-                  "date_signature", "date_debut", "date_fin", "sans_dossier_motif", "statut"]
+                  "date_signature", "date_debut", "date_fin", "sans_dossier_motif", "accord_bailleur", "accord_seuil",
+                  "statut"]
         read_only_fields = ["statut"]  # un état change par POST /dons/<id>/etat, jamais par PATCH
 
     def validate_donateur_id(self, valeur):
@@ -225,6 +230,14 @@ def don(request, id):
     cible = Don.objects.get(pk=vue.pk)
     for champ in champs:
         setattr(cible, champ, saisie.validated_data[champ])
+    if {"accord_bailleur", "accord_seuil"} & set(champs):
+        if cible.accord_bailleur != "seuil":
+            cible.accord_seuil = None
+        elif cible.accord_seuil is None or cible.accord_seuil <= 0:
+            raise serializers.ValidationError({"accord_seuil": ["Indiquez à partir de quel montant."]})
+        else:
+            verifier_montant(cible.accord_seuil, cible.devise, "accord_seuil")
+        champs = list({*champs, "accord_seuil"})
     if champs:
         verifier_montant(cible.montant_initial, cible.devise, "montant_initial")
         _verifier_dates(cible.date_debut, cible.date_fin)
@@ -312,7 +325,7 @@ class VersementLecture(serializers.ModelSerializer):
     class Meta:
         model = Versement
         fields = ["id", "numero", "nature", "date_prevue", "montant_prevu", "date_recue", "montant_recu",
-                  "motif", "reference"]
+                  "motif", "reference", "decaissement_id"]
 
 
 class VersementSaisie(serializers.ModelSerializer):
@@ -376,6 +389,8 @@ def versement_regularisation(request, id):
     origine = get_object_or_404(Versement, pk=id)
     if origine.date_recue is None:
         return reponse(422, "VERSEMENT_NON_RECU")
+    if origine.decaissement_id:  # réception et paiement vont ensemble : l'un ne se corrige pas sans l'autre
+        return reponse(422, "VERSEMENT_PAIEMENT_DIRECT")
     saisie = RegularisationSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     vue = get_object_or_404(DonVue, pk=origine.don_id)

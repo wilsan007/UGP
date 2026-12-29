@@ -35,6 +35,7 @@ export function Brouillon({ demande, onSoumise }: { demande: FicheDemande; onSou
           contenu: (
             <div className="detail__zone">
               <Controles demande={demande} />
+              {demande.accord !== "non_exige" && <Message variante="info">{t("accord.a_venir")}</Message>}
               {restent > 0 && <Message variante="attention">{t("decaissement.restent", { count: restent })}</Message>}
             </div>
           ),
@@ -127,6 +128,7 @@ function EtapePaiement({ demande }: { demande: FicheDemande }) {
               beneficiaire: demande.beneficiaire,
               montant: pourSaisie(demande.montant, i18n.language),
               date_operation: demande.date_operation,
+              paiement_direct: demande.paiement_direct,
             }}
             onEnregistre={() => saisie.reussir(t("decaissement.modifiee"))}
             onFermer={saisie.fermer}
@@ -138,6 +140,7 @@ function EtapePaiement({ demande }: { demande: FicheDemande }) {
               <Info nom={t("decaissement.beneficiaire")}>{demande.beneficiaire}</Info>
               <Info nom={t("decaissement.montant")}>{somme(demande.montant)}</Info>
               <Info nom={t("decaissement.date")}>{afficherDate(demande.date_operation, i18n.language)}</Info>
+              {demande.paiement_direct && <Info nom={t("decaissement.paye_par")}>{t("decaissement.par_bailleur")}</Info>}
             </dl>
             <div>
               <Bouton variante="secondaire" onClick={() => saisie.ouvrir(true)}>

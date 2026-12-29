@@ -7,14 +7,27 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .feu import trimestre_attendu
-from .models import DonObligation, DonVue, Dossier, Projet, ProjetDon, Ptba, Rapport, Tache, Versement
-from .signataires import demandes_a_signer
+from .models import (
+    AvisBailleur,
+    Decaissement,
+    DonObligation,
+    DonVue,
+    Dossier,
+    Projet,
+    ProjetDon,
+    Ptba,
+    Rapport,
+    Tache,
+    Versement,
+)
+from .signataires import demandes_signables
 from .vues.ptba import avis_attendus
 
 PALIERS_CONVENTION = (90, 30, 7)
 PALIERS_OBLIGATION = (30, 7)
 JOURS_SIGNATURE_EN_ATTENTE = 3
 JOURS_DOSSIER_IMMOBILE = 30
+JOURS_AVIS_SANS_REPONSE = 15
 PALIERS_LIMITE = (60, 30, 7)
 JOURS_LIMITE_PROCHE = 30
 PALIERS_PTBA_SUIVANT = (45, 15, 7)  # le premier tombe le 1er octobre
@@ -168,6 +181,15 @@ def _mises_a_jour(jour):
     return alertes
 
 
+def _avis_sans_reponse(jour):
+    """L'accord demandé au bailleur il y a plus de quinze jours, tant que la demande de paiement est en cours."""
+    limite = jour - timedelta(days=JOURS_AVIS_SANS_REPONSE)
+    avis = {a.decaissement_id: a for a in AvisBailleur.objects.filter(statut="demande", demande_le__lte=limite)}
+    return [{"type": "AVIS_BAILLEUR", "cle": f"AVIS:{avis[d.id].id}", "lien": f"/decaissements/{d.id}", "message":
+             f"Le bailleur n'a pas répondu à la demande {d.numero} depuis {(jour - avis[d.id].demande_le).days} jours."}
+            for d in Decaissement.objects.filter(pk__in=avis, statut__in=["en_signature", "signe"])]
+
+
 def _signatures_en_attente(utilisateur):
     """Une demande en signature depuis plus de trois jours : seul le signataire de l'étape est prévenu."""
     limite = timezone.now() - timedelta(days=JOURS_SIGNATURE_EN_ATTENTE)
@@ -175,7 +197,7 @@ def _signatures_en_attente(utilisateur):
              "lien": f"/decaissements/{demande['id']}", "message":
              f"La demande {demande['numero']} attend votre signature depuis plus de "
              f"{JOURS_SIGNATURE_EN_ATTENTE} jours."}
-            for demande in demandes_a_signer(utilisateur) if demande["soumis_le"] < limite]
+            for demande in demandes_signables(utilisateur) if demande["soumis_le"] < limite]
 
 
 def alertes_pour(utilisateur, aujourdhui=None):
@@ -184,7 +206,7 @@ def alertes_pour(utilisateur, aujourdhui=None):
     alertes = []
     if utilisateur.role == "gestionnaire" and utilisateur.est_centrale:
         alertes += _conventions(jour) + _obligations(jour) + _versements(jour)
-        alertes += _dossiers_immobiles(jour) + _dates_limites(jour)
+        alertes += _dossiers_immobiles(jour) + _dates_limites(jour) + _avis_sans_reponse(jour)
     if utilisateur.role in ROLES_SAISIE:
         alertes += _ptba_absents(jour) + _ptba_suivants(jour) + _taches(utilisateur, jour)
     if utilisateur.role in ("point_focal", "responsable_entite"):

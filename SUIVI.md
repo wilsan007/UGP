@@ -40,7 +40,8 @@ d'un projet financé sur sources et les douze étapes du dossier avec dates limi
 
 **Lot 15, conditions de l'accord et mise en place du projet** (30/12 ; copie `.claude/worktrees/suivi-taches`, branche
 `lot-14b-suivi-taches`, **migration `0013`**, car `0011` et `0012` sont prises) : codé, vérifié et commité là-bas ;
-  puis avis sur le PTBA (comité, bailleur, 15 novembre), **migration `0014`**, codé, vérifié et commité
+  puis avis sur le PTBA (comité, bailleur, 15 novembre), **migration `0014`**, codé, vérifié et commité.
+  **Fusionné dans `main`** le 30/12 ; `0013` dépend désormais de `0012`.
 
 **Personnel, charge, tâches et vues** (30/12, demande du responsable du projet) : [ANALYSE_PERSONNEL_TACHES.md](ANALYSE_PERSONNEL_TACHES.md).
 - [x] Comparer UGP, Compta, TOMOTO et Wadashaqayn ; liste des éléments à reprendre, aucun code
@@ -52,8 +53,12 @@ d'un projet financé sur sources et les douze étapes du dossier avec dates limi
 - [x] Plan amendé : §1, §4, §7.2, §7.6, §7.7 (nouveau), lots 16 et 18, §15. Aucun code
 - [x] Tranché (30/12) : l'avis du bailleur sur un paiement vient avant la signature du financement extérieur
 - [ ] Confirmer le reste du §7 de l'analyse (valeurs par défaut en place)
-- [ ] **Lot 16, avis du bailleur** (commencé le 30/12 ; copie `.claude/worktrees/avis-bailleur`, branche `lot-16-avis-bailleur`,
-  migration `0012`, car `0011` est prise par `lot-14c-documents`) : migration, API et alertes, tests, écrans, navigateur, plan
+- [x] **Lot 16, avis du bailleur** (30/12 ; copie `.claude/worktrees/avis-bailleur`, branche `lot-16-avis-bailleur`,
+  migration `0012`, car `0011` est prise par `lot-14c-documents`) : codé, vérifié et commité là-bas. 415 tests serveur,
+  533 tests d'interface, construction ; vu sur base jetable (accord enregistré, règle d'un don, paiement direct, 375 px)
+- [x] Fusionné dans `main` (30/12) : `0012` dépend de `0011`, la gestion centrale dépose la réponse du bailleur dans la
+  famille « projet » (`non_objection`) ; chaîne des migrations en ligne : `0011` → `0012` → `0013` → `0014`
+- [ ] Jouer `0012` à `0014` sur `ugp-db` : données inchangées attendues, sauvegarde d'abord
 - [ ] Coder le lot 18 : sur accord, après le lot 16
 
 **Élargissement au cycle complet d'un financement** (requête → ratification → unité de gestion → marchés →
@@ -119,15 +124,24 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 01:24.
+Dernier changement relevé le 30/12/2026 à 01:47.
 
-- Branche : `lot-14-dossiers`
-- Dernier commit : `82d841e` du 30/12 01:14, Suivi : dépôt GitHub wilsan007/UGP et intégration continue
-- Fichiers non commités : 1
-- Dernière migration : `0011_documents.py`
-- Fichiers de tests : 32 serveur, 40 interface
+- Branche : `main`
+- Dernier commit : `22bae82` du 30/12 01:35, Fusion de lot-14b-suivi-taches dans main : lot 15 (mise en place), avis sur le PTBA, lot 14 ter
+- Fichiers non commités : 42
+- Dernière migration : `0014_avis_ptba.py`
+- Fichiers de tests : 35 serveur, 42 interface
 
-Rien en attente : tout est commité.
+Derniers fichiers touchés (là où le travail en était) :
+
+- 30/12 01:44 `backend/ugp/management/commands/donnees_demo.py`
+- 30/12 01:44 `backend/ugp/management/commands/donnees_demo.py`
+- 30/12 01:44 `backend/ugp/management/commands/donnees_demo.py`
+- 30/12 01:43 `backend/ugp/vues/tableau.py`
+- 30/12 01:43 `backend/ugp/vues/tableau.py`
+- 30/12 01:43 `backend/ugp/vues/tableau.py`
+- 30/12 01:43 `backend/ugp/feu.py`
+- 30/12 01:40 `PLAN_IMPLEMENTATION.md`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
@@ -150,6 +164,15 @@ réponse de Claude se termine, est interrompue ou échoue. Ne pas le modifier à
 | 10 | Tableau de bord, « À faire », rapport imprimé, exports | commité | commité |
 | 11 | Durcissement, [SECURITE.md](SECURITE.md), `infra/nginx.conf` | commité | preuves à compléter |
 | 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | commité | commité |
+| 15 | Conditions de l'accord, équipe et compte du projet, mise en place, avis sur le PTBA | commité | commité |
+| 16 | Accord du bailleur avant la signature de la centrale et le paiement, paiement direct | commité | commité |
+
+**`main` rattrape tout** (30/12) : `main` avancée sur `lot-14-dossiers`, puis reçoit `lot-14b-suivi-taches` et
+`lot-16-avis-bailleur`. Douze fichiers se sont opposés, tous résolus en gardant les deux apports : les deux champs
+de rattachement d'une pièce (`ptba_id`, `avis_id`), les types de documents des deux lots, le dépôt d'une pièce
+(avis sur le PTBA, réponse du bailleur, famille), le tableau de bord (nouvelles demandes de signature, et deux
+lectures des activités réunies en une), les traductions et le journal d'audit. Vérifié après fusion : base, 460 tests
+serveur, 548 tests d'interface, types, lint, construction.
 
 **Dépôt et intégration continue** (30/12) : aucun remote n'existait ; dépôt GitHub `wilsan007/UGP` créé, `origin`
 ajouté, les six branches poussées (`main`, `travail-apres-lot-11`, `lot-14-dossiers` et les trois copies de travail).
