@@ -32,6 +32,17 @@ UGP_ROLE=proprietaire uv run python manage.py createcachetable
 Le serveur, lui, tourne toujours sous `ugp_app` et refuse de démarrer avec un rôle qui
 contournerait la RLS.
 
+## Commandes
+
+| Commande | Rôle |
+|---|---|
+| `manage.py amorcer` | Devises, organisation, entité centrale, circuit à trois étapes, premier administrateur (mot de passe affiché une fois) |
+| `manage.py donnees_demo` | 4 ministères, 6 dons, 8 projets, PTBA, rapports et décaissements fictifs (refuse si `DEBUG` est faux) |
+| `manage.py alertes` | Alertes du jour pour chaque compte actif (sous `ugp_app` : la RLS borne chaque compte) |
+| `manage.py purger_fichiers` | Efface les pièces jointes sans ligne en base, vieilles de plus de 24 h |
+
+`amorcer`, `donnees_demo` et `purger_fichiers` se lancent avec `UGP_ROLE=proprietaire`.
+
 ## Vérifications
 
 ```bash
