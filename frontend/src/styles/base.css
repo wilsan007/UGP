@@ -10,6 +10,21 @@ html {
   /* La barre du bas ne recouvre jamais ce qui reçoit le curseur. */
   scroll-padding-bottom: 104px;
 }
+/* Le fond de DARE : abysse, un halo cyan en haut à gauche et un halo plasma en haut à droite. */
+:root[data-theme="dark"] html {
+  background:
+    radial-gradient(ellipse 90% 60% at 15% -10%, rgb(8 145 178 / 0.08), transparent),
+    radial-gradient(ellipse 70% 50% at 90% 10%, rgb(139 92 246 / 0.07), transparent),
+    var(--bg);
+  background-attachment: fixed;
+}
+::selection {
+  background: rgb(34 211 238 / 0.3);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.25) transparent;
+}
 body {
   margin: 0;
   color: var(--ink);
@@ -114,8 +129,8 @@ button.danger {
   box-shadow: none;
 }
 button.danger:not(:disabled):hover {
-  background: #96220f;
-  border-color: #96220f;
+  background: #991b1b;
+  border-color: #991b1b;
 }
 button.ghost {
   border-color: transparent;

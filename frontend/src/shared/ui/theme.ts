@@ -8,11 +8,12 @@ const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
 function initial(): Theme {
   try {
     const saved = localStorage.getItem("theme");
-    if (saved === "light" || saved === "dark") return saved;
+    if (saved === "system" || saved === "light" || saved === "dark") return saved;
   } catch {
-    // stockage indisponible : on suit le système
+    // stockage indisponible : on suit le réglage par défaut
   }
-  return "system";
+  // Le design de DARE est sombre par défaut ; la bascule claire/sombre reste dans l'en-tête.
+  return "dark";
 }
 let current: Theme = initial();
 

@@ -54,8 +54,8 @@ a {
   place-items: center;
   flex: none;
   border-radius: var(--r1);
-  background: var(--bloom);
-  color: #fff;
+  background: var(--action);
+  color: var(--brand-ink);
 }
 .mark svg {
   inline-size: 70%;

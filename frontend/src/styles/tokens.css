@@ -1,55 +1,56 @@
 /*
- * Jetons du design system « Azure Bloom », repris de SchoolPro (CHU de Djibouti).
- * Azur = l'action ; violet = l'accent de la marque ; une teinte par écran, portée par son icône et sa fenêtre.
- * Rouge, ambre et vert = les états médicaux (critique, à surveiller, correct), jamais décoratifs.
- * Contrastes vérifiés AA dans les deux thèmes. Documentation : docs/ux/design-system.md
+ * Jetons du design system — repris de DARE : fond abysse, panneaux en verre, azur néon et plasma.
+ * Inter pour les textes, Space Grotesk pour les titres (servies par le portail, aucun appel dehors).
+ * Deux thèmes : :root (clair) et :root[data-theme="dark"] (sombre, celui de DARE).
+ * Contrastes vérifiés AA dans les deux thèmes par frontend/src/test/styles.test.ts.
+ * Fichier de référence : /Users/awalehosman/Projects/Dare!/DARE1/src/index.css
  */
 :root {
-  /* Surfaces : brume azur */
-  --bg: hsl(205 30% 94%);
-  --card: hsl(205 40% 99%);
-  --sunken: hsl(202 34% 96%);
-  --line: hsl(210 22% 87%);
-  --edge: hsl(222 40% 22% / 0.18);
-  --line-strong: hsl(213 16% 56%);
-  --ink: hsl(225 25% 12%);
-  --navy: hsl(222 40% 22%);
-  --muted: hsl(215 20% 38%);
+  /* Surfaces */
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --sunken: #f7f9fc;
+  --line: #e5eaf2;
+  --edge: rgb(15 23 42 / 0.18);
+  --line-strong: #64748b;
+  --ink: #0f172a;
+  --navy: #0f172a;
+  --muted: #52617a;
 
-  /* Azur : action et sélection ; violet : accent */
-  --brand: hsl(198 72% 31%);
-  --brand-hover: hsl(198 72% 26%);
+  /* Azur : action et sélection ; plasma : accent */
+  --brand: #3b5bdb;
+  --brand-hover: #2f4bc4;
   --brand-ink: #ffffff;
-  --brand-soft: hsl(197 52% 91%);
-  --brand-fill: hsl(198 68% 34%);
-  --brand-glow: 0 6px 18px -8px hsl(198 65% 46% / 0.55);
-  --accent: hsl(258 58% 58%);
-  --focus: hsl(198 72% 31%);
-  --chart: hsl(198 65% 42%);
-  --chart-soft: hsl(197 45% 88%);
-  --bloom: linear-gradient(45deg, hsl(198 65% 38%), hsl(258 58% 58%));
-  --bloom-soft: linear-gradient(100deg, hsl(198 65% 46% / 0.16), hsl(258 58% 58% / 0.12));
+  --brand-soft: #eef2ff;
+  --brand-fill: #3b5bdb;
+  --brand-glow: 0 6px 18px -8px rgb(59 91 219 / 0.45);
+  --accent: #7c5cf0;
+  --focus: #3b5bdb;
+  --chart: #3b5bdb;
+  --chart-soft: #e8edff;
+  --bloom: linear-gradient(45deg, #3b5bdb, #a855f7);
+  --bloom-soft: linear-gradient(100deg, rgb(59 91 219 / 0.14), rgb(168 85 247 / 0.12));
 
   /* Teinte d'un écran : `--h` vient de `tint()`, la clarté dépend du thème. */
-  --tint-l: 42%;
+  --tint-l: 46%;
   --tint-ink: #ffffff;
 
-  --veil: hsl(205 40% 99% / 0.86);
+  --veil: rgb(255 255 255 / 0.86);
   /* Alias : surface d'un écran entier, bord d'une commande. */
   --surface: var(--card);
   --control: var(--line-strong);
 
   /* États : toujours accompagnés d'un mot ou d'une icône */
-  --crit: #a92a1a;
-  --crit-soft: #fdeae5;
-  --crit-line: #d4513c;
-  --crit-fill: #b93220;
-  --warn: #734700;
-  --warn-bg: #fcf0d6;
-  --warn-line: #c98a1b;
-  --ok: #0c5a38;
-  --ok-soft: #ddf2e6;
-  --ok-line: #3f9a6d;
+  --crit: #b91c1c;
+  --crit-soft: #fee2e2;
+  --crit-line: #ef4444;
+  --crit-fill: #dc2626;
+  --warn: #92400e;
+  --warn-bg: #fef3c7;
+  --warn-line: #d97706;
+  --ok: #166534;
+  --ok-soft: #dcfce7;
+  --ok-line: #16a34a;
 
   /* Espacement : pas de 4 px */
   --s1: 4px;
@@ -60,13 +61,13 @@
   --s6: 32px;
   --s7: 48px;
 
-  /* Rayons, élévation */
+  /* Rayons, élévation : DARE arrondit à 16 px (rounded-2xl) */
   --r1: 8px;
   --r2: 12px;
-  --r3: 22px;
-  --e1: 0 4px 24px hsl(198 65% 46% / 0.05), 0 1px 3px hsl(225 25% 12% / 0.04);
-  --e2: 0 8px 32px hsl(198 65% 46% / 0.14), 0 2px 8px hsl(225 25% 12% / 0.06);
-  --e3: 0 24px 64px -8px hsl(222 40% 22% / 0.35), 0 0 32px hsl(258 58% 58% / 0.1);
+  --r3: 16px;
+  --e1: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 28px -20px rgb(15 23 42 / 0.28);
+  --e2: 0 2px 4px rgb(15 23 42 / 0.05), 0 16px 32px -20px rgb(15 23 42 / 0.32);
+  --e3: 0 24px 64px -12px rgb(15 23 42 / 0.35);
 
   /* Échelle typographique (racine 16 px) */
   --t-xs: 0.78rem;
@@ -76,10 +77,10 @@
   --t-xl: 1.5rem;
   --t-2xl: 2.125rem;
   --font:
-    "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, Roboto,
-    "Noto Sans", "Noto Sans Arabic", sans-serif;
-  --font-display: var(--font);
-  --font-data: Geist, var(--font);
+    "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, Roboto, "Noto Sans",
+    "Noto Sans Arabic", sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-data: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
 
   /* Mouvement */
@@ -87,17 +88,17 @@
   --slow: 300ms;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Finition : halo d'ambiance, verre des barres, reflets, action en dégradé. */
-  --aura-1: hsl(198 70% 52% / 0.16);
-  --aura-2: hsl(258 62% 62% / 0.13);
-  --aura-3: hsl(174 60% 50% / 0.1);
-  --dots: hsl(213 30% 40% / 0.09);
-  --glass: hsl(205 45% 99% / 0.74);
-  --glass-line: hsl(206 40% 62% / 0.32);
-  --card-shine: hsl(0 0% 100% / 0.8);
-  --action: linear-gradient(135deg, hsl(198 78% 30%), hsl(206 76% 42%));
-  --action-hover: linear-gradient(135deg, hsl(198 78% 25%), hsl(206 76% 37%));
-  --glow-tint: 0 8px 22px -14px hsl(var(--h, 200) 75% 42% / 0.75);
+  /* Finition DARE : halos, verre, action en dégradé. */
+  --aura-1: rgb(59 91 219 / 0.1);
+  --aura-2: rgb(168 85 247 / 0.09);
+  --aura-3: rgb(34 211 238 / 0.08);
+  --dots: rgb(15 23 42 / 0.07);
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-line: rgb(148 163 184 / 0.35);
+  --card-shine: rgb(255 255 255 / 0.8);
+  --action: linear-gradient(135deg, #3b5bdb, #4f6ff0);
+  --action-hover: linear-gradient(135deg, #2f4bc4, #3b5bdb);
+  --glow-tint: 0 8px 22px -14px rgb(59 91 219 / 0.6);
 
   /* Gabarit */
   --bar: 60px;
@@ -110,59 +111,61 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: hsl(225 30% 7%);
-  --card: hsl(225 28% 11%);
-  --sunken: hsl(225 26% 14%);
-  --line: hsl(225 22% 21%);
+  /* Le thème de DARE : abysse, verre, azur néon et plasma. */
+  --bg: #04070f;
+  --card: #0b1222;
+  --sunken: #070d1a;
+  --line: #1e293b;
   --edge: rgb(0 0 0 / 0.6);
-  --line-strong: hsl(215 18% 48%);
-  --ink: hsl(200 25% 92%);
-  --navy: hsl(200 30% 90%);
-  --muted: hsl(205 18% 70%);
+  --line-strong: #5b6a85;
+  --ink: #f1f5f9;
+  --navy: #f1f5f9;
+  --muted: #8b9bb4;
 
-  --brand: hsl(198 70% 66%);
-  --brand-hover: hsl(198 75% 76%);
-  --brand-ink: hsl(225 40% 8%);
-  --brand-soft: hsl(204 42% 19%);
-  --brand-fill: hsl(198 65% 58%);
-  --brand-glow: 0 6px 22px -8px hsl(198 65% 46% / 0.6);
-  --accent: hsl(258 58% 68%);
-  --focus: hsl(198 75% 76%);
-  --chart: hsl(198 65% 55%);
-  --chart-soft: hsl(204 40% 20%);
-  --bloom-soft: linear-gradient(100deg, hsl(198 65% 46% / 0.24), hsl(258 58% 58% / 0.22));
+  --brand: #22d3ee;
+  --brand-hover: #67e8f9;
+  --brand-ink: #04070f;
+  --brand-soft: #10293a;
+  --brand-fill: #22d3ee;
+  --brand-glow: 0 6px 22px -8px rgb(34 211 238 / 0.55);
+  --accent: #a855f7;
+  --focus: #67e8f9;
+  --chart: #22d3ee;
+  --chart-soft: #10293a;
+  --bloom: linear-gradient(45deg, #06b6d4, #a855f7);
+  --bloom-soft: linear-gradient(100deg, rgb(6 182 212 / 0.24), rgb(168 85 247 / 0.22));
 
-  --tint-l: 70%;
-  --tint-ink: hsl(225 40% 8%);
+  --tint-l: 68%;
+  --tint-ink: #04070f;
 
-  --veil: hsl(225 28% 10% / 0.88);
+  --veil: rgb(4 7 15 / 0.86);
 
-  --crit: #ffb5a7;
-  --crit-soft: #421a14;
-  --crit-line: #e2634d;
-  --crit-fill: #b93220;
-  --warn: #f6cf85;
-  --warn-bg: #392a0e;
-  --warn-line: #b98625;
-  --ok: #93e2b8;
-  --ok-soft: #103a29;
-  --ok-line: #3f9a6d;
+  --crit: #f87171;
+  --crit-soft: #3a1717;
+  --crit-line: #f87171;
+  --crit-fill: #dc2626;
+  --warn: #f59e0b;
+  --warn-bg: #3a2a0c;
+  --warn-line: #f59e0b;
+  --ok: #34d399;
+  --ok-soft: #0e3a2c;
+  --ok-line: #34d399;
 
-  --e1: 0 1px 2px rgb(0 0 0 / 0.3);
-  --e2: 0 6px 20px rgb(0 0 0 / 0.45);
-  --e3: 0 20px 60px rgb(0 0 0 / 0.6);
+  --e1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --e2: 0 8px 24px rgb(0 0 0 / 0.5);
+  --e3: 0 24px 64px rgb(0 0 0 / 0.65);
 
-  /* Finition en thème sombre : lueurs plus vives, verre plus profond, reflets discrets. */
-  --aura-1: hsl(198 80% 55% / 0.24);
-  --aura-2: hsl(258 70% 68% / 0.2);
-  --aura-3: hsl(174 72% 52% / 0.12);
-  --dots: hsl(200 45% 78% / 0.1);
-  --glass: hsl(225 30% 11% / 0.76);
-  --glass-line: hsl(205 45% 76% / 0.16);
-  --card-shine: hsl(200 45% 92% / 0.08);
-  --action: linear-gradient(135deg, hsl(198 70% 64%), hsl(190 68% 56%));
-  --action-hover: linear-gradient(135deg, hsl(198 74% 74%), hsl(190 70% 64%));
-  --glow-tint: 0 8px 26px -12px hsl(var(--h, 200) 80% 60% / 0.6);
+  /* Finition en thème sombre : lueurs DARE plus vives, verre plus profond. */
+  --aura-1: rgb(8 145 178 / 0.18);
+  --aura-2: rgb(139 92 246 / 0.16);
+  --aura-3: rgb(34 211 238 / 0.1);
+  --dots: rgb(255 255 255 / 0.08);
+  --glass: rgb(11 18 34 / 0.72);
+  --glass-line: rgb(255 255 255 / 0.12);
+  --card-shine: rgb(255 255 255 / 0.06);
+  --action: linear-gradient(135deg, #22d3ee, #06b6d4);
+  --action-hover: linear-gradient(135deg, #67e8f9, #22d3ee);
+  --glow-tint: 0 8px 26px -12px rgb(34 211 238 / 0.55);
 
   color-scheme: dark;
 }
