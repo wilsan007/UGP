@@ -261,9 +261,9 @@ def test_feu_orange_convention_qui_finit_dans_moins_de_90_jours():
     projet = projet_reel()
     don = uuid.uuid4()
     en_proprietaire("""INSERT INTO don(id, org_id, code, intitule, donateur_id, devise, montant_initial,
-        date_signature, date_debut, date_fin, statut, cree_par)
+        date_signature, date_debut, date_fin, statut, cree_par, sans_dossier_motif)
         SELECT %s, %s, 'DON-FIN', 'Convention qui finit', '00000000-0000-0000-0000-0000000000d0', 'USD', 1000,
-        current_date, current_date - 100, %s, 'brouillon', id FROM utilisateur
+        current_date, current_date - 100, %s, 'brouillon', id, 'Don de test' FROM utilisateur
         WHERE courriel = 'gestion@test.dj'""", [don, ORG_A, date.today() + timedelta(days=30)])
     en_proprietaire("UPDATE don SET statut = 'actif' WHERE id = %s", [don])
     en_proprietaire("""INSERT INTO projet_don(org_id, entite_id, projet_id, don_id, montant_alloue)

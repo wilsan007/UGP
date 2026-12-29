@@ -290,7 +290,7 @@ describe("déconnexion et session perdue", () => {
 
 describe("navigation", () => {
   const tuiles = () => within(screen.getByRole("navigation", { name: "Navigation principale" })).getAllByRole("link").map((l) => l.textContent);
-  const COMMUNES = ["Tableau de bord", "Dons", "Projets", "PTBA", "Décaissements"];
+  const COMMUNES = ["Tableau de bord", "Financements", "Projets", "PTBA", "Décaissements"];
 
   it.each([
     ["administrateur", true, [...COMMUNES, "Besoins de financement", "Administration"]],
@@ -314,11 +314,11 @@ describe("navigation", () => {
     const vue = vi.spyOn(Element.prototype, "scrollIntoView");
     await monter("/dons", { connecteComme: "amina" });
     await titre("Dons");
-    expect(screen.getByRole("link", { name: "Dons" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Financements" })).toHaveAttribute("aria-current", "page");
     await userEvent.click(screen.getByRole("link", { name: "PTBA" }));
     await titre("PTBA");
     expect(screen.getByRole("link", { name: "PTBA" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Dons" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Financements" })).not.toHaveAttribute("aria-current");
     await waitFor(() => expect(document.title).toContain("PTBA"));
     expect(screen.getByRole("main")).toHaveFocus();
     expect(vue).toHaveBeenLastCalledWith(expect.anything());

@@ -17,22 +17,31 @@ Les deux scripts créent une base jetable dans Docker et la suppriment. Le reste
 
 ## 1. But et périmètre
 
-Une administration centrale (Affaires étrangères ou Finances) suit tous les **dons** reçus et les projets qu'ils financent, menés en interne ou par d'autres ministères. Elle doit savoir :
+Une administration centrale (Affaires étrangères ou Finances) suit chaque **financement extérieur** depuis la requête adressée au bailleur, puis les **dons** reçus et les projets qu'ils financent, menés en interne ou par d'autres ministères. Elle doit savoir :
 
 1. combien a été accordé, reçu, dépensé, et ce qu'il reste à recevoir ;
 2. où en est chaque projet ;
 3. si chaque décaissement respecte le PTBA et la convention, avec les signatures ;
-4. quels domaines manquent de financement.
+4. quels domaines manquent de financement ;
+5. où en est chaque dossier de financement, chez qui il attend et depuis quand.
 
-**Sept écrans** : Tableau de bord, Dons, Projets, PTBA, Décaissements, Besoins de financement, Administration.
+**Sept écrans** : Tableau de bord, Financements (dossiers et dons), Projets, PTBA, Décaissements, Besoins de financement, Administration.
 
-**Hors périmètre, à refuser même si cela semble utile** : prêts, comptabilité, journaux, banque, fiscalité, marchés détaillés, demandes de retrait au bailleur, gestion fine des tâches.
+**Amendé le 29/12/2026** ([analyse](ANALYSE_CYCLE_FINANCEMENT.md)). Entrent dans le périmètre, dans les limites des lots 14 à 20 : le dossier de financement avant le don, l'accord du bailleur sur un décaissement, l'équipe et le compte d'un projet, ses composantes et résultats, le suivi des marchés et des conventions de partenariat, le suivi des demandes de fonds.
+
+**Prêts : suivis jusqu'à l'entrée en vigueur seulement** (requête, étude, négociation, signature, ratification). Un prêt ne crée ni don, ni allocation, ni PTBA, ni décaissement, et n'entre dans aucun total des dons.
+
+**Hors périmètre, à refuser même si cela semble utile** : exécution et remboursement des prêts, comptabilité, journaux, rapprochement bancaire, fiscalité, décomptes et paiements de marché, gestion fine des tâches.
 
 ### Glossaire
 
 | Mot | Sens |
 |---|---|
 | Don | Somme accordée par un donateur, avec une convention. |
+| Dossier | Demande de financement, prêt ou don, de la requête à l'entrée en vigueur. |
+| Entrée en vigueur | Date à partir de laquelle la convention produit ses effets, une fois ratifiée si la loi l'exige. |
+| Accord du bailleur | Avis de non-objection : sa réponse écrite, exigée avant de payer ou de signer un marché. |
+| DAO | Dossier d'appel d'offres. |
 | Avenant | Document qui change le montant ou la date de fin d'un don signé. |
 | Versement | Argent envoyé par le donateur. Il peut être prévu ou reçu. |
 | Allocation | Part d'un don réservée à un projet. |
@@ -153,6 +162,19 @@ domaine ─ besoin                                                              
 | `decaissement_etape` | Copie du circuit | Changer le circuit ne touche pas les demandes en cours. |
 | `journal_audit` | Qui a fait quoi | Rempli par la base, personne ne peut y écrire. |
 
+**Tables ajoutées par les lots 14 à 20** (migrations nouvelles ; `plan/sql` ne change pas) :
+
+| Table | Lot | À savoir |
+|---|---|---|
+| `dossier` | 14 | `nature` prêt ou don. Un dossier de don donne au plus **un** don. |
+| `dossier_evenement` | 14 | Étapes et allers-retours, en ajout seul. L'étape courante s'en déduit. |
+| `projet_membre`, `compte_projet` | 15 | L'équipe avec ses rôles ; le compte, numéro masqué. |
+| `avis_bailleur` | 16 | Demande et réponse. Décidé, il est figé : après un refus, on redemande. |
+| `composante`, `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
+| `marche`, `marche_etape`, `contrat`, `contrat_avenant` | 18 | Suivi seulement : aucun paiement ici. |
+| `convention_partenariat` | 19 | Circuit propre, distinct de celui des décaissements. |
+| `demande_fonds` | 20 | Une demande rejetée se reprend par une nouvelle, liée à l'ancienne. |
+
 Trois vues donnent les totaux : `v_don`, `v_activite`, `v_projet`. `v_domaine` donne les besoins. **Lisez les totaux dans ces vues ; ne les recalculez pas.**
 
 **Pourquoi `entite_id` est répété** dans chaque table d'un projet : la RLS filtre sans jointure. Une clé étrangère composite garantit qu'il correspond toujours au projet, et le propage si le projet change de ministère.
@@ -187,6 +209,8 @@ Trois vues donnent les totaux : `v_don`, `v_activite`, `v_projet`. `v_domaine` d
 | Gérer comptes et circuit | ✔ | | | | | |
 | Dons, versements, avenants, projets, allocations | | ✔ | | | | |
 | Référentiels, taux, besoins | ✔ | ✔ | | | | |
+| Dossiers de financement et leurs étapes | | ✔ | | lit les siens | lit les siens | selon son entité |
+| Enregistrer la réponse du bailleur | | ✔ | | | | |
 | Préparer et soumettre un PTBA | | interne | | ✔ | ✔ | |
 | Approuver ou rejeter un PTBA | | | ✔ | | | |
 | Remplir la mise à jour trimestrielle | | interne | | ✔ | ✔ | |
@@ -243,6 +267,7 @@ Les réglages sont locaux à la transaction. C'est ce qui permet de réutiliser 
 | Dons, avenants, versements | Tous | Ceux qui financent un de ses projets |
 | Allocations d'un don partagé | Toutes | La sienne seulement |
 | Besoins de financement | Oui | Non |
+| Dossiers de financement | Tous | Ceux où il est le ministère demandeur |
 | Audit | Administrateur, décideur | Non |
 
 Un ministère voit donc le montant total d'un don partagé, mais pas les autres projets financés. Pour un ministère, `alloue`, `engage` et `paye` de `v_don` portent **sur ses projets**. L'écran doit l'écrire : « Votre part ».
@@ -279,6 +304,7 @@ Un ministère voit donc le montant total d'un don partagé, mais pas les autres 
 
 | Objet | Transitions permises |
 |---|---|
+| Dossier | en cours → en vigueur, refusé, abandonné (motif) |
 | Don | brouillon → actif, annulé · actif ↔ suspendu · actif, suspendu → clos |
 | PTBA | brouillon → soumis → approuvé ou rejeté · approuvé → remplacé (automatique) |
 | Rapport | brouillon → soumis → validé ou rejeté · rejeté → soumis |
@@ -311,6 +337,32 @@ Règles tranchées après les écrans (migration `0006_regles_decidees`) :
 - **Double paiement** : 409, comme tout état dépassé.
 - **Date d'opération d'un décaissement** : jamais après aujourd'hui (heure de Djibouti), à la création comme à la correction.
 - **Écran Administration** : l'administrateur a tout, le décideur lit l'audit.
+
+**Accord du bailleur (lot 16), pour les dons seulement.** Une convention peut exiger l'accord du bailleur, à partir d'un montant donné ou toujours. La demande de décaissement est alors signée par les trois signataires nationaux, puis reste « signée » : **la base refuse le paiement** (`ACCORD_BAILLEUR_MANQUANT`) tant qu'un avis obtenu, avec sa pièce, ne porte pas sur elle. Un refus est motivé. Sans dérogation.
+
+### 7.2 bis Parcours d'un dossier
+
+| Rang | Étape | Chez qui, en général | Pièce |
+|---|---|---|---|
+| 1 | Requête | Centrale, puis bailleur | Lettre de requête |
+| 2 | Étude et évaluation | Bailleur | Rapport ou aide-mémoire |
+| 3 | Négociation | Centrale et bailleur | Procès-verbal ou projet de convention |
+| 4 | Signature | Gouvernement | Convention |
+| 5 | Conseil des ministres | Gouvernement | Projet de loi ou décret |
+| 6 | Parlement | Parlement | Loi de ratification |
+| 7 | Promulgation | Présidence | Référence du texte |
+| 8 | Entrée en vigueur | Bailleur | Notification |
+
+- Chaque événement est daté, porte son auteur, et dit **chez qui** le dossier se trouve. Un retour en arrière est un événement de plus, motivé.
+- On ne franchit une étape que si les précédentes sont franchies ou « non requises ». « Non requise » se motive et ne vaut que pour les rangs 2, 3, 5, 6 et 7.
+- La pièce est exigée aux étapes 1, 4, 6 et 8, si l'étape est franchie.
+- Une date d'événement n'est jamais future, ni antérieure à celle de l'étape précédente.
+- À la signature d'un dossier de **don**, le don est créé en brouillon, avec le montant et la devise de la convention. Un dossier de **prêt** n'en crée jamais.
+- **Un don ne devient actif que si son dossier est en vigueur**, sinon `CONVENTION_NON_EN_VIGUEUR`. Un don sans dossier (don ancien, importé, ou hors ratification) exige un motif écrit. Les dons présents avant la migration reçoivent le motif « antérieur aux dossiers » et ne changent pas d'état.
+- Une fois la convention signée, on ne revient qu'à la **signature**, pour la corriger : le don en brouillon suit. Sinon on abandonne le dossier, et son don est annulé avec lui.
+- Les valeurs d'un don né d'un dossier (montant, devise, dates, bailleur) ne se saisissent pas : elles viennent de la convention. Le don porte le code du dossier.
+
+L'ordre des étapes 5 et 6 reste à confirmer (§15).
 
 ### 7.3 Signature
 
@@ -360,6 +412,7 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | Mise à jour trimestrielle à remplir | Ministère | `RAP:<projet>:<année>:<trimestre>` |
 | PTBA de l'année absent | Ministère, gestionnaires | `PTBA:<projet>:<année>` |
 | Signature en attente depuis 3 jours | Signataire de l'étape | `SIGN:<demande>:<rang>` |
+| Dossier sans événement depuis 30 jours | Gestionnaires | `DOSS:<dossier>:<événement>` |
 
 La commande `alertes` parcourt les comptes actifs. Pour chacun : une transaction, `ouvrir(utilisateur.pk)`, puis insertion de **ses** alertes avec `ON CONFLICT DO NOTHING`. Chacun ne peut ainsi recevoir que ce qu'il a le droit de voir. Modèle dans [test_noyau.py](plan/noyau/tests/test_noyau.py).
 
@@ -378,6 +431,8 @@ Tout est sous `/api`, en JSON, avec session par cookie et jeton CSRF. Tout est f
 | `/dons/<id>/etat` | POST `{etat}` | gestionnaire | « actif » exige une pièce `convention` |
 | `/dons/<id>/avenants`, `/versements`, `/obligations` | GET, POST | gestionnaire | |
 | `/versements/<id>/reception` | POST | gestionnaire | date, montant, référence |
+| `/dossiers`, `/dossiers/<id>` | GET, POST, PATCH | gestionnaire pour écrire | lot 14 ; filtres nature, étape, chez qui |
+| `/dossiers/<id>/evenements` | GET, POST | gestionnaire | lot 14 ; ajout seul |
 | `/donateurs`, `/domaines`, `/entites`, `/taux`, `/besoins` | GET, POST, PATCH | selon §5 | `/taux` : pas de PATCH |
 | `/projets`, `/projets/<id>` | GET, POST, PATCH | gestionnaire pour écrire | |
 | `/projets/<id>/allocations`, `/jalons` | GET, POST, PATCH | gestionnaire ; jalons : ministère | |
@@ -489,7 +544,13 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 - Répartition par donateur, ministère, domaine : barres horizontales triées, avec valeurs. Pas de camembert.
 - PTBA : taux d'exécution, liste des PTBA non approuvés.
 - « À faire » : ce qui attend **cet** utilisateur (signatures, validations, saisies).
+- Dossiers en cours, par étape, prêts et dons séparés (lot 14).
 - Bouton « Rapport de synthèse » : page d'impression.
+
+**Financements** (l'ancien écran Dons, avec deux vues : Dossiers et Dons)
+- Dossiers : intitulé, bailleur, prêt ou don, montant demandé, étape, chez qui, jours d'attente. Trié par attente.
+- Fiche d'un dossier : frise des huit étapes avec un mot pour chaque état, historique des allers-retours, pièces, lien vers le don.
+- Prêts et dons ne s'additionnent jamais dans un même chiffre.
 
 **Dons**
 - Liste : code, donateur, intitulé, montant, reçu, réparti, dépensé, fin, état.
@@ -711,6 +772,47 @@ Voir §12. **Fini quand** une restauration complète a été faite sur une machi
 
 Voir §13, avec de vrais agents de l'administration et des données fictives.
 
+### Lots 14 à 20 — Le cycle complet d'un financement
+
+À faire **avant** la recette (lot 13). Sources : TOMOTO, branche `audit-corrections`, en lecture seule ; compta pour les règles seulement, car sa technique est différente. Détail des reprises dans l'[analyse](ANALYSE_CYCLE_FINANCEMENT.md). Chaque table suit le §6.5.
+
+### Lot 14 — Dossier de financement
+
+1. Migration `0007` : `dossier`, `dossier_evenement`, `document.dossier_id` (une pièce a toujours **un seul** rattachement), `don.dossier_id` et `don.sans_dossier_motif`. Règles du §7.2 bis par déclencheurs.
+2. API `/dossiers` et `/dossiers/<id>/evenements`, export et filtres comme les autres listes.
+3. Écran Financements, fiche avec frise, saisie d'un événement avec sa pièce.
+4. Alerte des dossiers sans mouvement, bloc du tableau de bord, « À faire ».
+5. Import Excel des dons : le motif « sans dossier » est exigé.
+6. Données de démonstration : un dossier par étape, un prêt en vigueur, un dossier avec deux allers-retours.
+
+**Tests :** étape sautée ; étape « non requise » sans motif ; date future ; pièce absente ; événement modifié ou supprimé ; don activé avant l'entrée en vigueur ; prêt qui tente de créer un don ; second don sur un dossier ; ministère qui ne voit que ses dossiers ; dons existants inchangés après la migration.
+
+**Fini quand :** un dossier de don va de la requête à l'entrée en vigueur avec un aller-retour, son don s'active, et un prêt suit le même chemin sans apparaître dans aucun total des dons.
+
+### Lot 15 — Mise en place du projet
+
+Équipe avec rôles, compte du projet, obligations « préalables ». **Fini quand :** la base refuse l'étape « exécution » sans responsable désigné, sans compte, ou avec une condition préalable non remplie.
+
+### Lot 16 — Accord du bailleur
+
+`avis_bailleur`, repris de `marches/avis.py` et ouvert aux décaissements ; exigence et seuil réglés par don. **Fini quand :** un paiement sans l'accord exigé est refusé par la base, même en SQL direct.
+
+### Lot 17 — Composantes et résultats
+
+Composantes, indicateurs (départ, cible, mesuré), saisie dans la mise à jour trimestrielle. **Fini quand :** seule une mise à jour validée compte dans les résultats.
+
+### Lot 18 — Marchés
+
+Plan de passation, étapes, contrat, avenants, garanties. **Fini quand :** un marché soumis à avis ne se signe pas sans lui, et un décaissement peut citer son contrat.
+
+### Lot 19 — Conventions de partenariat
+
+Partenaire, montant, circuit de validation, avenants. **Fini quand :** un décaissement au titre d'une convention non validée est refusé.
+
+### Lot 20 — Demandes de fonds et invitations
+
+Suivi des demandes adressées au bailleur ; invitation par courriel, envoyée hors de la requête d'écriture (§6.4). **Fini quand :** une demande rejetée se reprend sans perdre son historique.
+
 ---
 
 ## 12. Production
@@ -846,3 +948,8 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 | Valeur juridique des signatures ? | Trace d'approbation interne |
 | Hébergement et durée d'archivage ? | À décider avant le lot 12 |
 | Langues ? | Français ; anglais prévu dans le compte |
+| Suit-on les prêts ? | **Tranché le 29/12/2026** : oui, jusqu'à l'entrée en vigueur |
+| Conseil des ministres avant le Parlement ? | Oui |
+| Toutes les conventions sont-elles ratifiées ? | Non : étape « non requise », avec motif |
+| Qui donne le dernier accord sur un décaissement de don ? | Le bailleur, si la convention l'exige ; réponse saisie avec sa pièce |
+| Jusqu'où suivre les marchés ? | Calendrier, avis, contrat ; ni décompte ni paiement |

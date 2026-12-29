@@ -21,8 +21,8 @@ INSERT INTO circuit_etape(org_id,rang,libelle,cote,role) VALUES
  ('00000000-0000-0000-0000-000000000001',1,'Responsable du ministère','entite','responsable_entite'),
  ('00000000-0000-0000-0000-000000000001',2,'Contrôle de la centrale','centrale','gestionnaire'),
  ('00000000-0000-0000-0000-000000000001',3,'Directeur','centrale','decideur');
-INSERT INTO don(id,org_id,code,intitule,donateur_id,devise,montant_initial,date_signature,date_debut,date_fin,cree_par)
-SELECT ('00000000-0000-0000-0000-0000000000'||i)::uuid,'00000000-0000-0000-0000-000000000001',c,c,'00000000-0000-0000-0000-0000000000d0','USD',1000,'2020-01-01','2020-01-01','2040-01-01',(SELECT id FROM utilisateur WHERE courriel='gestion@test.dj')
+INSERT INTO don(id,org_id,code,intitule,donateur_id,devise,montant_initial,date_signature,date_debut,date_fin,cree_par,sans_dossier_motif)
+SELECT ('00000000-0000-0000-0000-0000000000'||i)::uuid,'00000000-0000-0000-0000-000000000001',c,c,'00000000-0000-0000-0000-0000000000d0','USD',1000,'2020-01-01','2020-01-01','2040-01-01',(SELECT id FROM utilisateur WHERE courriel='gestion@test.dj'),'Antérieur aux dossiers'
 FROM (VALUES ('d1','DON-A'),('d2','DON-B')) v(i,c);
 UPDATE don SET statut='actif';
 INSERT INTO versement(org_id,don_id,numero,date_prevue,montant_prevu,date_recue,montant_recu) SELECT org_id,id,1,'2020-02-01',500,'2020-02-01',500 FROM don;

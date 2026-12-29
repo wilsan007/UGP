@@ -45,6 +45,7 @@ def noms(lignes):
                        UNION ALL SELECT id, nom FROM domaine
                        UNION ALL SELECT id, nom FROM donateur
                        UNION ALL SELECT id, code FROM don
+                       UNION ALL SELECT id, code FROM dossier
                        UNION ALL SELECT id, code FROM projet
                        UNION ALL SELECT id, numero FROM decaissement
                        UNION ALL SELECT id, intitule FROM ptba_activite) x

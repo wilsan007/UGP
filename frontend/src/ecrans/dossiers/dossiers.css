@@ -1,0 +1,72 @@
+/* La fiche d'un dossier de financement : ses huit étapes et son historique. Propriétés logiques uniquement. */
+.etapes,
+.historique {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.etapes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); /* deux rangs de quatre, jamais un pas seul */
+  gap: var(--s3);
+  margin-block-end: var(--s4);
+}
+.etapes__pas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-block-start: 4px solid var(--line-strong);
+  border-radius: var(--r2);
+  font-size: var(--t-sm);
+}
+.etapes__pas--franchie,
+.etapes__pas--non_requise {
+  border-block-start-color: var(--chart);
+}
+.etapes__pas--en_cours {
+  border-color: var(--brand);
+  background: var(--sunken);
+}
+.etapes__puce {
+  color: var(--muted);
+}
+.etapes__pas--en_cours .etapes__puce,
+.etapes__pas--franchie .etapes__puce {
+  color: var(--brand);
+}
+.historique > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding-block: var(--s3);
+  border-block-end: 1px solid var(--line);
+}
+.historique > li:last-child {
+  border-block-end: 0;
+}
+.historique__note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+@container page (max-width: 760px) {
+  /* Sur un téléphone, les huit étapes se lisent de haut en bas, une ligne chacune. */
+  .etapes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s2);
+  }
+  .etapes__pas {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--s2);
+    padding: var(--s2) var(--s3);
+    border-block-start: 1px solid var(--line);
+    border-inline-start: 4px solid var(--line-strong);
+  }
+  .etapes__pas--franchie,
+  .etapes__pas--non_requise,
+  .etapes__pas--en_cours {
+    border-inline-start-color: var(--chart);
+  }
+}

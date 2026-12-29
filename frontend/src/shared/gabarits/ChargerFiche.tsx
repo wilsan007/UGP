@@ -21,7 +21,7 @@ export function ChargerFiche<T>({
   children,
 }: {
   chemin: string;
-  liste: "/dons" | "/projets" | "/ptba" | "/decaissements";
+  liste: "/dons" | "/dons/dossiers" | "/projets" | "/ptba" | "/decaissements";
   retour: string;
   /** Le titre tant que l'élément n'est pas là. */
   titre: string;

@@ -36,7 +36,8 @@ def refus(reponse):
 
 def creer_don(gestion, **k):
     corps = {"id": uid(), "code": f"D-{uid()[:6]}", "intitule": "Don", "devise": "USD", "donateur_id": DONATEUR,
-             "montant_initial": "5000.00", "date_debut": "2020-01-01", "date_fin": "2040-01-01"} | k
+             "montant_initial": "5000.00", "date_debut": "2020-01-01", "date_fin": "2040-01-01",
+             "sans_dossier_motif": "Don de test"} | k
     assert poster(gestion, "/api/dons", corps).status_code == 201
     return corps["id"]
 

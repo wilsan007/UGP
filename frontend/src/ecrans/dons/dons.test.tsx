@@ -131,6 +131,19 @@ describe("la liste des dons", () => {
   });
 });
 
+describe("un don né d'un dossier", () => {
+  const NE: Don = { ...DON, statut: "brouillon", dossier_id: "55555555-5555-4555-8555-555555555555", sans_dossier_motif: "" };
+
+  it("renvoie au dossier, et ne laisse pas corriger les valeurs de la convention", async () => {
+    await fiche("", "gestion", NE);
+    expect(screen.getByRole("link", { name: "Voir le dossier" })).toHaveAttribute("href", `/dons/dossiers/${NE.dossier_id}`);
+    expect(screen.getByText(/s'activera quand son dossier/)).toBeInTheDocument();
+    await userEvent.click(bouton("Modifier"));
+    expect(champ("Intitulé")).toBeInTheDocument();
+    expect(within(screen.getByRole("form")).queryByLabelText("Montant")).not.toBeInTheDocument();
+  });
+});
+
 describe("la saisie d'un don", () => {
   async function saisir(creations: FauxServeur["creations"]) {
     const m = await ouvrir("/dons", "gestion", { creations });
@@ -139,6 +152,7 @@ describe("la saisie d'un don", () => {
     expect(champ("Code")).toHaveFocus();
     await userEvent.type(champ("Code"), "DON-2");
     await userEvent.type(champ("Intitulé"), "Écoles");
+    await userEvent.type(champ("Pourquoi sans dossier de financement"), "Don direct");
     await userEvent.click(champ("Donateur"));
     await userEvent.click(await screen.findByRole("option", { name: "FF — Fonds fictif" }));
     await userEvent.selectOptions(champ("Devise"), "USD");
@@ -158,6 +172,7 @@ describe("la saisie d'un don", () => {
         id: UUID,
         code: "DON-2",
         intitule: "Écoles",
+        sans_dossier_motif: "Don direct",
         donateur_id: DON.donateur_id,
         nature: "financier",
         devise: "USD",

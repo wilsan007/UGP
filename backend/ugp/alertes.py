@@ -7,12 +7,13 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .feu import trimestre_attendu
-from .models import DonObligation, DonVue, Projet, Ptba, Rapport, Versement
+from .models import DonObligation, DonVue, Dossier, Projet, Ptba, Rapport, Versement
 from .signataires import demandes_a_signer
 
 PALIERS_CONVENTION = (90, 30, 7)
 PALIERS_OBLIGATION = (30, 7)
 JOURS_SIGNATURE_EN_ATTENTE = 3
+JOURS_DOSSIER_IMMOBILE = 30
 ROLES_SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
@@ -63,6 +64,16 @@ def _versements(jour):
     return alertes
 
 
+def _dossiers_immobiles(jour):
+    """Un dossier sans événement depuis 30 jours. La clé porte le rang du dernier événement : dès que le
+    dossier bouge, une nouvelle attente peut être signalée ; tant qu'il ne bouge pas, une seule fois."""
+    limite = jour - timedelta(days=JOURS_DOSSIER_IMMOBILE)
+    return [{"type": "DOSSIER", "cle": f"DOSS:{dossier.id}:{dossier.evenements}",
+             "lien": f"/dons/dossiers/{dossier.id}",
+             "message": f"Le dossier {dossier.code} n'a pas bougé depuis {(jour - dossier.depuis).days} jours."}
+            for dossier in Dossier.objects.filter(statut="en_cours", depuis__lte=limite)]
+
+
 def _ptba_absents(jour):
     """Aucun PTBA approuvé pour l'année en cours : le ministère et les gestionnaires sont prévenus."""
     approuves = set(Ptba.objects.filter(annee=jour.year, statut="approuve").values_list("projet_id", flat=True))
@@ -105,7 +116,7 @@ def alertes_pour(utilisateur, aujourdhui=None):
     jour = aujourdhui or date.today()
     alertes = []
     if utilisateur.role == "gestionnaire" and utilisateur.est_centrale:
-        alertes += _conventions(jour) + _obligations(jour) + _versements(jour)
+        alertes += _conventions(jour) + _obligations(jour) + _versements(jour) + _dossiers_immobiles(jour)
     if utilisateur.role in ROLES_SAISIE:
         alertes += _ptba_absents(jour)
     if utilisateur.role in ("point_focal", "responsable_entite"):

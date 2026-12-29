@@ -21,6 +21,8 @@ export const DON: Don = {
   alloue: "700.00",
   engage: "150.00",
   paye: "50.50",
+  dossier_id: null,
+  sans_dossier_motif: "Antérieur aux dossiers",
 };
 
 export const DONATEURS = [

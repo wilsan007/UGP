@@ -153,11 +153,13 @@ class DonSaisie(serializers.ModelSerializer):
     date_signature = serializers.DateField(required=False, allow_null=True)
     date_debut = serializers.DateField()
     date_fin = serializers.DateField()
+    # facultatif ici : la base l'exige à l'activation (`DON_SANS_DOSSIER`)
+    sans_dossier_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
     class Meta:
         model = Don
         fields = ["id", "code", "intitule", "donateur_id", "nature", "devise", "montant_initial",
-                  "date_signature", "date_debut", "date_fin"]
+                  "date_signature", "date_debut", "date_fin", "sans_dossier_motif"]
 
     def validate(self, donnees):
         verifier_montant(donnees["montant_initial"], donnees["devise"], "montant_initial")
@@ -180,11 +182,12 @@ class DonModification(serializers.ModelSerializer):
     date_signature = serializers.DateField(required=False, allow_null=True)
     date_debut = serializers.DateField(required=False)
     date_fin = serializers.DateField(required=False)
+    sans_dossier_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
     class Meta:
         model = Don
         fields = ["code", "intitule", "donateur_id", "nature", "devise", "montant_initial",
-                  "date_signature", "date_debut", "date_fin", "statut"]
+                  "date_signature", "date_debut", "date_fin", "sans_dossier_motif", "statut"]
         read_only_fields = ["statut"]  # un état change par POST /dons/<id>/etat, jamais par PATCH
 
     def validate_donateur_id(self, valeur):
@@ -237,7 +240,8 @@ def don_etat(request, id):
     if etat not in ETATS_DON:
         raise serializers.ValidationError({"etat": ["État inconnu."]})
     cible = Don.objects.get(pk=vue.pk)
-    if etat == "actif" and cible.statut == "brouillon" and not Document.objects.filter(
+    # Un don né d'un dossier a déjà sa convention : la signature du dossier l'exige.
+    if etat == "actif" and cible.statut == "brouillon" and not cible.dossier_id and not Document.objects.filter(
             don_id=cible.id, type="convention").exists():
         return reponse(422, "CONVENTION_ABSENTE", "etat")
     cible.statut = etat

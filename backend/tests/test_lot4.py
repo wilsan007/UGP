@@ -14,7 +14,7 @@ ORG_A = "00000000-0000-0000-0000-000000000001"
 def corps_don(**k):
     return {"id": str(uuid.uuid4()), "code": "DON-N", "intitule": "Nouveau don", "devise": "USD",
             "montant_initial": "1000.00", "donateur_id": DONATEUR, "date_debut": "2027-01-01",
-            "date_fin": "2028-01-01"} | k
+            "date_fin": "2028-01-01", "sans_dossier_motif": "Don de test"} | k
 
 
 def en_proprietaire(sql, params=None):

@@ -3,7 +3,7 @@
 Aucun total n'est recalculé ici : on lit `v_don`, `v_projet` et `v_activite`. Les conversions en devise
 de référence valent `null` dès qu'un taux manque : jamais zéro (plan, §2 règle 2).
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import connection
@@ -11,10 +11,12 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from ..acces import SessionComplete
+from ..alertes import JOURS_DOSSIER_IMMOBILE
 from ..feu import charger, feu
-from ..models import ActiviteVue, Decaissement, Derogation, DonVue, ProjetVue, Ptba, Rapport, TauxChange
+from ..models import ActiviteVue, Decaissement, Derogation, DonVue, Dossier, ProjetVue, Ptba, Rapport, TauxChange
 from ..signataires import demandes_a_signer
 from .decaissements import SAISIE_ENTITE
+from .dossiers import ETAPES
 
 NON_ACCORDES = ("brouillon", "annule")  # un don pas encore signé, ou qui ne le sera pas, n'est pas « accordé »
 ORDRE_FEU = {"rouge": 0, "orange": 1, "vert": 2}
@@ -99,6 +101,22 @@ def _demande(d, devises):
             "devise": devises.get(d.don_id), "date_operation": d.date_operation}
 
 
+def _dossiers_par_etape(dossiers):
+    """Combien de dossiers attendent à chaque étape. Prêts et dons ne s'additionnent jamais."""
+    return [{"etape": etape,
+             "dons": sum(d.nature == "don" for d in dossiers if d.etape == etape),
+             "prets": sum(d.nature == "pret" for d in dossiers if d.etape == etape)} for etape in ETAPES]
+
+
+def _dossiers_a_suivre(moi, dossiers, jour):
+    """Au gestionnaire : ceux qui attendent la centrale, et ceux que plus personne n'a fait bouger."""
+    if not (moi.est_centrale and moi.role == "gestionnaire"):
+        return []
+    limite = jour - timedelta(days=JOURS_DOSSIER_IMMOBILE)
+    return [{"id": d.id, "code": d.code, "intitule": d.intitule, "etape": d.etape, "chez": d.chez,
+             "jours": (jour - d.depuis).days} for d in dossiers if d.chez == "centrale" or d.depuis <= limite]
+
+
 def _a_faire(request, projets, rapports, dernieres, donnees, devises):
     """Ce qui attend CE compte : les signatures, les validations qu'il peut donner (jamais sur ce qu'il a
     préparé, la base le refuserait), puis les saisies de son ministère."""
@@ -171,6 +189,7 @@ def tableau_de_bord(request):
     jour = date.today()
     central = request.user.est_centrale
     dons = list(DonVue.objects.all())
+    dossiers = list(Dossier.objects.filter(statut="en_cours").order_by("depuis", "code"))
     accordes = [don for don in dons if don.statut not in NON_ACCORDES]
     projets = list(ProjetVue.objects.all())
     rapports = list(Rapport.objects.all())
@@ -248,6 +267,8 @@ def tableau_de_bord(request):
             "non_approuves": [{"id": courant.id, "projet_id": courant.projet_id, "annee": courant.annee,
                                "version": courant.version, "statut": courant.statut}
                               for courant in dernieres.values() if courant.statut != "approuve"]},
-        "a_faire": _a_faire(request, projets, rapports, dernieres, donnees, {d.id: d.devise for d in dons}),
+        "dossiers": _dossiers_par_etape(dossiers),
+        "a_faire": _a_faire(request, projets, rapports, dernieres, donnees, {d.id: d.devise for d in dons})
+        | {"dossiers": _dossiers_a_suivre(request.user, dossiers, jour)},
     })
 

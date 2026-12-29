@@ -11,6 +11,7 @@ const RIEN: Tableau["a_faire"] = {
   mises_a_jour: [],
   ptba_a_approuver: [],
   ptba_a_finir: [],
+  dossiers: [],
 };
 
 export const VIDE: Tableau = {
@@ -25,6 +26,7 @@ export const VIDE: Tableau = {
   projets: [],
   repartitions: { donateurs: [], ministeres: [], domaines: [] },
   ptba: { execution: [], non_approuves: [] },
+  dossiers: [],
   a_faire: RIEN,
 };
 

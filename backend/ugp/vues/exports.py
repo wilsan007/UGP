@@ -9,12 +9,15 @@ from ..dates import aujourdhui
 from ..erreurs import reponse
 from ..export import classeur
 from ..liste import filtrer_colonnes, rechercher
-from ..models import ActiviteVue, Decaissement, DonVue, Organisation, ProjetVue, Ptba
+from ..models import ActiviteVue, Decaissement, Donateur, DonVue, Entite, Organisation, ProjetVue, Ptba
 from ..totaux import total_reference, totaux
 from .decaissements import RECHERCHE as RECHERCHE_DECAISSEMENTS
 from .decaissements import filtrer
 from .dons import FILTRES_DONS
 from .dons import RECHERCHE as RECHERCHE_DONS
+from .dossiers import FILTRES as FILTRES_DOSSIERS
+from .dossiers import RECHERCHE as RECHERCHE_DOSSIERS
+from .dossiers import en_ordre
 from .projets import FILTRES_PROJETS
 from .projets import RECHERCHE as RECHERCHE_PROJETS
 from .ptba import etat_activite
@@ -36,6 +39,8 @@ ETAPES = {"identification": "Identification", "financement": "Financement", "pas
 def exports(request, liste):
     if liste == "ptba":
         return _ptba(request)
+    if liste == "dossiers":
+        return _dossiers(request)
     if liste == "dons":
         return _dons(request)
     if liste == "projets":
@@ -45,10 +50,29 @@ def exports(request, liste):
     return reponse(404, "INTROUVABLE")
 
 
+NATURES = {"don": "Don", "pret": "Prêt"}
+ETAPES_DOSSIER = {"requete": "Requête", "evaluation": "Étude et évaluation", "negociation": "Négociation",
+                  "signature": "Signature", "conseil": "Conseil des ministres", "parlement": "Parlement",
+                  "promulgation": "Promulgation", "entree_vigueur": "Entrée en vigueur"}
+CHEZ = {"ministere": "Ministère", "centrale": "Administration centrale", "bailleur": "Bailleur",
+        "gouvernement": "Gouvernement", "parlement": "Parlement", "presidence": "Présidence"}
+ETATS_DOSSIER = {"en_cours": "En cours", "en_vigueur": "En vigueur", "refuse": "Refusé", "abandonne": "Abandonné"}
+ENTETES_DOSSIERS = ["Code", "Intitulé", "Nature", "Ministère", "Bailleur", "Devise", "Montant demandé", "Étape",
+                    "Chez", "Depuis le", "État"]
 ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "Engagé", "Payé", "Fin", "État"]
 ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
                    "Dépensé (%)"]
 ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date", "État"]
+
+
+def _dossiers(request):
+    requete = filtrer_colonnes(request, rechercher(request, en_ordre(), RECHERCHE_DOSSIERS), FILTRES_DOSSIERS)
+    entites = dict(Entite.objects.values_list("id", "nom"))
+    bailleurs = dict(Donateur.objects.values_list("id", "nom"))
+    lignes = [[d.code, d.intitule, NATURES[d.nature], entites.get(d.entite_id, ""), bailleurs.get(d.donateur_id, ""),
+               d.devise, d.montant_demande, ETAPES_DOSSIER[d.etape], CHEZ[d.chez] if d.statut == "en_cours" else "",
+               d.depuis, ETATS_DOSSIER[d.statut]] for d in requete.order_by("ferme", "depuis", "code")]
+    return classeur("Dossiers", ENTETES_DOSSIERS, lignes, "dossiers.xlsx")
 
 
 def _dons(request):

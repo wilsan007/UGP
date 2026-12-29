@@ -37,7 +37,7 @@ export async function monter(
   if (options.connecteComme) serveur.ouvrirSession(`${options.connecteComme}@exemple.test`);
   // Ces écrans s'ouvrent dans bien des parcours qui ne parlent pas d'eux : ils y sont vides, pas en erreur.
   const vide = () => ({ corps: { lignes: [], total: 0 } });
-  serveur.listes = { "/dons": vide, "/projets": vide, "/ptba": vide, "/decaissements": vide, "/devises": () => ({ corps: { lignes: [] } }), "/tableau-de-bord": () => ({ corps: VIDE }), "/notifications": () => ({ corps: { lignes: [], non_lues: 0 } }), ...options.listes };
+  serveur.listes = { "/dons": vide, "/dossiers": vide, "/projets": vide, "/ptba": vide, "/decaissements": vide, "/devises": () => ({ corps: { lignes: [] } }), "/tableau-de-bord": () => ({ corps: VIDE }), "/notifications": () => ({ corps: { lignes: [], non_lues: 0 } }), ...options.listes };
   if (options.creations) serveur.creations = options.creations;
   if (options.modifications) serveur.modifications = options.modifications;
   if (options.suppressions) serveur.suppressions = options.suppressions;

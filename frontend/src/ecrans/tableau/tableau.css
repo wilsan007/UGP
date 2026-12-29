@@ -2,7 +2,7 @@
 .tableau__chiffres {
   display: grid;
   /* Deux colonnes dès le téléphone : les quatre chiffres se lisent par paires. */
-  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
 }
 .tableau__chiffres > .card {
@@ -138,9 +138,12 @@
 }
 .tableau__anneau {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s1);
   margin-block-start: var(--s3);
+  font-size: var(--t-xs);
+  text-align: center;
 }
 .tableau__anneau svg {
   flex: none;
@@ -163,8 +166,9 @@
 .tableau__anneau-valeur {
   fill: var(--ink);
   font-family: var(--font-data);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
+  text-anchor: middle;
 }
 
 /* ---------- Tableaux du tableau de bord : plus d'air entre les lignes ---------- */
@@ -172,7 +176,257 @@
   padding-block: 12px;
 }
 
+.tableau__heure {
+  margin: 0;
+}
+
+@media (min-width: 60rem) {
+  .tableau__chiffres {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ====================================================================
+   Refonte : hiérarchie, couleurs par écran, mouvement doux
+   ==================================================================== */
+
+/* ---------- En-tête en panneau ---------- */
+.tableau__hero {
+  padding: var(--s5);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r3);
+  background: var(--bloom-soft), var(--card);
+  box-shadow: var(--e2);
+}
+.tableau__hero .page-head {
+  margin: 0;
+}
+.tableau__hero .detail__lien {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--tap);
+  padding-inline: var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--card);
+  text-decoration: none;
+}
+
+/* ---------- Chiffres : l'accordé en tête, les trois autres se lisent contre lui ---------- */
+.tableau__chiffre {
+  transition:
+    transform var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+.tableau__chiffre:hover {
+  box-shadow: var(--e2);
+}
+.tableau__chiffres > .tableau__chiffre--accorde {
+  background: var(--bloom-soft), var(--card);
+}
+.tableau__chiffre--accorde .tableau__montants {
+  font-size: var(--t-xl);
+}
+
+/* ---------- À faire : chaque ligne est une tuile qu'on touche en entier ---------- */
+.tableau__afaire-tete {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.tableau__afaire-tete .detail__titre {
+  margin: 0;
+}
+.tableau__compte {
+  min-inline-size: 1.75rem;
+  padding: 2px var(--s2);
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  text-align: center;
+}
+.tableau__liste {
+  display: grid;
+  gap: var(--s2);
+  margin-block-start: var(--s2);
+}
+.tableau__liste > li,
+.tableau__liste > li:last-child {
+  position: relative;
+  padding: var(--s2) var(--s6) var(--s3) var(--s3);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--chart);
+  border-radius: var(--r2);
+  background: var(--sunken);
+  transition:
+    transform var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+.tableau__liste > li:hover {
+  border-color: var(--brand);
+}
+.tableau__liste .detail__lien {
+  text-decoration: none;
+}
+/* Le lien s'étend à toute la tuile. */
+.tableau__liste .detail__lien::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.tableau__liste > li::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: var(--s4);
+  inset-block-start: calc(50% - 4px);
+  inline-size: 7px;
+  block-size: 7px;
+  border-block-start: 2px solid var(--muted);
+  border-inline-end: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+.tableau__liste > li:dir(rtl)::after {
+  transform: rotate(-135deg);
+}
+
+/* ---------- Projets : progression visible ---------- */
+.tableau__progres {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 5rem;
+  block-size: 6px;
+  margin-block-start: var(--s1);
+  border-radius: 999px;
+  background: var(--chart-soft);
+  overflow: hidden;
+}
+.tableau__progres > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--bloom);
+}
+.tableau__jauge > span {
+  background: var(--bloom);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tableau__chiffre:hover,
+  .tableau__liste > li:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* ---------- Téléphone : cartes et fiches ---------- */
+@container page (max-width: 760px) {
+  .tableau__hero {
+    padding: var(--s4);
+  }
+  .tableau__heure {
+    flex-basis: 100%;
+  }
+  /* Les deux actions côte à côte, à parts égales. */
+  .tableau__hero .page-head__actions {
+    inline-size: 100%;
+    gap: var(--s2);
+  }
+  .tableau__hero .page-head__actions > :not(.tableau__heure) {
+    flex: 1 1 0;
+    justify-content: center;
+    min-inline-size: 0;
+    padding-inline: var(--s2);
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+  /* Une carte par chiffre, sur toute la largeur : le montant à gauche, l'anneau à droite. */
+  .tableau__chiffres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tableau__chiffres > .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--s3);
+    align-content: center;
+    padding: var(--s4);
+  }
+  .tableau__chiffres > .card > * {
+    grid-column: 1;
+    margin-block-start: 0;
+  }
+  .tableau__chiffre-tete {
+    justify-content: flex-start;
+    flex-direction: row-reverse;
+    justify-self: start;
+  }
+  .tableau__chiffres > .card > .tableau__montants {
+    margin-block-start: var(--s2);
+    font-size: var(--t-xl);
+  }
+  .tableau__chiffres > .card > .tableau__anneau {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    max-inline-size: 6rem;
+    margin: 0;
+  }
+  .tableau__anneau svg {
+    inline-size: 4.25rem;
+    block-size: 4.25rem;
+  }
+
+  /* Chaque projet et chaque devise du PTBA : une fiche ; le bord dit l'état, le mot aussi. */
+  .tableau__section .table.stacked tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+    margin-block-end: var(--s3);
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-inline-start: 4px solid var(--chart);
+    border-radius: var(--r2);
+    background: var(--sunken);
+  }
+  .tableau__section .table.stacked tr:last-child {
+    margin-block-end: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .tableau__section .table.stacked tr[data-feu="vert"] {
+    border-inline-start-color: var(--ok-line);
+  }
+  .tableau__section .table.stacked tr[data-feu="orange"] {
+    border-inline-start-color: var(--warn-line);
+  }
+  .tableau__section .table.stacked tr[data-feu="rouge"] {
+    border-inline-start-color: var(--crit-line);
+  }
+  .tableau__section .table.stacked tr[data-feu="neutre"] {
+    border-inline-start-color: var(--line-strong);
+  }
+  .tableau__section .table.stacked td[data-label] {
+    display: block;
+    padding: 0;
+  }
+  .tableau__section .table.stacked td[data-label]::before {
+    display: block;
+    font-size: var(--t-xs);
+  }
+  .tableau__section .table.stacked td:first-child,
+  .tableau__section .table.stacked.tableau__projets td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .tableau__section .table.stacked td:first-child::before {
+    display: none;
+  }
+}
+
 @media print {
+  .tableau__chiffres {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .sans-impression {
     display: none;
   }

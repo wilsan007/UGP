@@ -12,6 +12,7 @@ import { ImportTableur } from "../../shared/tableur/ImportTableur";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Montant } from "../../shared/ui/Montant";
 import { PageEntete } from "../../shared/ui/PageEntete";
+import { VuesFinancement } from "../dossiers/VuesFinancement";
 import type { Don } from "./donnees";
 import { useDevises, useDroitsDons } from "./donnees";
 import { EtatDuDon } from "./EtatDuDon";
@@ -68,7 +69,7 @@ export function Dons() {
   ];
   return (
     <>
-      <PageEntete titre={t("ecran.dons")} {...(centrale ? {} : { intro: t("don.intro_ministere") })}>
+      <PageEntete titre={t("don.titre")} {...(centrale ? {} : { intro: t("don.intro_ministere") })}>
         <div className="page-tools">
           <Link to="/dons/donateurs" className="bouton bouton--secondaire">
             {t("donateur.titre")}
@@ -85,13 +86,14 @@ export function Dons() {
           )}
         </div>
       </PageEntete>
+      <VuesFinancement />
       {importe && <ImportTableur genre="dons" onFermer={() => definirImporte(false)} />}
       {saisie.ouverte && (
         <SaisieDon onFermer={saisie.fermer} onEnregistre={(don) => void naviguer({ to: "/dons/$id", params: { id: don.id } })} />
       )}
       <section className="card">
         <Grille
-          legende={t("ecran.dons")}
+          legende={t("don.titre")}
           chemin="/dons"
           exportation="/exports/dons.xlsx"
           colonnes={colonnes}

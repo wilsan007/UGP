@@ -152,10 +152,64 @@ class Don(models.Model):
     date_fin = models.DateField()
     statut = models.TextField(default="brouillon")
     cree_par = models.UUIDField()
+    dossier_id = models.UUIDField(null=True)  # posé par la signature du dossier, jamais par une saisie
+    sans_dossier_motif = models.TextField(default="")
 
     class Meta:
         managed = False
         db_table = "don"
+
+
+class Dossier(models.Model):
+    """De la requête à l'entrée en vigueur. `etape` à `evenements` sont tenus par la base (08_dossiers.sql)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()  # le ministère demandeur
+    code = models.TextField()
+    intitule = models.TextField()
+    nature = models.TextField()  # don ou pret
+    donateur_id = models.UUIDField()
+    besoin_id = models.UUIDField(null=True)
+    devise = models.CharField(max_length=3)
+    montant_demande = models.DecimalField(max_digits=20, decimal_places=2)
+    etape = models.TextField(default="requete")
+    chez = models.TextField(default="centrale")
+    statut = models.TextField(default="en_cours")
+    signe = models.BooleanField(default=False)
+    depuis = models.DateField(null=True)
+    evenements = models.SmallIntegerField(default=0)
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "dossier"
+
+
+class DossierEvenement(models.Model):
+    """En ajout seul : un retour en arrière est un événement de plus."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    dossier_id = models.UUIDField()
+    numero = models.SmallIntegerField(default=0)  # donné par le déclencheur
+    genre = models.TextField()
+    etape = models.TextField()
+    chez = models.TextField()
+    date_evenement = models.DateField()
+    note = models.TextField(default="")
+    reference = models.TextField(default="")
+    document_id = models.UUIDField(null=True)
+    montant = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    devise = models.CharField(max_length=3, null=True)
+    date_debut = models.DateField(null=True)
+    date_fin = models.DateField(null=True)
+    par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "dossier_evenement"
 
 
 class DonAvenant(models.Model):
@@ -443,6 +497,7 @@ class Document(models.Model):
     don_id = models.UUIDField(null=True)
     projet_id = models.UUIDField(null=True)
     decaissement_id = models.UUIDField(null=True)
+    dossier_id = models.UUIDField(null=True)
     type = models.TextField()
     nom = models.TextField()
     mime = models.TextField()
@@ -530,6 +585,8 @@ class DonVue(models.Model):
     alloue = models.DecimalField(max_digits=20, decimal_places=2)
     engage = models.DecimalField(max_digits=20, decimal_places=2)
     paye = models.DecimalField(max_digits=20, decimal_places=2)
+    dossier_id = models.UUIDField(null=True)
+    sans_dossier_motif = models.TextField()
 
     class Meta:
         managed = False

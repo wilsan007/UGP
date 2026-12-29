@@ -120,7 +120,7 @@ function Fiche({ don }: { don: Don }) {
             ))}
           </div>
         )}
-        {ecrit && don.statut === "brouillon" && !ouverte && <p className="muted">{t("don.avant_activation")}</p>}
+        {ecrit && don.statut === "brouillon" && !ouverte && <p className="muted">{don.dossier_id ? t("don.avant_activation_dossier") : t("don.avant_activation")}</p>}
         {ouverte === "modifier" && (
           <SaisieDon don={don} onFermer={saisie.fermer} onEnregistre={() => saisie.reussir(t("don.modifie"))} />
         )}
@@ -140,6 +140,15 @@ function Fiche({ don }: { don: Don }) {
       <section className="card" aria-label={t("don.infos")}>
         <dl className="detail__infos">
           <Info nom={t("don.nature")}>{t(`don.nature_${don.nature}`)}</Info>
+          <Info nom={t("don.dossier")}>
+            {don.dossier_id ? (
+              <Link to="/dons/dossiers/$id" params={{ id: don.dossier_id }} className="detail__lien">
+                {t("don.voir_dossier")}
+              </Link>
+            ) : (
+              don.sans_dossier_motif || t("commun.non_renseigne")
+            )}
+          </Info>
           <Info nom={t("don.signature")}>{date(don.date_signature)}</Info>
           <Info nom={t("don.debut")}>{date(don.date_debut)}</Info>
           <Info nom={t("don.fin")}>

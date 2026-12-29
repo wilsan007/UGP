@@ -27,9 +27,10 @@ def don_en_euros(projet_id):
     """Un second don, en euros, alloué au même projet : un PTBA à deux devises."""
     don = uuid.uuid4()
     en_proprietaire("""INSERT INTO don(id, org_id, code, intitule, donateur_id, devise, montant_initial,
-        date_signature, date_debut, date_fin, statut, cree_par)
+        date_signature, date_debut, date_fin, statut, cree_par, sans_dossier_motif)
         SELECT %s, %s, %s, 'Don en euros', %s, 'EUR', 1000, current_date, current_date - 10,
-               current_date + 3650, 'brouillon', id FROM utilisateur WHERE courriel = 'gestion@test.dj'""",
+               current_date + 3650, 'brouillon', id, 'Don de test'
+        FROM utilisateur WHERE courriel = 'gestion@test.dj'""",
         [don, ORG_A, f"EUR-{don.hex[:6]}", DONATEUR])
     en_proprietaire("UPDATE don SET statut = 'actif' WHERE id = %s", [don])
     en_proprietaire("""INSERT INTO projet_don(org_id, entite_id, projet_id, don_id, montant_alloue)

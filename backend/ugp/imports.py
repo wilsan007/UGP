@@ -57,9 +57,13 @@ TYPES = {
              "entetes": ["Début", "Date de début"]},
             {"cle": "date_fin", "libelle": "Fin", "obligatoire": True, "exemple": "2028-12-31",
              "entetes": ["Fin", "Date de fin"]},
+            {"cle": "sans_dossier_motif", "libelle": "Motif sans dossier", "obligatoire": True,
+             "exemple": "Don antérieur aux dossiers de financement",
+             "entetes": ["Motif sans dossier", "Sans dossier"]},
         ],
         "notice": "Le donateur est désigné par son code. Un don importé est un brouillon : il s'active "
-                  "ensuite par le chemin habituel (convention jointe).",
+                  "ensuite par le chemin habituel (convention jointe). Un import ne crée pas de dossier de "
+                  "financement : le motif dit pourquoi ce don n'en a pas.",
     },
     "projets": {
         "libelle": "Projets",
@@ -233,7 +237,10 @@ def _preparer(genre, cellules):
         donateur = Donateur.objects.filter(code=brut["donateur"]).first()
         if donateur is None:
             raise RefusLigne("donateur", f"Donateur inconnu : « {brut['donateur']} ».")
-        return DonSaisie, {"id": str(uuid.uuid4()), "code": brut["code"], "intitule": brut["intitule"],
+        if not brut["sans_dossier_motif"].strip():
+            raise RefusLigne("sans_dossier_motif", "Dites pourquoi ce don n'a pas de dossier de financement.")
+        return DonSaisie, {"sans_dossier_motif": brut["sans_dossier_motif"],
+                           "id": str(uuid.uuid4()), "code": brut["code"], "intitule": brut["intitule"],
                            "donateur_id": str(donateur.id), "devise": brut["devise"].upper(),
                            "montant_initial": brut["montant_initial"], "date_signature": brut["date_signature"] or None,
                            "date_debut": brut["date_debut"], "date_fin": brut["date_fin"]}

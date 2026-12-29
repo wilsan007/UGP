@@ -1,0 +1,232 @@
+"""Dossiers de financement (plan, §7.2 bis, lot 14) : de la requête à l'entrée en vigueur, prêt ou don.
+
+L'état d'un dossier ne s'écrit jamais ici : on ajoute un événement, et la base en déduit l'étape, chez qui
+est le dossier et, à la signature d'un don, le don lui-même. Un prêt ne crée jamais de don.
+"""
+from django.db.models import Case, IntegerField, Value, When
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+
+from ..acces import roles, selon_methode
+from ..dates import aujourdhui
+from ..liste import lister
+from ..models import (
+    Besoin,
+    Document,
+    Donateur,
+    DonVue,
+    Dossier,
+    DossierEvenement,
+    Entite,
+    UtilisateurVue,
+)
+from ..montants import montant_positif, verifier_montant
+
+GESTION = roles("gestionnaire", centrale=True)
+NATURES = ("don", "pret")
+ETAPES = ("requete", "evaluation", "negociation", "signature", "conseil", "parlement", "promulgation",
+          "entree_vigueur")
+CHEZ = ("ministere", "centrale", "bailleur", "gouvernement", "parlement", "presidence")
+STATUTS = ("en_cours", "en_vigueur", "refuse", "abandonne")
+GENRES = ("franchie", "non_requise", "echange", "retour", "refuse", "abandonne")
+FILTRES = {"nature": ("choix", "nature", NATURES), "etape": ("choix", "etape", ETAPES),
+           "chez": ("choix", "chez", CHEZ), "statut": ("choix", "statut", STATUTS)}
+RECHERCHE = ("code", "intitule")
+# Le plus ancien en attente d'abord ; un dossier fini n'attend plus personne, il passe après.
+TRIS = {"attente": ["ferme", "depuis"], "code": "code", "intitule": "intitule", "montant": "-montant_demande"}
+
+
+def en_ordre():
+    ferme = Case(When(statut="en_cours", then=Value(0)), default=Value(1), output_field=IntegerField())
+    return Dossier.objects.annotate(ferme=ferme)
+
+
+def _contexte(dossiers):
+    """Les noms d'une page, lus en quatre requêtes. Le don n'apparaît que si la RLS le montre."""
+    return {
+        "donateurs": dict(Donateur.objects.filter(pk__in={d.donateur_id for d in dossiers}).values_list("id", "nom")),
+        "entites": dict(Entite.objects.filter(pk__in={d.entite_id for d in dossiers}).values_list("id", "nom")),
+        "dons": {don.dossier_id: don for don in DonVue.objects.filter(dossier_id__in={d.id for d in dossiers})},
+        "besoins": dict(Besoin.objects.filter(pk__in={d.besoin_id for d in dossiers if d.besoin_id})
+                        .values_list("id", "intitule")),
+        "jour": aujourdhui(),
+    }
+
+
+class DossierLecture(serializers.ModelSerializer):
+    donateur_nom = serializers.SerializerMethodField()
+    entite_nom = serializers.SerializerMethodField()
+    besoin_intitule = serializers.SerializerMethodField()
+    don_id = serializers.SerializerMethodField()
+    don_statut = serializers.SerializerMethodField()
+    jours = serializers.SerializerMethodField()
+
+    def get_donateur_nom(self, d):
+        return self.context["donateurs"].get(d.donateur_id, "")
+
+    def get_entite_nom(self, d):
+        return self.context["entites"].get(d.entite_id, "")
+
+    def get_besoin_intitule(self, d):
+        return self.context["besoins"].get(d.besoin_id)
+
+    def get_don_id(self, d):
+        don = self.context["dons"].get(d.id)
+        return don and don.id
+
+    def get_don_statut(self, d):
+        don = self.context["dons"].get(d.id)
+        return don and don.statut
+
+    def get_jours(self, d):
+        """Jours depuis le dernier événement ; rien pour un dossier fini."""
+        return (self.context["jour"] - d.depuis).days if d.statut == "en_cours" else None
+
+    class Meta:
+        model = Dossier
+        fields = ["id", "code", "intitule", "nature", "entite_id", "entite_nom", "donateur_id", "donateur_nom",
+                  "besoin_id", "besoin_intitule", "devise", "montant_demande", "etape", "chez", "statut", "signe",
+                  "depuis", "jours", "evenements", "don_id", "don_statut"]
+
+
+def _lire(id):
+    dossier = get_object_or_404(Dossier, pk=id)
+    return DossierLecture(dossier, context=_contexte([dossier])).data
+
+
+class DossierModification(serializers.ModelSerializer):
+    """Ce qui se corrige tant que la convention n'est pas signée ; la base refuse ensuite."""
+
+    code = serializers.CharField(max_length=30)
+    intitule = serializers.CharField(max_length=300)
+    entite_id = serializers.UUIDField()
+    donateur_id = serializers.UUIDField()
+    besoin_id = serializers.UUIDField(required=False, allow_null=True)
+    devise = serializers.CharField(max_length=3)
+    montant_demande = montant_positif()
+
+    class Meta:
+        model = Dossier
+        fields = ["code", "intitule", "entite_id", "donateur_id", "besoin_id", "devise", "montant_demande"]
+
+    def _connu(self, modele, valeur, phrase):
+        if valeur is not None and not modele.objects.filter(pk=valeur).exists():  # RLS : son organisation seule
+            raise serializers.ValidationError(phrase)
+        return valeur
+
+    def validate_entite_id(self, valeur):
+        return self._connu(Entite, valeur, "Entité inconnue.")
+
+    def validate_donateur_id(self, valeur):
+        return self._connu(Donateur, valeur, "Bailleur inconnu.")
+
+    def validate_besoin_id(self, valeur):
+        return self._connu(Besoin, valeur, "Besoin inconnu.")
+
+
+class DossierSaisie(DossierModification):
+    id = serializers.UUIDField()
+    nature = serializers.ChoiceField(choices=NATURES)
+
+    class Meta(DossierModification.Meta):
+        fields = ["id", "nature", *DossierModification.Meta.fields]
+
+
+@api_view(["GET", "POST"])
+@permission_classes([selon_methode(GESTION)])
+def dossiers(request):
+    if request.method == "GET":
+        return Response(lister(request, en_ordre(), DossierLecture, TRIS, RECHERCHE, contexte=_contexte,
+                               filtres=FILTRES))
+    saisie = DossierSaisie(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    donnees = saisie.validated_data
+    verifier_montant(donnees["montant_demande"], donnees["devise"], "montant_demande")
+    Dossier(org_id=request.user.org_id, cree_par=request.user.pk, depuis=aujourdhui(), **donnees).save(
+        force_insert=True)
+    return Response(_lire(donnees["id"]), 201)
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([selon_methode(GESTION)])
+def dossier(request, id):
+    cible = get_object_or_404(Dossier, pk=id)
+    if request.method == "PATCH":
+        saisie = DossierModification(data=request.data, partial=True)
+        saisie.is_valid(raise_exception=True)
+        for champ, valeur in saisie.validated_data.items():
+            setattr(cible, champ, valeur)
+        if saisie.validated_data:
+            verifier_montant(cible.montant_demande, cible.devise, "montant_demande")
+            cible.save(update_fields=list(saisie.validated_data))
+    return Response(_lire(id))
+
+
+class EvenementLecture(serializers.ModelSerializer):
+    par_nom = serializers.SerializerMethodField()
+    document_nom = serializers.SerializerMethodField()
+
+    def get_par_nom(self, e):
+        return self.context["comptes"].get(e.par, "")
+
+    def get_document_nom(self, e):
+        return self.context["pieces"].get(e.document_id)
+
+    class Meta:
+        model = DossierEvenement
+        fields = ["id", "numero", "genre", "etape", "chez", "date_evenement", "note", "reference", "document_id",
+                  "document_nom", "montant", "devise", "date_debut", "date_fin", "par_nom"]
+
+
+def _lire_evenements(evenements):
+    comptes = UtilisateurVue.objects.filter(pk__in={e.par for e in evenements})
+    pieces = Document.objects.filter(pk__in={e.document_id for e in evenements if e.document_id})
+    contexte = {"comptes": dict(comptes.values_list("id", "nom_complet")),
+                "pieces": dict(pieces.values_list("id", "nom"))}
+    return EvenementLecture(evenements, many=True, context=contexte).data
+
+
+class EvenementSaisie(serializers.ModelSerializer):
+    id = serializers.UUIDField()
+    genre = serializers.ChoiceField(choices=GENRES)
+    etape = serializers.ChoiceField(choices=ETAPES)
+    chez = serializers.ChoiceField(choices=CHEZ)
+    date_evenement = serializers.DateField()
+    note = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+    reference = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    document_id = serializers.UUIDField(required=False, allow_null=True)
+    montant = serializers.DecimalField(max_digits=20, decimal_places=2, required=False, allow_null=True)
+    devise = serializers.CharField(max_length=3, required=False, allow_null=True)
+    date_debut = serializers.DateField(required=False, allow_null=True)
+    date_fin = serializers.DateField(required=False, allow_null=True)
+
+    class Meta:
+        model = DossierEvenement
+        fields = ["id", "genre", "etape", "chez", "date_evenement", "note", "reference", "document_id", "montant",
+                  "devise", "date_debut", "date_fin"]
+
+    def validate(self, donnees):
+        if donnees.get("montant") is not None and donnees.get("devise"):
+            verifier_montant(donnees["montant"], donnees["devise"], "montant")
+        debut, fin = donnees.get("date_debut"), donnees.get("date_fin")
+        if debut and fin and fin < debut:
+            raise serializers.ValidationError({"date_fin": ["La fin précède le début."]})
+        return donnees
+
+
+@api_view(["GET", "POST"])
+@permission_classes([selon_methode(GESTION)])
+def dossier_evenements(request, id):
+    """L'historique, du plus récent au plus ancien. On y ajoute ; on n'y corrige ni n'y efface rien."""
+    cible = get_object_or_404(Dossier, pk=id)
+    if request.method == "GET":
+        evenements = list(DossierEvenement.objects.filter(dossier_id=id).order_by("-numero"))
+        return Response({"lignes": _lire_evenements(evenements), "total": len(evenements)})
+    saisie = EvenementSaisie(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    evenement = DossierEvenement(org_id=cible.org_id, entite_id=cible.entite_id, dossier_id=cible.id,
+                                 par=request.user.pk, **saisie.validated_data)
+    evenement.save(force_insert=True)  # l'ordre, les pièces, les dates : tout est décidé par la base
+    return Response(_lire_evenements([DossierEvenement.objects.get(pk=evenement.pk)])[0], 201)

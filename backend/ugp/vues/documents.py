@@ -5,6 +5,7 @@ Le type est lu dans les octets, le nom sur disque est l'UUID, la ligne en base d
 import uuid
 
 from django.db import DatabaseError, transaction
+from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -17,17 +18,18 @@ from ..acces import SessionComplete, roles
 from ..contexte import verrou_differe, verrouiller_ecriture
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Decaissement, Document, DonVue, Projet
+from ..models import Decaissement, Document, DonVue, Dossier, Projet
 
 GESTION = roles("gestionnaire", centrale=True)
-TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre"]
+TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre",
+         "requete", "evaluation", "texte_officiel", "entree_vigueur"]
 SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
 class DocumentLecture(serializers.ModelSerializer):
     class Meta:
         model = Document
-        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "type", "nom", "mime",
+        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "type", "nom", "mime",
                   "taille", "sha256"]
 
 
@@ -45,19 +47,25 @@ def _uuid(valeur):
 def documents(request):
     if request.method == "GET":
         requete = Document.objects.all()
-        for parametre, champ in (("don", "don_id"), ("projet", "projet_id"),
-                                 ("decaissement", "decaissement_id")):
+        if request.query_params.get("don"):  # ses pièces, et celles du dossier dont il est né
+            don = DonVue.objects.filter(pk=_uuid(request.query_params["don"])).first()
+            requete = requete.filter(Q(don_id=don.id) | Q(dossier_id=don.dossier_id, dossier_id__isnull=False)
+                                     if don else Q(pk__in=[]))
+        for parametre, champ in (("projet", "projet_id"), ("decaissement", "decaissement_id"),
+                                 ("dossier", "dossier_id")):
             if request.query_params.get(parametre):
                 requete = requete.filter(**{champ: _uuid(request.query_params[parametre])})
+        if request.query_params.get("type"):
+            requete = requete.filter(type=request.query_params["type"])
         tris = {"nom": "nom", "type": "type"}
         return Response(lister(request, requete, DocumentLecture, tris, ("nom",)))
     return _deposer(request)
 
 
-def _rattachement(request, don_id, projet_id, decaissement_id):
+def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id):
     """(organisation, entité) de la pièce si ce compte peut la déposer, sinon le refus."""
-    if don_id:  # convention, avenant, etc. : pièces de l'administration centrale
-        vue = get_object_or_404(DonVue, pk=don_id)
+    if don_id or dossier_id:  # requête, convention, avenant, etc. : pièces de l'administration centrale
+        vue = get_object_or_404(DonVue, pk=don_id) if don_id else get_object_or_404(Dossier, pk=dossier_id)
         if not (request.user.role == "gestionnaire" and request.user.est_centrale):
             return None, erreur(403, "ROLE_NON_AUTORISE")
         return (vue.org_id, None), None
@@ -77,12 +85,13 @@ def _deposer(request):
         raise serializers.ValidationError({"type": ["Type de document inconnu."]})
     don_id, projet_id, decaissement_id = (donnees.get("don_id") or None, donnees.get("projet_id") or None,
                                           donnees.get("decaissement_id") or None)
-    if bool(don_id) == bool(projet_id):
-        raise serializers.ValidationError({"projet_id": ["Joignez le document à un don ou à un projet."]})
+    dossier_id = donnees.get("dossier_id") or None
+    if [bool(don_id), bool(projet_id), bool(dossier_id)].count(True) != 1:
+        raise serializers.ValidationError({"projet_id": ["Joignez le document à un dossier, un don ou un projet."]})
     fichier = request.FILES.get("fichier")
     if fichier is None:
         raise serializers.ValidationError({"fichier": ["Aucun fichier reçu."]})
-    _, refus = _rattachement(request, don_id, projet_id, decaissement_id)
+    _, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
     if refus is not None:  # un dépôt refusé ne coûte pas une analyse
         return refus
     contenu = fichier.read()
@@ -97,7 +106,7 @@ def _deposer(request):
         return erreur(422, rejet.code, "fichier")
     verrouiller_ecriture()
     # relu sous le verrou : le projet a pu changer de ministère pendant l'analyse
-    rattachement, refus = _rattachement(request, don_id, projet_id, decaissement_id)
+    rattachement, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
     if refus is not None:
         return refus
     org_id, entite_id = rattachement
@@ -108,8 +117,8 @@ def _deposer(request):
     try:
         with transaction.atomic():
             doc = Document(id=id_document, org_id=org_id, entite_id=entite_id, don_id=don_id,
-                           projet_id=projet_id, decaissement_id=decaissement_id, type=type_document,
-                           nom=fichiers.nom_affiche(fichier.name), mime=mime, taille=len(contenu),
+                           projet_id=projet_id, decaissement_id=decaissement_id, dossier_id=dossier_id,
+                           type=type_document, nom=fichiers.nom_affiche(fichier.name), mime=mime, taille=len(contenu),
                            sha256=fichiers.empreinte(contenu), depose_par=request.user.pk)
             doc.save(force_insert=True)  # la RLS et le déclencheur décident s'ils acceptent
     except DatabaseError:

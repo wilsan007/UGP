@@ -28,6 +28,9 @@ export interface Don {
   alloue: string;
   engage: string;
   paye: string;
+  /** Le dossier dont le don est né ; sinon, pourquoi il n'en a pas. */
+  dossier_id: string | null;
+  sans_dossier_motif: string;
 }
 
 export interface Donateur {

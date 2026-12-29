@@ -14,9 +14,10 @@ A_DESACTIVER = ["decaissement", "ptba_activite", "ptba", "projet_don", "projet",
 
 DONS = """
 INSERT INTO don (id, org_id, code, intitule, donateur_id, devise, montant_initial, date_signature,
-                 date_debut, date_fin, statut, cree_par)
+                 date_debut, date_fin, statut, cree_par, sans_dossier_motif)
 SELECT gen_random_uuid(), %(org)s, 'CHG-DON-' || lpad(i::text, 4, '0'), 'Don de charge ' || i, %(donateur)s,
-       'USD', 1000000, current_date - 100, current_date - 100, current_date + 3000, 'actif', %(gestion)s
+       'USD', 1000000, current_date - 100, current_date - 100, current_date + 3000, 'actif', %(gestion)s,
+       'Donnée de mesure'
 FROM generate_series(1, 200) i
 """
 

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { appeler } from "../../shared/api/client";
+import type { Chez, EtapeDossier } from "../dossiers/donnees";
 import type { EtatProjet, Etape, Projet } from "../projets/donnees";
 
 /** Ce que rend `GET /api/tableau-de-bord` (backend/ugp/vues/tableau.py). Les montants sont des chaînes exactes. */
@@ -80,7 +81,10 @@ export interface Tableau {
     execution: { devise: string; budget: string; paye: string; taux_execution: string | null; realise: string | null }[];
     non_approuves: Required<Plan>[];
   };
+  /** Les dossiers en cours, par étape : prêts et dons ne s'additionnent pas. */
+  dossiers: { etape: EtapeDossier; dons: number; prets: number }[];
   a_faire: {
+    dossiers: { id: string; code: string; intitule: string; etape: EtapeDossier; chez: Chez; jours: number }[];
     signatures: Demande[];
     paiements: Demande[];
     derogations: Demande[];

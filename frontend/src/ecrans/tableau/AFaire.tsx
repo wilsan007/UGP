@@ -65,6 +65,19 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
     { cle: "paiements", lignes: a.paiements.map(demande) },
     { cle: "rapports_a_valider", lignes: a.rapports_a_valider.map(saisie) },
     { cle: "ptba_a_approuver", lignes: a.ptba_a_approuver.map(plan) },
+    {
+      cle: "dossiers",
+      lignes: a.dossiers.map((d) => (
+        <li key={d.id}>
+          <Link to="/dons/dossiers/$id" params={{ id: d.id }} className="detail__lien detail__lien--long">
+            {d.code} — {d.intitule}
+          </Link>
+          <span className="muted">
+            {[t(`dossier.etape_${d.etape}`), t(`dossier.chez_${d.chez}`), t("dossier.jours", { count: d.jours })].join(" · ")}
+          </span>
+        </li>
+      )),
+    },
     { cle: "mises_a_jour", lignes: a.mises_a_jour.map(saisie) },
     { cle: "ptba_a_finir", lignes: a.ptba_a_finir.map(plan) },
     { cle: "demandes_a_finir", lignes: a.demandes_a_finir.map(demande) },
@@ -72,9 +85,16 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
 
   return (
     <section className="card detail__zone" aria-labelledby="a-faire">
-      <h2 id="a-faire" className="detail__titre">
-        {t("tableau.a_faire")}
-      </h2>
+      <div className="tableau__afaire-tete">
+        <h2 id="a-faire" className="detail__titre">
+          {t("tableau.a_faire")}
+        </h2>
+        {groupes.length > 0 && (
+          <span className="tableau__compte" aria-hidden="true">
+            {groupes.reduce((total, g) => total + g.lignes.length, 0)}
+          </span>
+        )}
+      </div>
       {groupes.length === 0 ? (
         <p className="muted">{t("tableau.rien_a_faire")}</p>
       ) : (

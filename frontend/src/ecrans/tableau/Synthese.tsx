@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ECRANS } from "../../app/ecrans";
 import { afficherDate } from "../../shared/dates";
 import { comparer, partDe } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
@@ -13,6 +15,7 @@ import { Pastille } from "../../shared/ui/Pastille";
 import { useDevises } from "../dons/donnees";
 import { usePourcent } from "../projets/Etats";
 import type { LigneProjet, Part, Tableau } from "./donnees";
+import { DossiersEnCours } from "./DossiersEnCours";
 import "../../shared/liste/liste.css";
 
 const CHIFFRES = ["accorde", "recu", "depense", "reste_a_recevoir"] as const;
@@ -24,6 +27,11 @@ const ICONES: Record<(typeof CHIFFRES)[number], IconName> = {
 };
 const FEUX = { vert: "succes", orange: "attention", rouge: "alerte" } as const;
 const PROJETS_VISIBLES = 10;
+
+/** La puce prend la couleur de l'écran dont elle porte l'icône, comme dans la barre du bas. */
+function teinte(icone: IconName) {
+  return { "--h": ECRANS.find((e) => e.code === icone)?.teinte ?? ECRANS[0].teinte } as CSSProperties;
+}
 
 /** Tête de section : un titre, une phrase, et une puce d'icône à droite (décorative). */
 function EnteteSection({
@@ -45,7 +53,7 @@ function EnteteSection({
         </h2>
         {sous && <p className="muted">{sous}</p>}
       </div>
-      <span className="tableau__puce" aria-hidden="true">
+      <span className="tableau__puce tinted" style={teinte(icone)} aria-hidden="true">
         <Icon name={icone} size={18} />
       </span>
     </div>
@@ -82,6 +90,7 @@ export function Synthese({ tableau, entier = false }: { tableau: Tableau; entier
   return (
     <>
       <Argent tableau={tableau} />
+      <DossiersEnCours etapes={tableau.dossiers} />
       <Projets projets={tableau.projets} entier={entier} />
       <Repartitions tableau={tableau} />
       <PlanAnnuel tableau={tableau} />
@@ -114,10 +123,10 @@ function Argent({ tableau }: { tableau: Tableau }) {
       </h2>
       <div className="tableau__chiffres">
         {CHIFFRES.map((cle) => (
-          <div key={cle} className="card tableau__chiffre">
+          <div key={cle} className={`card tableau__chiffre tableau__chiffre--${cle}`}>
             <div className="tableau__chiffre-tete">
               <h3 className="tableau__nom">{t(`tableau.${cle}`)}</h3>
-              <span className="tableau__puce tableau__puce--petite" aria-hidden="true">
+              <span className="tableau__puce tableau__puce--petite tinted" style={teinte(ICONES[cle])} aria-hidden="true">
                 <Icon name={ICONES[cle]} size={16} />
               </span>
             </div>
@@ -176,7 +185,7 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
         <p className="muted">{t("tableau.aucun_projet")}</p>
       ) : (
         <div className="table-defilante">
-          <table className="table stacked">
+          <table className="table stacked tableau__projets">
             <caption className="visually-hidden">{t("tableau.projets")}</caption>
             <thead>
               <tr>
@@ -189,7 +198,11 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
             </thead>
             <tbody>
               {montres.map((p) => (
-                <tr key={p.id} data-testid="projet">
+                <tr
+                  key={p.id}
+                  data-testid="projet"
+                  data-feu={p.statut === "clos" || p.statut === "annule" ? "neutre" : p.feu.couleur}
+                >
                   <td data-label={titres[0]}>
                     <Link to="/projets/$id" params={{ id: p.id }} className="detail__lien detail__lien--long">
                       {p.code} — {p.intitule}
@@ -211,9 +224,11 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
                   </td>
                   <td data-label={titres[4]} className="num">
                     {pourcent(p.taux_physique)}
+                    <Progres valeur={p.taux_physique} />
                   </td>
                   <td data-label={titres[5]} className="num">
                     {depense(p)}
+                    <Progres valeur={p.taux_financier} />
                   </td>
                 </tr>
               ))}
@@ -229,6 +244,16 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
         </div>
       )}
     </section>
+  );
+}
+
+/** Le trait sous un pourcentage déjà écrit : il se compare d'un coup d'œil, il n'ajoute rien à lire. */
+function Progres({ valeur }: { valeur: string | null }) {
+  if (valeur === null) return null;
+  return (
+    <span className="tableau__progres" aria-hidden="true">
+      <span style={{ inlineSize: `${Math.max(0, Math.min(100, Number(valeur)))}%` }} />
+    </span>
   );
 }
 

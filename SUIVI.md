@@ -8,7 +8,26 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
-Rien. La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphiques sont
+**Indicateurs calculés sur les activités planifiées** (29/12, demande du responsable du projet ; session distincte
+de celle du lot 14, migration `0008`) : l'avancement était saisi à la main et la démonstration calait la dépense dessus.
+- [ ] Règles : avancement = activités pondérées par leur importance × part de la convention programmée ; dépense à part
+- [ ] Migration `0008_avancement` : `composante` (avancée du lot 17), importance et composante d'une activité, vues
+- [ ] Serveur : API des composantes, PTBA, mises à jour (avancement global calculé), feu, exports, démonstration
+- [ ] Interface : fiche projet, composantes, PTBA, mise à jour, tableau de bord
+- [ ] Tests, vérification à l'écran, plan amendé (§4, §7.4, §7.5, §10.2, lot 17)
+
+**Élargissement au cycle complet d'un financement** (requête → ratification → unité de gestion → marchés →
+co-validation du bailleur) : [ANALYSE_CYCLE_FINANCEMENT.md](ANALYSE_CYCLE_FINANCEMENT.md).
+- [x] Comparer UGP, TOMOTO et compta (29/12)
+- [x] Prêts tranchés (29/12) : suivis jusqu'à l'entrée en vigueur, exécution réservée aux dons
+- [x] Plan amendé : §1, §4, §5, §6.3, §7.1, §7.2 bis, §7.6, §8, §10.2, §11 (lots 14 à 20), §15
+- [ ] Confirmer les valeurs par défaut du §15 (ordre Conseil/Parlement, co-validateur, marchés)
+- [x] **Lot 14, dossier de financement** (29/12, non commité) : migration `0007_dossiers.py`, API `/dossiers`,
+  écran Financements (`/dons/dossiers`), alerte de 30 jours, tableau de bord, import, démonstration
+- [x] Migration `0007` jouée sur `ugp-db` (29/12) : les 6 dons gardent leur état et leur montant
+- [ ] **Lots 15 à 20** : non commencés, à lancer sur accord
+
+La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphiques sont
 **écartés par le plan** (§10.2, « Pas de camembert ») — voir « Ce qui reste à faire ».
 
 ### Vague 1 des emprunts à TOMOTO et compta (le fond repris, la forme UGP gardée)
@@ -30,27 +49,40 @@ Rien. La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les 
   le plan §10.2 prescrit des barres horizontales « avec valeurs » et ajoute « Pas de camembert » ;
   les trois répartitions les ont déjà (`Barres`). Rien n'est fait sans amender le plan d'abord.
 
+### Tableau de bord refondu (29/12, non commité)
+
+- [x] Selon le guide `ui_ux_pro_max` (copié dans `SchoolPro.2`), barre du bas inchangée : en-tête en
+  panneau, « À faire » en tuiles cliquables avec compteur, chiffres avec l'accordé mis en avant, fiches
+  de projet bordées selon le feu avec barres de progression, puces aux couleurs des écrans. Vu à
+  375 px et 1280 px, clair et sombre (compte point focal, base jetable). `axe` non rejoué.
+
+### Code à usage unique désactivé en local (29/12, à la demande du responsable du projet)
+
+- [ ] **À remettre quand il sera demandé** : retirer `DOUBLE_FACTEUR=0` de la configuration `ugp-api`
+  dans `.claude/launch.json` (non commité), puis relancer le serveur. Le défaut du code, Fly et
+  `backend/.env` n'ont pas été touchés.
+
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 29/12/2026 à 22:45.
+Dernier changement relevé le 29/12/2026 à 23:29.
 
 - Branche : `main`
-- Dernier commit : `2a3ed69` du 29/12 22:39, PTBA : ventilation TOMOTO (total conservé au pas de la devise), plan annuel à 5 activités réparties sur l'année, somme des années = allocation du projet
-- Fichiers non commités : 87
-- Dernière migration : `0006_regles_decidees.py`
-- Fichiers de tests : 27 serveur, 38 interface
+- Dernier commit : `28411c7` du 29/12 22:52, Après le lot 11 : correctifs d'audit, règles tranchées, import Excel/CSV et filtres de colonne
+- Fichiers non commités : 60
+- Dernière migration : `0007_dossiers.py`
+- Fichiers de tests : 28 serveur, 39 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 29/12 22:19 `backend/ugp/vues/exports.py`
-- 29/12 22:19 `backend/ugp/vues/dons.py`
-- 29/12 22:17 `frontend/src/ecrans/dons/dons.test.tsx`
-- 29/12 22:17 `frontend/src/shared/liste/recherche.test.ts`
-- 29/12 22:16 `backend/tests/test_filtres.py`
-- 29/12 22:15 `backend/ugp/vues/projets.py`
-- 29/12 22:15 `backend/ugp/liste.py`
-- 29/12 22:14 `frontend/src/ecrans/dons/Donateurs.tsx`
+- 29/12 23:29 `PLAN_IMPLEMENTATION.md`
+- 29/12 23:29 `.gitignore`
+- 29/12 23:28 `frontend/src/i18n/fr.json`
+- 29/12 23:28 `frontend/src/ecrans/dossiers/dossiers.css`
+- 29/12 23:27 `frontend/src/ecrans/dossiers/dossiers.test.tsx`
+- 29/12 23:24 `frontend/src/test/dossiers.ts`
+- 29/12 23:24 `frontend/src/ecrans/dons/dons.test.tsx`
+- 29/12 23:24 `frontend/src/ecrans/dons/SaisieDon.tsx`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
@@ -72,6 +104,7 @@ réponse de Claude se termine, est interrompue ou échoue. Ne pas le modifier à
 | 9 | Besoins de financement, taux de change | commité | commité |
 | 10 | Tableau de bord, « À faire », rapport imprimé, exports | commité | commité |
 | 11 | Durcissement, [SECURITE.md](SECURITE.md), `infra/nginx.conf` | commité | preuves à compléter |
+| 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | non commité | non commité |
 
 Fait après le lot 11, commité le 29/12 :
 
@@ -99,7 +132,12 @@ Commité le 29/12 après les filtres : interface (finition, thème, tableau de b
 Fly.io (`Dockerfile`, `fly.toml`, `infra/fly/`), base Supabase, interrupteur `DOUBLE_FACTEUR`,
 ventilation des PTBA de démonstration (`backend/ugp/ventilation.py`).
 
-**Dernières vérifications (29/12, 22:45) :** `backend/verifier.sh` vert (328 tests), 490 tests
+**Lot 14 vérifié (29/12) :** 353 tests serveur (en deux moitiés), 504 tests d'interface, `typecheck`, `lint`
+et construction verts. Vu au navigateur sur base jetable : liste, fiche, tableau de bord, clair ; liste en
+sombre et fiche à 375 px ; signature jouée à l'écran, don créé et activation refusée avant l'entrée en vigueur.
+Les étapes 5 à 8 ne sont jouées que par les tests.
+
+**Vérifications précédentes (29/12, 22:45) :** `backend/verifier.sh` vert (328 tests), 490 tests
 d'interface, `typecheck`, `lint` et `build` verts ; somme des PTBA de démonstration égale à
 l'allocation pour les 8 projets (essai ponctuel, aucun test ne le garde). La CI GitHub n'a jamais tourné.
 

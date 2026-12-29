@@ -29,6 +29,8 @@ from ugp.models import (
     Donateur,
     DonAvenant,
     DonObligation,
+    Dossier,
+    DossierEvenement,
     Entite,
     Jalon,
     Organisation,
@@ -67,6 +69,21 @@ DONS = [
     ("DON-ONG-SAN", "ONG", "Santé maternelle", "USD", "200000", "2026-01-05", "2026-01-01", "2027-02-28"),
     ("DON-UE-PREP", "UE", "Préparation du programme éducation", "EUR", "800000", None, "2027-01-01", "2029-12-31"),
 ]
+# code, nature, ministère, bailleur, intitulé, devise, montant, jours depuis le dernier événement, chez qui, parcours.
+# Le parcours, dans l'ordre : F franchie, N non requise, R le bailleur renvoie à l'étude.
+DOSSIERS = [
+    ("FIN-SAN-01", "don", "SAN", "FD", "Laboratoires d'analyses", "USD", "900000", 3, "centrale", ""),
+    ("FIN-EDU-01", "don", "EDU", "BM", "Manuels scolaires", "USD", "1500000", 42, "bailleur", "F"),
+    ("FIN-EAU-01", "don", "EAU", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFRFRF"),
+    ("FIN-AGR-01", "pret", "AGR", "BM", "Périmètres irrigués", "USD", "6000000", 8, "centrale", "FFF"),
+    ("FIN-SAN-02", "don", "SAN", "UE", "Vaccination", "EUR", "750000", 5, "gouvernement", "FFFF"),
+    ("FIN-EDU-02", "pret", "EDU", "BM", "Lycées techniques", "USD", "9000000", 35, "parlement", "FFFFF"),
+    ("FIN-EAU-02", "pret", "EAU", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFF"),
+    ("FIN-AGR-02", "don", "AGR", "FD", "Semences améliorées", "DJF", "80000000", 9, "bailleur", "FFFFNNN"),
+    ("FIN-EAU-03", "pret", "EAU", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFF"),
+]
+PIECES_DOSSIER = {"requete": "requete", "signature": "convention", "parlement": "texte_officiel",
+                  "entree_vigueur": "entree_vigueur"}
 # code don -> (numéro, date prévue, montant prévu, date reçue, montant reçu, référence)
 VERSEMENTS = {
     "DON-BM-SAN": [(1, "2024-02-01", "2500000", "2024-02-05", "2500000", "BM-2024-01"),
@@ -170,7 +187,8 @@ class Command(BaseCommand):
             raise CommandError("Lancez d'abord `amorcer` : il n'y a encore aucune organisation.")
         if Don.objects.exists():
             raise CommandError("Des dons existent déjà : les données de démonstration ne se rejouent pas.")
-        self.annee_courante = aujourdhui().year
+        self.aujourdhui = aujourdhui()
+        self.annee_courante = self.aujourdhui.year
         self.fin, self.annee, self.trimestre = trimestre_attendu(aujourdhui())
         self.mois = 12 * (self.fin.year - REFERENCE.year) + self.fin.month - REFERENCE.month
         mdp = secrets.token_urlsafe(12)
@@ -198,6 +216,7 @@ class Command(BaseCommand):
         self.entites = {e.code: e for e in Entite.objects.filter(org_id=self.org.id)}
         self._comptes(self.entites["ADM"], mdp)
         self._referentiels()
+        self._dossiers()
         self._dons_et_projets()
         self._ptba_et_rapports()
         self._decaissements()
@@ -238,6 +257,41 @@ class Command(BaseCommand):
                                                         pays=pays)
                           for code, nom, genre, pays in DONATEURS}
 
+    def _dossiers(self):
+        """Un dossier à chaque étape, un prêt en vigueur, un dossier renvoyé deux fois par le bailleur."""
+        gestion = self.comptes["gestion@demo.dj"]
+        self.comme("gestion@demo.dj")
+        for code, nature, entite, bailleur, intitule, devise, montant, jours, chez, parcours in DOSSIERS:
+            dernier = self.aujourdhui - timedelta(days=jours)
+            d = Dossier(id=uuid.uuid4(), org_id=self.org.id, entite_id=self.entites[entite].id, code=code,
+                        intitule=intitule, nature=nature, donateur_id=self.donateurs[bailleur].id, devise=devise,
+                        montant_demande=D(montant), depuis=dernier, cree_par=gestion.pk)
+            d.save(force_insert=True)
+            for rang, pas in enumerate(parcours, start=1):
+                d.refresh_from_db()
+                fin = rang == len(parcours)
+                etape, note = d.etape, ""
+                genre = {"F": "franchie", "N": "non_requise", "R": "retour"}[pas]
+                if pas == "N":
+                    note = "Don sous le seuil soumis à ratification (fictif)."
+                elif pas == "R":
+                    etape, note = "evaluation", "Le bailleur demande de revoir l'étude (fictif)."
+                piece = None
+                if pas == "F" and etape in PIECES_DOSSIER:
+                    nom = f"{etape}-{code}.pdf"
+                    piece = Document.objects.create(
+                        org_id=self.org.id, dossier_id=d.id, type=PIECES_DOSSIER[etape], nom=nom,
+                        mime="application/pdf", taille=12_000, sha256=hashlib.sha256(nom.encode()).hexdigest(),
+                        depose_par=gestion.pk).id
+                convention = {}
+                if pas == "F" and etape == "signature":
+                    convention = {"montant": D(montant), "devise": devise,
+                                  "date_debut": self.aujourdhui, "date_fin": ajouter_mois(self.aujourdhui, 48)}
+                DossierEvenement.objects.create(
+                    org_id=self.org.id, entite_id=d.entite_id, dossier_id=d.id, genre=genre, etape=etape,
+                    chez=chez if fin else "bailleur", note=note, document_id=piece, par=gestion.pk,
+                    date_evenement=dernier - timedelta(days=25 * (len(parcours) - rang)), **convention)
+
     def _dons_et_projets(self):
         gestion = self.comptes["gestion@demo.dj"]
         self.comme("gestion@demo.dj")
@@ -246,7 +300,8 @@ class Command(BaseCommand):
             d = Don(id=uuid.uuid4(), org_id=self.org.id, code=code, intitule=intitule,
                     donateur_id=self.donateurs[donateur].id, devise=devise, montant_initial=D(montant),
                     date_signature=self.jour(signature),
-                    date_debut=self.jour(debut), date_fin=self.jour(fin), cree_par=gestion.pk)
+                    date_debut=self.jour(debut), date_fin=self.jour(fin), cree_par=gestion.pk,
+                    sans_dossier_motif="Don antérieur aux dossiers de financement")
             d.save(force_insert=True)
             if signature:  # un don signé s'active ; le brouillon reste brouillon
                 d.statut = "actif"
