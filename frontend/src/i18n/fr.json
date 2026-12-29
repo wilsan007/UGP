@@ -958,8 +958,8 @@
   "projet.vide_gestion": "Aucun projet n'est encore enregistré : créez le premier avec « Nouveau projet ».",
   "projet.vide_ministere": "Votre ministère ne mène encore aucun projet.",
   "projet.voir_ptba": "Voir le plan annuel",
-  "projet.vue_frise": "Frise des dates",
-  "projet.vue_liste": "Liste",
+  "projet.vue_frise": "Gantt",
+  "projet.vue_liste": "Tableau dynamique",
   "projet.vue_mises_a_jour": "Mises à jour",
   "ptba.annee": "Année",
   "ptba.approuve": "PTBA approuvé.",
@@ -1498,5 +1498,9 @@
   "don.accord_regle": "Règle enregistrée.",
   "versement.direct": "Paiement direct",
   "tableau.faire_avis_a_demander": "Accords à demander au bailleur",
-  "tableau.faire_avis_en_attente": "Réponses attendues du bailleur"
+  "tableau.faire_avis_en_attente": "Réponses attendues du bailleur",
+  "ptba.plans_nombre_one": "{{count}} plan",
+  "ptba.plans_nombre_other": "{{count}} plans",
+  "projet.vue_kanban": "Kanban",
+  "projet.kanban_vide": "Aucun projet à cette étape."
 }

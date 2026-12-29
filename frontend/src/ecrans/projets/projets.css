@@ -181,3 +181,61 @@ p.projet__texte {
     flex: 1 1 10rem;
   }
 }
+
+/* Le Kanban : une colonne par étape, une carte par projet. */
+.kanban {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--s3);
+  align-items: start;
+}
+.kanban__colonne {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--sunken);
+}
+.kanban__titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--navy);
+}
+.kanban__nombre {
+  min-inline-size: 1.75rem;
+  padding-inline: var(--s2);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  text-align: center;
+}
+.kanban__vide {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.kanban__cartes {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kanban__carte {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+}
+.kanban__chiffres {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+

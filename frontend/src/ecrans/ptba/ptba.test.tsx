@@ -48,14 +48,36 @@ const reecrire = async (nom: string, valeur: string) => {
 };
 
 describe("la liste des plans", () => {
-  it("nomme projet, ministère, année, version et état ; un clic ouvre cette version", async () => {
+  it("groupe les plans par projet, dépliables : ministère, nombre de plans, puis versions et états", async () => {
     const m = await monter("/ptba", { comptes: Object.values(COMPTES), connecteComme: "decideur", listes: listesPtba(DEUX) });
-    const [ligne] = await screen.findAllByTestId("ligne");
-    expect(cellules(ligne!)).toEqual({ Projet: "P-1 — Forages ruraux", "Ministère ou entité": "Ministère de l'Eau", Année: String(AN), Version: "2", État: "Brouillon" });
+    const nom = await screen.findByText("P-1 — Forages ruraux");
+    const groupe = nom.closest("details")!;
+    // Fermé par défaut : le résumé dit l'essentiel, le détail s'ouvre au besoin.
+    expect(groupe.open).toBe(false);
+    expect(net(groupe.querySelector("summary")!.textContent)).toBe("P-1 — Forages ruraux Ministère de l'Eau 2 plans");
+    await userEvent.click(nom);
+    expect(groupe.open).toBe(true);
+    const liens = within(groupe).getAllByRole("link");
+    expect(liens.map((lien) => net(lien.textContent))).toEqual([`PTBA ${AN}, version 2`, `PTBA ${AN}, version 1`]);
+    expect(net(groupe.textContent)).toContain("Brouillon");
+    expect(net(groupe.textContent)).toContain("Approuvé");
     expect(await violations(m.rendu.container)).toEqual([]);
-    await userEvent.click(within(ligne!).getByRole("link"));
+    await userEvent.click(liens[0]!);
     await screen.findByRole("heading", { level: 1, name: `PTBA ${AN}` });
     expect(m.routeur.state.location.search).toMatchObject({ projet: PROJET.id, annee: AN, version: 2 });
+  });
+
+  it("un même projet ne fait qu'un groupe, même avec plusieurs années", async () => {
+    const autre = detail({ ...PLAN, id: "99999999-9999-4999-8999-999999999993", annee: AN - 1, version: 1, statut: "remplace" });
+    await monter("/ptba", { comptes: Object.values(COMPTES), connecteComme: "decideur", listes: listesPtba([...DEUX, autre]) });
+    const nom = await screen.findByText("P-1 — Forages ruraux");
+    await userEvent.click(nom);
+    const groupe = nom.closest("details")!;
+    expect(within(groupe).getAllByRole("link").map((lien) => net(lien.textContent))).toEqual([
+      `PTBA ${AN}, version 2`,
+      `PTBA ${AN}, version 1`,
+      `PTBA ${AN - 1}, version 1`,
+    ]);
   });
 
   it("choisir un projet ouvre son plan, même s'il n'en a pas encore", async () => {

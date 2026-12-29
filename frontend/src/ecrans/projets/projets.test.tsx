@@ -109,7 +109,7 @@ describe("la frise", () => {
   it("s'ouvre par l'onglet, garde la recherche, et dit en texte ce que le dessin montre", async () => {
     const m = await ouvrir("/projets?q=eau");
     await screen.findByTestId("ligne");
-    await userEvent.click(screen.getByRole("tab", { name: "Frise des dates" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Gantt" }));
     const rang = await screen.findByTestId("rang");
     expect(m.routeur.state.location.search).toMatchObject({ vue: "frise", q: "eau" });
     expect(m.serveur.appels.at(-1)?.url).toBe("/api/projets?jalons=1&page=1&q=eau");
@@ -117,6 +117,27 @@ describe("la frise", () => {
     expect(net(rang.textContent)).toContain("Jalons : 1 fait, 1 en retard, 1 à venir");
     expect(rang.querySelectorAll(".frise__jalon")).toHaveLength(3);
     expect(within(rang).getByRole("link", { name: "P-1 — Forages ruraux" })).toBeInTheDocument();
+    expect(await violations(m.rendu.container)).toEqual([]);
+  });
+});
+
+describe("le kanban", () => {
+  it("range les projets en colonnes par étape, et chaque carte mène à la fiche", async () => {
+    const m = await ouvrir("/projets?vue=kanban");
+    const carte = await screen.findByTestId("carte");
+    expect(within(carte).getByRole("link", { name: "P-1 — Forages ruraux" })).toHaveAttribute("href", `/projets/${PROJET.id}`);
+    expect(net(carte.textContent)).toContain("Ministère de l'Eau");
+    expect(net(carte.textContent)).toContain("Critique");
+    expect(net(carte.textContent)).toContain("35,0 %");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((titre) => net(titre.textContent))).toEqual([
+      "Identification 0",
+      "Financement 0",
+      "Passation des marchés 0",
+      "Exécution 1",
+      "Réception 0",
+      "Clôture 0",
+    ]);
+    expect(screen.getAllByText("Aucun projet à cette étape.")).toHaveLength(5);
     expect(await violations(m.rendu.container)).toEqual([]);
   });
 });

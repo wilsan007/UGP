@@ -18,13 +18,14 @@ import type { Projet } from "./donnees";
 import { useDroitsProjets } from "./donnees";
 import { EtatDuProjet, FeuDuProjet, usePourcent } from "./Etats";
 import { Frise } from "./Frise";
+import { Kanban } from "./Kanban";
 import { ListeMisesAJour } from "./ListeMisesAJour";
 import { useDroitsTaches } from "../suivi/donnees";
 import { SuiviTaches } from "../suivi/SuiviTaches";
 import { SaisieProjet } from "./SaisieProjet";
 import "./projets.css";
 
-const VUES = ["liste", "frise", "suivi", "mises_a_jour"] as const;
+const VUES = ["liste", "kanban", "frise", "suivi", "mises_a_jour"] as const;
 const ETAPES = ["identification", "financement", "passation", "execution", "reception", "cloture"] as const;
 const STATUTS_PROJET = ["actif", "suspendu", "clos", "annule"] as const;
 
@@ -108,7 +109,13 @@ export function Projets() {
                 { cle: "statut", titre: t("projet.etat"), options: STATUTS_PROJET.map((valeur) => ({ valeur, libelle: t(`projet.etat.${valeur}`) })) },
               ]}
               vide={ecrit ? t("projet.vide_gestion") : centrale ? t("projet.vide") : t("projet.vide_ministere")}
-              rendu={vue === "frise" ? (projets) => <Frise projets={projets} /> : undefined}
+              rendu={
+                vue === "frise"
+                  ? (projets) => <Frise projets={projets} />
+                  : vue === "kanban"
+                    ? (projets) => <Kanban projets={projets} />
+                    : undefined
+              }
             />
           )}
         </Onglets>
