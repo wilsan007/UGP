@@ -61,4 +61,5 @@ MESSAGES = {
     "CONFIRMATION_REQUISE": "Confirmez le changement avant de l'enregistrer.",
     "PROJET_PAS_ACTIF": "Le projet auquel ce rattachement se rapporte n'est pas actif.",
     "ALLOCATION_INCONNUE": "Cette allocation n'existe pas.",
+    "CONFORMITE_REQUISE": "Pour approuver, cochez « conforme au PTBA » et « conforme à la convention ».",
 }

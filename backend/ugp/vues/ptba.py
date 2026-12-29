@@ -38,7 +38,7 @@ class PtbaSaisie(serializers.Serializer):
 class ActiviteLecture(serializers.ModelSerializer):
     class Meta:
         model = ActiviteVue
-        fields = ["id", "cle", "numero", "intitule", "responsable", "don_id", "trimestre_debut",
+        fields = ["id", "cle", "numero", "intitule", "responsable", "don_id", "projet_id", "trimestre_debut",
                   "trimestre_fin", "budget", "devise", "engage", "paye", "reste", "taux_depense", "realise"]
 
 
