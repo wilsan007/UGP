@@ -449,3 +449,46 @@
   color: var(--muted);
   font-size: var(--t-sm);
 }
+
+/* ---------- Les trois temps ---------- */
+.tableau__temps {
+  margin-block-start: var(--s4);
+}
+.tableau__bilan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--s4);
+  margin: 0;
+}
+.tableau__bilan > * {
+  margin-block-start: 0; /* .card espace ses enfants empilés ; ici ils sont côte à côte */
+}
+.tableau__bilan dt {
+  color: var(--muted);
+  font-size: var(--t-sm);
+  font-weight: 650;
+}
+.tableau__bilan dd {
+  margin: 0;
+}
+.tableau__bilan dd.muted {
+  margin-block-start: var(--s1);
+  font-size: var(--t-sm);
+}
+.tableau__bilan .tableau__bilan-montant {
+  margin-block-start: var(--s1);
+  font-size: var(--t-lg);
+  font-weight: 650;
+}
+.tableau__somme,
+.tableau__documents {
+  display: block;
+}
+.tableau__somme .montant {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.tableau__documents {
+  inline-size: fit-content;
+  font-size: var(--t-sm);
+}

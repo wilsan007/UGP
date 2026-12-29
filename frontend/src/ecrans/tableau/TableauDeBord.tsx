@@ -34,7 +34,7 @@ export function TableauDeBord() {
           </PageEntete>
           </div>
           <AFaire tableau={tableau} />
-          {tableau.chiffres.length === 0 && tableau.projets.length === 0 && tableau.dossiers.every((e) => e.dons + e.prets === 0) ? (
+          {tableau.chiffres.length === 0 && tableau.projets.length === 0 && tableau.a_venir.besoins.length === 0 && tableau.dossiers.every((e) => e.dons + e.prets === 0) ? (
             <section className="card empty">
               <p>{t("tableau.vide")}</p>
               <Link to="/dons" className="detail__lien">

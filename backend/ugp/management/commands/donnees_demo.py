@@ -185,6 +185,18 @@ EN_CHEMIN = [
     ("P-SAN-1", 2, 2, 5, "brouillon"),
     ("P-AGR-2", 1, 20, 3, "signe"),
 ]
+# Pièces d'un projet, une par famille : projet, type, nom, qui la dépose
+PIECES_PROJET = [
+    ("P-SAN-1", "convention_partenaire", "convention-ordre-des-medecins.pdf", "resp"),
+    ("P-SAN-1", "ptba", "ptba-signe.pdf", "focal"),
+    ("P-SAN-1", "tdr", "tdr-controle-des-travaux.pdf", "focal"),
+    ("P-SAN-1", "dao", "dao-equipements-medicaux.pdf", "focal"),
+    ("P-SAN-1", "rapport", "rapport-de-visite.pdf", "focal"),
+    ("P-EAU-1", "convention_partenaire", "convention-comites-de-l-eau.pdf", "resp"),
+    ("P-EAU-1", "tdr", "tdr-etude-hydrogeologique.pdf", "focal"),
+    ("P-EAU-1", "dao", "dao-forages.pdf", "focal"),
+    ("P-EDU-1", "ptba", "ptba-signe.pdf", "focal"),
+]
 
 
 def ajouter_mois(jour, mois):
@@ -243,6 +255,8 @@ class Command(BaseCommand):
         self._ptba_et_rapports()
         self._decaissements()
         self._taches()
+        self._documents()
+        self._projet_clos()
 
     def _comptes(self, centrale, mdp):
         for code, nom in MINISTERES:
@@ -271,6 +285,7 @@ class Command(BaseCommand):
                          for code, nom in DOMAINES.items()}
         for code, montant in BESOINS.items():
             Besoin.objects.create(org_id=self.org.id, domaine_id=self.domaines[code].id,
+                                  entite_id=self.entites[code].id,
                                   annee_debut=self.annee_courante, annee_fin=self.annee_courante + 2,
                                   intitule=f"Plan {DOMAINES[code].lower()}", source="Fictif", montant=D(montant))
         for devise, taux in (("USD", "177.721"), ("EUR", "193.5")):
@@ -534,3 +549,77 @@ class Command(BaseCommand):
             d.paye_le = jour + timedelta(days=5)
             d.save(update_fields=["statut", "paye_le", "reference_paiement"])
 
+    def _piece(self, projet, qui, genre, nom, **plus):
+        return Document.objects.create(
+            org_id=self.org.id, entite_id=projet.entite_id, projet_id=projet.id, type=genre, nom=nom,
+            mime="application/pdf", taille=12_000, sha256=hashlib.sha256(f"{projet.code}{nom}".encode()).hexdigest(),
+            depose_par=self.comptes[qui].pk, **plus)
+
+    def _documents(self):
+        for code, genre, nom, qui in PIECES_PROJET:
+            projet, entite, *_ = self.projets[code]
+            courriel = f"{qui}.{entite.lower()}@demo.dj"
+            self.comme(courriel)
+            self._piece(projet, courriel, genre, nom)
+
+    def _projet_clos(self):
+        """Un projet fini : 400 000 obtenus, 340 000 dépensés, 50 000 rendus au don, 10 000 encore à rendre."""
+        don, annee = self.dons["DON-BM-SAN"], self.annee - 1
+        gestion, focal, resp = "gestion@demo.dj", "focal.san@demo.dj", "resp.san@demo.dj"
+        self.comme(gestion)
+        projet = Projet.objects.create(
+            org_id=self.org.id, entite_id=self.entites["SAN"].id, code="P-SAN-0", domaine_id=self.domaines["SAN"].id,
+            intitule="Dispensaires ruraux", responsable="Chef de projet", etape="reception",
+            date_debut=date(annee, 1, 1), date_fin=date(annee, 12, 31), cree_par=self.comptes[gestion].pk)
+        base = {"org_id": self.org.id, "entite_id": projet.entite_id, "projet_id": projet.id}
+        part = ProjetDon.objects.create(**base, don_id=don.id, montant_alloue=D("400000"))
+        composante = Composante.objects.create(**base, don_id=don.id, numero=1, intitule=COMPOSANTES[0],
+                                               montant=D("400000"))
+        self.comme(focal)
+        ptba = Ptba.objects.create(**base, annee=annee, cree_par=self.comptes[focal].pk)
+        activite = PtbaActivite.objects.create(
+            **base, ptba_id=ptba.id, numero=1, intitule="Construction de dispensaires", responsable="Chef de projet",
+            don_id=don.id, trimestre_debut=1, trimestre_fin=4, budget=D("400000"),
+            composante_id=composante.id)
+        ptba.statut = "soumis"
+        ptba.save(update_fields=["statut"])
+        self.comme("decideur@demo.dj")
+        ptba.statut = "approuve"
+        ptba.save(update_fields=["statut"])
+        # la mise à jour de fin d'année, puis celle du dernier trimestre dû : sans elle, aucun paiement
+        for an, trimestre in ((annee, 4), (self.annee, self.trimestre)):
+            self.comme(focal)
+            r = Rapport.objects.create(**base, annee=an, trimestre=trimestre, realisations="Dispensaires livrés.",
+                                       cree_par=self.comptes[focal].pk)
+            if an == annee:
+                RapportActivite.objects.create(**base, rapport_id=r.id, cle_activite=activite.cle, realise=D(100))
+            r.statut = "soumis"
+            r.save(update_fields=["statut"])
+            self.comme(gestion)
+            r.statut = "valide"
+            r.save(update_fields=["statut"])
+        self.comme(focal)
+        d = Decaissement.objects.create(
+            **base, don_id=don.id, activite_id=activite.id, objet="Décompte final — dispensaires",
+            beneficiaire="Entreprise fictive", montant=D("340000"), date_operation=date(annee, 11, 15),
+            cree_par=self.comptes[focal].pk)
+        self._piece(projet, focal, "facture", "decompte-final.pdf", decaissement_id=d.id)
+        self._piece(projet, focal, "pv_reception", "pv-reception-definitive.pdf")
+        d.statut = "en_signature"
+        d.save(update_fields=["statut"])
+        d.refresh_from_db()
+        for rang, courriel in enumerate([resp, gestion, "decideur@demo.dj"], start=1):
+            self.comme(courriel)
+            u = self.comptes[courriel]
+            Signature.objects.create(**base, decaissement_id=d.id, rang=rang, utilisateur_id=u.pk, nom=u.nom_complet,
+                                     fonction=u.fonction, approuve=True, conforme_ptba=True, conforme_convention=True,
+                                     empreinte=d.empreinte, adresse_ip="127.0.0.1")
+        self.comme(gestion)
+        d.statut, d.paye_le, d.reference_paiement = "paye", date(annee, 11, 20), "VIR-DEMO-CLOS"
+        d.save(update_fields=["statut", "paye_le", "reference_paiement"])
+        projet.etape, projet.statut = "cloture", "clos"
+        projet.save(update_fields=["etape", "statut"])
+        composante.montant = D("350000")
+        composante.save(update_fields=["montant"])
+        part.montant_alloue = D("350000")  # la base compte elle-même les 50 000 rendus
+        part.save(update_fields=["montant_alloue"])

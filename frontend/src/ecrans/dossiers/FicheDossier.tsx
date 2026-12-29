@@ -27,7 +27,7 @@ import "../../shared/gabarits/detail.css";
 import "./dossiers.css";
 
 const ONGLETS = ["historique", "suivi", "documents"] as const;
-const PIECES = ["requete", "evaluation", "approbation", "convention", "texte_officiel", "avis_juridique", "entree_vigueur", "autre"] as const;
+const PIECES = ["requete", "evaluation", "approbation", "convention", "texte_officiel", "avis_juridique", "entree_vigueur", "correspondance", "autre"] as const;
 const ICONES: Record<EtatEtape, IconName> = { franchie: "check", non_requise: "forward", non_renseignee: "info", en_cours: "clock", arretee: "close", a_venir: "info" };
 
 export function FicheDossier() {
@@ -169,6 +169,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
               types={PIECES}
               type={PIECE_DE_L_ETAPE[dossier.etape] ?? "autre"}
               ecrit={ecrit && enCours}
+              parFamille
               vide={t("document.vide")}
             />
           )}

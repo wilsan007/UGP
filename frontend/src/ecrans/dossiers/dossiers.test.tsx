@@ -170,7 +170,7 @@ it("le tableau de bord compte prêts et dons à part, et mène aux dossiers à f
     ],
     a_faire: { ...VIDE.a_faire, dossiers: [{ id: DOSSIER.id, code: "FIN-1", intitule: "Vaccination", etape: "parlement" as const, chez: "parlement" as const, jours: 40, jours_limite: 12 }] },
   };
-  await ouvrir("/tableau-de-bord", "gestion", { listes: { ...listesDossiers(), "/tableau-de-bord": () => ({ corps }) } });
+  await ouvrir("/tableau-de-bord?vue=a_venir", "gestion", { listes: { ...listesDossiers(), "/tableau-de-bord": () => ({ corps }) } });
   const [ligne, ...reste] = await screen.findAllByTestId("etape-dossiers");
   expect(reste).toEqual([]);
   expect(within(ligne!).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Parlement", "1", "2"]);

@@ -13,6 +13,50 @@ export interface Chiffres {
   reste_a_recevoir: string;
 }
 
+/** L'argent d'un projet, dans une devise. `mobilise` compte aussi ce qu'il a rendu depuis. */
+export interface MontantsProjet {
+  devise: string;
+  mobilise: string;
+  decaisse: string;
+  /** Rendu par un projet fermé à ses dons : de nouveau libre pour un autre projet. */
+  realloue: string;
+  reste: string;
+}
+
+export interface EnCours {
+  devise: string;
+  mobilise: string;
+  /** Versé par les bailleurs sur les dons qui financent ces projets, chaque don compté une fois. */
+  recu: string;
+  decaisse: string;
+}
+
+interface Requetes {
+  nombre: number;
+  /** En devise de référence ; vide quand un taux manque. */
+  montant: string | null;
+}
+
+export interface AVenir {
+  /** Vide pour un ministère : la couverture d'un domaine dit ce qu'ont reçu les autres. */
+  domaines: { id: string; nom: string; besoin: string; mobilise: string | null; reste: string | null; taux_couverture: string | null }[];
+  /** `nom` vide : les besoins nationaux, qu'aucun ministère ne porte. */
+  ministeres: { id: string | null; nom: string | null; besoins: { nombre: number; montant: string }; dons: Requetes; prets: Requetes }[];
+  besoins: { id: string; intitule: string; domaine: string; domaine_id: string; entite: string | null; annee_debut: number; annee_fin: number; montant: string }[];
+  requetes: {
+    id: string;
+    code: string;
+    intitule: string;
+    nature: "don" | "pret";
+    entite: string;
+    donateur: string;
+    etape: EtapeDossier;
+    montant: string;
+    devise: string;
+    documents: number;
+  }[];
+}
+
 export interface LigneProjet {
   id: string;
   code: string;
@@ -25,6 +69,9 @@ export interface LigneProjet {
   activites_terminees: number;
   taux_financier: string | null;
   taux_manquant: boolean;
+  montants: MontantsProjet[];
+  /** Les pièces que ce compte peut ouvrir, celles des financements comprises. */
+  documents: number;
   feu: Projet["feu"];
 }
 
@@ -78,6 +125,9 @@ export interface Tableau {
   /** Les devises sans taux : tant qu'il en manque une, il n'y a pas de total converti. */
   devises_sans_taux: string[];
   projets: LigneProjet[];
+  a_venir: AVenir;
+  en_cours: { chiffres: EnCours[]; total_converti: EnCours | null };
+  clos: { chiffres: MontantsProjet[]; total_converti: MontantsProjet | null };
   repartitions: { donateurs: Part[]; ministeres: Part[]; domaines: Part[] };
   ptba: {
     execution: { devise: string; budget: string; paye: string; taux_execution: string | null; realise: string | null }[];

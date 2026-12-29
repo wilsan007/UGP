@@ -98,6 +98,7 @@ class Besoin(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()
     domaine_id = models.UUIDField()
+    entite_id = models.UUIDField(null=True)  # le ministère qui l'exprime ; vide : besoin national
     annee_debut = models.SmallIntegerField()
     annee_fin = models.SmallIntegerField()
     intitule = models.TextField()
@@ -341,6 +342,26 @@ class ProjetDon(models.Model):
         db_table = "projet_don"
 
 
+class ProjetDonVue(models.Model):
+    """`v_projet_don` : l'argent d'un projet, don par don, dans la devise du don."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    don_id = models.UUIDField()
+    devise = models.CharField(max_length=3)
+    dossier_id = models.UUIDField(null=True)
+    alloue = models.DecimalField(max_digits=20, decimal_places=2)
+    rendu = models.DecimalField(max_digits=20, decimal_places=2)  # par un projet fermé, à ses dons
+    mobilise = models.DecimalField(max_digits=20, decimal_places=2)  # alloué + rendu
+    paye = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "v_projet_don"
+
+
 class Jalon(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()
@@ -582,6 +603,32 @@ class Document(models.Model):
     class Meta:
         managed = False
         db_table = "document"
+
+
+class DocumentVue(models.Model):
+    """`v_document` : le registre, avec la famille calculée par la base. Une ligne ne s'y voit que si la table de sa
+    famille la montre à ce compte (plan, §6.3)."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField(null=True)
+    don_id = models.UUIDField(null=True)
+    projet_id = models.UUIDField(null=True)
+    decaissement_id = models.UUIDField(null=True)
+    dossier_id = models.UUIDField(null=True)
+    tache_id = models.UUIDField(null=True)
+    famille = models.TextField()
+    type = models.TextField()
+    nom = models.TextField()
+    mime = models.TextField()
+    taille = models.IntegerField()
+    sha256 = models.CharField(max_length=64)
+    depose_par = models.UUIDField()
+    depose_le = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = "v_document"
 
 
 class Notification(models.Model):

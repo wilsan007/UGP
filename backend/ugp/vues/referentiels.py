@@ -171,14 +171,34 @@ def taux(request):
     return Response(TauxLecture(TauxChange.objects.get(pk=saisie.validated_data["id"])).data, 201)
 
 
+def _ministeres(besoins):
+    """Les noms d'une page, en une requête."""
+    return {"entites": dict(Entite.objects.filter(pk__in={b.entite_id for b in besoins if b.entite_id})
+                            .values_list("id", "nom"))}
+
+
 class BesoinLecture(serializers.ModelSerializer):
+    entite_nom = serializers.SerializerMethodField()
+
+    def get_entite_nom(self, besoin):
+        return self.context["entites"].get(besoin.entite_id)
+
     class Meta:
         model = Besoin
-        fields = ["id", "domaine_id", "annee_debut", "annee_fin", "intitule", "source", "montant", "actif"]
+        fields = ["id", "domaine_id", "entite_id", "entite_nom", "annee_debut", "annee_fin", "intitule", "source",
+                  "montant", "actif"]
+
+
+def _ministere(valeur):
+    """Le ministère qui exprime le besoin. Vide : un besoin national."""
+    if valeur is not None and not Entite.objects.filter(pk=valeur).exists():  # RLS : son organisation seulement
+        raise serializers.ValidationError("Ministère inconnu.")
+    return valeur
 
 
 class BesoinSaisie(serializers.ModelSerializer):
     id = serializers.UUIDField()
+    entite_id = serializers.UUIDField(required=False, allow_null=True)
     intitule = serializers.CharField(max_length=300)
     source = serializers.CharField(max_length=200)
     montant = serializers.DecimalField(max_digits=20, decimal_places=2, coerce_to_string=True)
@@ -187,7 +207,10 @@ class BesoinSaisie(serializers.ModelSerializer):
 
     class Meta:
         model = Besoin
-        fields = ["id", "domaine_id", "annee_debut", "annee_fin", "intitule", "source", "montant"]
+        fields = ["id", "domaine_id", "entite_id", "annee_debut", "annee_fin", "intitule", "source", "montant"]
+
+    def validate_entite_id(self, valeur):
+        return _ministere(valeur)
 
     def validate(self, donnees):
         if donnees["annee_fin"] < donnees["annee_debut"]:
@@ -200,6 +223,7 @@ class BesoinSaisie(serializers.ModelSerializer):
 
 
 class BesoinModification(serializers.ModelSerializer):
+    entite_id = serializers.UUIDField(required=False, allow_null=True)
     intitule = serializers.CharField(max_length=300, required=False)
     source = serializers.CharField(max_length=200, required=False)
     montant = serializers.DecimalField(max_digits=20, decimal_places=2, required=False, coerce_to_string=True)
@@ -208,7 +232,10 @@ class BesoinModification(serializers.ModelSerializer):
 
     class Meta:
         model = Besoin
-        fields = ["annee_debut", "annee_fin", "intitule", "source", "montant", "actif"]
+        fields = ["entite_id", "annee_debut", "annee_fin", "intitule", "source", "montant", "actif"]
+
+    def validate_entite_id(self, valeur):
+        return _ministere(valeur)
 
 
 @api_view(["GET", "POST"])
@@ -219,11 +246,12 @@ def besoins(request):
         requete = Besoin.objects.all()
         if request.query_params.get("domaine"):
             requete = requete.filter(domaine_id=request.query_params["domaine"])
-        return Response(lister(request, requete, BesoinLecture, tris, ("intitule", "source")))
+        return Response(lister(request, requete, BesoinLecture, tris, ("intitule", "source"), _ministeres))
     saisie = BesoinSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     Besoin(org_id=request.user.org_id, **saisie.validated_data).save(force_insert=True)
-    return Response(BesoinLecture(Besoin.objects.get(pk=saisie.validated_data["id"])).data, 201)
+    cree = Besoin.objects.get(pk=saisie.validated_data["id"])
+    return Response(BesoinLecture(cree, context=_ministeres([cree])).data, 201)
 
 
 @api_view(["PATCH"])
@@ -241,7 +269,8 @@ def besoin(request, id):
         reference = Organisation.objects.first()
         verifier_montant(cible.montant, reference.devise_reference, "montant")
         cible.save(update_fields=champs)
-    return Response(BesoinLecture(Besoin.objects.get(pk=id)).data)
+    cible.refresh_from_db()
+    return Response(BesoinLecture(cible, context=_ministeres([cible])).data)
 
 
 class DomaineBesoinLecture(serializers.ModelSerializer):

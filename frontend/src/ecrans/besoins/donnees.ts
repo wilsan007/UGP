@@ -22,6 +22,9 @@ export interface Domaines {
 export interface Besoin {
   id: string;
   domaine_id: string;
+  /** Le ministère qui l'exprime ; vide : un besoin national. */
+  entite_id: string | null;
+  entite_nom: string | null;
   annee_debut: number;
   annee_fin: number;
   intitule: string;

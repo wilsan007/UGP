@@ -24,6 +24,9 @@ export const VIDE: Tableau = {
   taux: [],
   devises_sans_taux: [],
   projets: [],
+  a_venir: { domaines: [], ministeres: [], besoins: [], requetes: [] },
+  en_cours: { chiffres: [], total_converti: null },
+  clos: { chiffres: [], total_converti: null },
   repartitions: { donateurs: [], ministeres: [], domaines: [] },
   ptba: { execution: [], non_approuves: [] },
   dossiers: [],
@@ -49,9 +52,26 @@ export const TABLEAU: Tableau = {
       activites_terminees: 1,
       taux_financier: "7.2",
       taux_manquant: false,
+      montants: [{ devise: "USD", mobilise: "900.00", decaisse: "250.00", realloue: "0.00", reste: "650.00" }],
+      documents: 3,
       feu: { couleur: "rouge", mot: "Critique", raisons: ["Jalon « Livraison » en retard de 900 jours."] },
     },
   ],
+  a_venir: {
+    domaines: [{ id: "dom-1", nom: "Eau", besoin: "900000.00", mobilise: "300000.00", reste: "600000.00", taux_couverture: "33.3" }],
+    ministeres: [
+      { id: "e1", nom: "Ministère de l'Eau", besoins: { nombre: 1, montant: "900000.00" }, dons: { nombre: 1, montant: "177721.00" }, prets: { nombre: 1, montant: null } },
+      { id: null, nom: null, besoins: { nombre: 2, montant: "50000.00" }, dons: { nombre: 0, montant: "0" }, prets: { nombre: 0, montant: "0" } },
+    ],
+    besoins: [{ id: "b1", intitule: "Plan eau", domaine: "Eau", domaine_id: "dom-1", entite: null, annee_debut: 2027, annee_fin: 2029, montant: "900000.00" }],
+    requetes: [
+      { id: "dos-1", code: "FIN-1", intitule: "Forages", nature: "don", entite: "Ministère de l'Eau", donateur: "Banque fictive", etape: "negociation", montant: "1000.00", devise: "USD", documents: 2 },
+    ],
+  },
+  en_cours: {
+    chiffres: [{ devise: "USD", mobilise: "900.00", recu: "600.00", decaisse: "250.00" }],
+    total_converti: { devise: "DJF", mobilise: "159948.90", recu: "106632.60", decaisse: "44430.25" },
+  },
   repartitions: {
     donateurs: [
       { id: "d1", nom: "Banque fictive", devise: "DJF", montant: "200.00" },

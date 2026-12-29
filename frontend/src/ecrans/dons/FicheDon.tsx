@@ -29,7 +29,7 @@ import "../../shared/gabarits/detail.css";
 const ONGLETS = ["repartition", "versements", "avenants", "obligations", "documents"] as const;
 
 /** Ce qui se joint à un don ; factures et preuves se joignent à un projet. */
-const PIECES = ["convention", "avenant", "rapport", "autre"] as const;
+const PIECES = ["convention", "avenant", "correspondance", "rapport", "autre"] as const;
 
 /** Les gestes offerts dans chaque état (plan, §7.1), et l'état où chacun mène. */
 const GESTES = { activer: "actif", annuler: "annule", suspendre: "suspendu", reprendre: "actif", clore: "clos" } as const;
@@ -175,6 +175,7 @@ function Fiche({ don }: { don: Don }) {
               types={PIECES}
               type={don.statut === "brouillon" ? "convention" : "avenant"}
               ecrit={ecrit}
+              parFamille
               vide={ecrit ? t("document.vide_gestion") : t("document.vide")}
             />
           )}

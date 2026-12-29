@@ -187,6 +187,8 @@ domaine ─ besoin                                                              
 | `agent`, `tache_agent`, `absence` | 21 | Personnel sans salaire ni numéro social ; un compte est facultatif. |
 | `convention_partenariat` | 19 | Circuit propre, distinct de celui des décaissements. |
 | `demande_fonds` | 20 | Une demande rejetée se reprend par une nouvelle, liée à l'ancienne. |
+| `document_convention`, `document_bailleur`, `document_partenariat`, `document_ptba`, `document_tdr`, `document_dao`, `document_decaissement`, `document_projet` | 14 ter | Une table par famille, avec sa propre RLS (§6.3). `document` reste le registre des fichiers : la base y calcule la famille d'après le type et le rattachement, et range la pièce elle-même. |
+| `besoin.entite_id`, `projet_don.montant_rendu` | 14 ter | Le ministère qui exprime le besoin (vide : besoin national). Ce qu'un projet clos ou annulé a rendu à un don, compté par la base. |
 
 Trois vues donnent les totaux : `v_don`, `v_activite`, `v_projet`. `v_domaine` donne les besoins. **Lisez les totaux dans ces vues ; ne les recalculez pas.**
 
@@ -280,11 +282,22 @@ Les réglages sont locaux à la transaction. C'est ce qui permet de réutiliser 
 | Projets et tout ce qui en dépend | Tous | Les siens |
 | Dons, avenants, versements | Tous | Ceux qui financent un de ses projets |
 | Allocations d'un don partagé | Toutes | La sienne seulement |
-| Besoins de financement | Oui | Non |
+| Besoins de financement | Tous | Ceux qu'il a exprimés |
 | Dossiers de financement | Tous | Ceux où il est le ministère demandeur |
 | Audit | Administrateur, décideur | Non |
 
 Un ministère voit donc le montant total d'un don partagé, mais pas les autres projets financés. Pour un ministère, `alloue`, `engage` et `paye` de `v_don` portent **sur ses projets**. L'écran doit l'écrire : « Votre part ».
+
+**Documents, par famille** (lot 14 ter). Une pièce se lit si, et seulement si, sa ligne se lit dans la table de sa famille ; elle se dépose si cette table l'accepte.
+
+| Famille | Contenu | Lecture | Dépôt |
+|---|---|---|---|
+| `convention` | Convention, avenant, texte officiel, avis juridique, entrée en vigueur | Centrale ; ministère demandeur ou financé | Gestionnaire central |
+| `bailleur` | Requête, évaluation, approbation, correspondance, rapport au bailleur | Centrale ; ministère demandeur, ou financé par le don | Gestionnaire central |
+| `partenariat` | Convention d'un projet avec un partenaire | Centrale ; ministère du projet | Responsable du ministère, ou gestionnaire pour un projet interne ; pas le point focal |
+| `ptba`, `projet` | Plan annuel signé ; preuves et rapports | Centrale ; ministère du projet | Saisie du ministère |
+| `decaissement` | Facture, PV de réception, et toute pièce jointe à une demande | Centrale ; ministère du projet | Saisie du ministère |
+| `tdr`, `dao` | Termes de référence, dossier d'appel d'offres | Comme `projet`, **sauf le rôle `lecteur`** | Saisie du ministère |
 
 ### 6.4 Accès simultanés
 
@@ -516,7 +529,7 @@ Tout est sous `/api`, en JSON, avec session par cookie et jeton CSRF. Tout est f
 | `/decaissements/<id>/controles` | GET | tous | §7.2 |
 | `/decaissements/<id>/soumission`, `/signature`, `/paiement`, `/annulation` | POST | selon §5 | |
 | `/decaissements/<id>/derogations`, `/derogations/<id>/decision` | POST | selon §5 | |
-| `/documents`, `/documents/<id>` | POST, GET | selon le rattachement | §8.3 |
+| `/documents`, `/documents/<id>` | POST, GET | selon la famille (§6.3) | §8.3 ; `filtre.famille`, et `dossier_projet=<id>` : les pièces d'un projet et de ses financements |
 | `/tableau-de-bord` | GET | tous | chiffres selon la RLS |
 | `/notifications`, `/notifications/<id>/lue` | GET, POST | soi-même | |
 | `/utilisateurs`, `/circuit`, `/audit` | | administrateur | audit : décideur aussi |
@@ -610,7 +623,11 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 
 **Tableau de bord**
 - Quatre chiffres : accordé, reçu, dépensé, reste à recevoir. Par devise, avec un total converti si les taux existent.
-- Projets : nom, ministère, étape, feu et raisons, % avancement, % dépensé.
+- Trois onglets, à la suite dans le rapport imprimé (lot 14 ter) :
+  - **À venir** : par domaine, besoin, mobilisé et reste à mobiliser ; par ministère, besoins, requêtes de dons et de prêts (jamais additionnés) ; la liste des requêtes et des besoins.
+  - **En cours** : mobilisé, reçu, décaissé ; projets avec nom, ministère, étape, feu et raisons, mobilisé, décaissé, % dépensé, % avancement.
+  - **Clos** : mobilisé, décaissé, réalloué (rendu aux dons après la fermeture), reste à réallouer, projet par projet.
+- Chaque projet et chaque requête mène à ses documents, avec leur nombre.
 - Répartition par donateur, ministère, domaine : barres horizontales triées, avec valeurs. Pas de camembert.
 - PTBA : taux d'exécution (argent) et réalisé (activités), liste des PTBA non approuvés.
 - « À faire » : ce qui attend **cet** utilisateur (signatures, validations, saisies).
@@ -864,6 +881,10 @@ Voir §13, avec de vrais agents de l'administration et des données fictives.
 
 Demandé le 29/12/2026, d'après la gestion de projet de compta (`803_pm_preuve_obligatoire_action.sql`). Migration `0009` : `tache`, `tache_evenement`, `document.tache_id`. Écran : onglet « Suivi des tâches » sur Projets, sur la fiche d'un projet et sur celle d'un dossier. Ne sont pas repris : kanban, messagerie, minuteur, sous-tâches. **Fini quand :** la base refuse une tâche faite sans document, même en SQL direct.
 
+### Lot 14 ter — Documents par famille, tableau de bord en trois temps
+
+Demandé le 30/12/2026. Migration `0011` : les huit tables de documents (§4, §6.3), `besoin.entite_id`, `projet_don.montant_rendu`, vues `v_document` et `v_projet_don`. **Fini quand :** en SQL direct, un ministère ne lit aucune table de documents d'un autre, un `lecteur` ne lit ni TDR ni DAO, et une pièce ne se range pas dans une autre famille que la sienne.
+
 ### Lot 15 — Mise en place du projet
 
 Équipe avec rôles, compte du projet, obligations « préalables ». **Fini quand :** la base refuse l'étape « exécution » sans responsable désigné, sans compte, ou avec une condition préalable non remplie.
@@ -1052,3 +1073,7 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 | Quels achats se passent de TDR ou d'appel d'offres ? | Dispense motivée du décideur |
 | Heures par semaine, jours ouvrés, jours fériés ? | À donner avant le lot 21 |
 | Suit-on le temps réellement passé ? | Non, heures estimées seulement |
+| Un compte de simple lecture voit-il les TDR et les DAO ? | Non |
+| Qui dépose une convention avec un partenaire ? | Le responsable du ministère, pas le point focal |
+| Un ministère lit-il les échanges avec le bailleur ? | Oui, pour ses propres demandes et les dons qui le financent |
+| Que veut dire « réalloué » ? | La part qu'un projet fermé a rendue à ses dons, libre pour un autre projet |

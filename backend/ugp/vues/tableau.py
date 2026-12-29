@@ -3,6 +3,7 @@
 Aucun total n'est recalculé ici : on lit `v_don`, `v_projet` et `v_activite`. Les conversions en devise
 de référence valent `null` dès qu'un taux manque : jamais zéro (plan, §2 règle 2).
 """
+from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -10,10 +11,22 @@ from django.db import connection
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from .. import trois_temps
 from ..acces import SessionComplete
 from ..alertes import JOURS_DOSSIER_IMMOBILE, JOURS_LIMITE_PROCHE
 from ..feu import charger, feu
-from ..models import ActiviteVue, Decaissement, Derogation, DonVue, Dossier, ProjetVue, Ptba, Rapport, TauxChange
+from ..models import (
+    ActiviteVue,
+    Decaissement,
+    Derogation,
+    DonVue,
+    Dossier,
+    ProjetDonVue,
+    ProjetVue,
+    Ptba,
+    Rapport,
+    TauxChange,
+)
 from ..signataires import demandes_a_signer
 from .decaissements import SAISIE_ENTITE
 from .dossiers import ETAPES
@@ -198,7 +211,8 @@ def tableau_de_bord(request):
     accordes = [don for don in dons if don.statut not in NON_ACCORDES]
     projets = list(ProjetVue.objects.all())
     rapports = list(Rapport.objects.all())
-    donnees = charger(projets, jour, dons={don.id: don for don in dons}, rapports=rapports)
+    parts = list(ProjetDonVue.objects.all())
+    donnees = charger(projets, jour, dons={don.id: don for don in dons}, rapports=rapports, allocations=parts)
     noms, reference = _noms()
     taux, dates_taux, date_taux = {}, {}, None
     for ligne in TauxChange.objects.order_by("date_taux"):
@@ -209,6 +223,16 @@ def tableau_de_bord(request):
     ptbas = list(Ptba.objects.all())
     activites = list(ActiviteVue.objects.filter(statut_ptba="approuve", annee=jour.year))
     par_projet = {projet.id: projet for projet in projets}
+
+    def converti(valeurs):
+        return _converti(valeurs, reference, taux)
+
+    parts_du_projet = defaultdict(list)
+    for part in parts:
+        parts_du_projet[part.projet_id].append(part)
+    fermes = {projet.id for projet in projets if projet.statut in trois_temps.FERMES}
+    domaines, besoins, pieces = trois_temps.lire()
+    documents_du_projet = trois_temps.documents_par_projet(pieces, parts)
 
     finances = {allocation.projet_id for allocation in donnees["allocations"]}
     lignes_projets = []
@@ -223,6 +247,8 @@ def tableau_de_bord(request):
             "activites": projet.activites, "activites_terminees": projet.activites_terminees,
             "taux_financier": None if projet.taux_financier is None else str(projet.taux_financier),
             "taux_manquant": projet.alloue is None and projet.id in finances,
+            "montants": trois_temps.montants(parts_du_projet[projet.id]),
+            "documents": documents_du_projet(projet.id),
             "feu": resultat.en_json()})
     lignes_projets.sort(key=lambda ligne: (ORDRE_FEU[ligne["feu"]["couleur"]], ligne["code"]))
 
@@ -232,8 +258,8 @@ def tableau_de_bord(request):
         don = next((d for d in dons if d.id == allocation.don_id), None)
         if projet is None or don is None:
             continue
-        allocations_entite.append((projet.entite_id, allocation.montant_alloue, don.devise))
-        allocations_domaine.append((projet.domaine_id, allocation.montant_alloue, don.devise))
+        allocations_entite.append((projet.entite_id, allocation.alloue, don.devise))
+        allocations_domaine.append((projet.domaine_id, allocation.alloue, don.devise))
 
     execution = {}
     for activite in activites:
@@ -261,6 +287,9 @@ def tableau_de_bord(request):
         "devises_sans_taux": sorted({don.devise for don in accordes
                                      if don.devise != reference and don.devise not in taux}),
         "projets": lignes_projets,
+        "a_venir": trois_temps.a_venir(domaines, besoins, dossiers, noms, pieces, converti),
+        "en_cours": trois_temps.en_cours([p for p in parts if p.projet_id not in fermes], dons, reference, converti),
+        "clos": trois_temps.clos([p for p in parts if p.projet_id in fermes], reference, converti),
         "repartitions": {
             "donateurs": _repartition([(don.donateur_id, don.montant, don.devise) for don in accordes],
                                       noms["donateur"], reference, taux),

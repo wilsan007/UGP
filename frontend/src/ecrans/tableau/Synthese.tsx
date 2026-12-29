@@ -5,17 +5,18 @@ import { useTranslation } from "react-i18next";
 
 import { ECRANS } from "../../app/ecrans";
 import { afficherDate } from "../../shared/dates";
+import { useVue } from "../../shared/liste/vue";
 import { comparer, partDe } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Icon } from "../../shared/ui/icons";
 import type { IconName } from "../../shared/ui/icons";
 import { Message } from "../../shared/ui/Message";
-import { Montant } from "../../shared/ui/Montant";
+import { Onglets } from "../../shared/ui/Onglets";
 import { Pastille } from "../../shared/ui/Pastille";
-import { useDevises } from "../dons/donnees";
 import { usePourcent } from "../projets/Etats";
 import type { LigneProjet, Part, Tableau } from "./donnees";
 import { DossiersEnCours } from "./DossiersEnCours";
+import { AVenir, Bilan, Clos, DocumentsDuProjet, estFerme, Sommes, useMontant } from "./TroisTemps";
 import "../../shared/liste/liste.css";
 
 const CHIFFRES = ["accorde", "recu", "depense", "reste_a_recevoir"] as const;
@@ -27,6 +28,7 @@ const ICONES: Record<(typeof CHIFFRES)[number], IconName> = {
 };
 const FEUX = { vert: "succes", orange: "attention", rouge: "alerte" } as const;
 const PROJETS_VISIBLES = 10;
+const TEMPS = ["a_venir", "en_cours", "clos"] as const;
 
 /** La puce prend la couleur de l'écran dont elle porte l'icône, comme dans la barre du bas. */
 function teinte(icone: IconName) {
@@ -85,22 +87,51 @@ function Anneau({ part, legende }: { part: number; legende: string }) {
   );
 }
 
-/** Les chiffres, les projets, les répartitions et le PTBA : l'écran et la page d'impression montrent les mêmes. */
+/** L'ensemble, puis les trois temps. L'écran en montre un à la fois ; la page d'impression, les trois à la suite. */
 export function Synthese({ tableau, entier = false }: { tableau: Tableau; entier?: boolean }) {
+  const { t } = useTranslation();
+  const [temps, choisir] = useVue(TEMPS, "en_cours");
+  const contenu = {
+    a_venir: (
+      <>
+        <AVenir tableau={tableau} />
+        <DossiersEnCours etapes={tableau.dossiers} />
+      </>
+    ),
+    en_cours: (
+      <>
+        <Bilan champs={["mobilise", "recu", "decaisse"]} argent={tableau.en_cours} />
+        <Projets projets={tableau.projets.filter((p) => !estFerme(p))} entier={entier} />
+        <Repartitions tableau={tableau} />
+        <PlanAnnuel tableau={tableau} />
+      </>
+    ),
+    clos: <Clos tableau={tableau} />,
+  };
   return (
     <>
       <Argent tableau={tableau} />
-      <DossiersEnCours etapes={tableau.dossiers} />
-      <Projets projets={tableau.projets} entier={entier} />
-      <Repartitions tableau={tableau} />
-      <PlanAnnuel tableau={tableau} />
+      {entier ? (
+        TEMPS.map((code) => (
+          <section key={code} className="detail__zone" aria-labelledby={`tableau-${code}`}>
+            <h2 id={`tableau-${code}`} className="detail__titre">
+              {t(`tableau.temps_${code}`)}
+            </h2>
+            {contenu[code]}
+          </section>
+        ))
+      ) : (
+        <Onglets
+          nom={t("tableau.temps")}
+          onglets={TEMPS.map((code) => ({ code, titre: t(`tableau.temps_${code}`) }))}
+          actif={temps}
+          onChange={choisir}
+        >
+          <div className="detail__zone tableau__temps">{contenu[temps]}</div>
+        </Onglets>
+      )}
     </>
   );
-}
-
-function useMontant() {
-  const { decimales } = useDevises();
-  return (valeur: string, devise: string) => <Montant valeur={valeur} decimales={decimales(devise)} devise={devise} />;
 }
 
 /** Quatre chiffres, devise par devise, puis le total converti : il n'existe que si tous les taux existent. */
@@ -177,16 +208,16 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
   const montres = entier || tout ? projets : projets.slice(0, PROJETS_VISIBLES);
   const depense = (p: LigneProjet) =>
     p.taux_financier !== null ? pourcent(p.taux_financier) : t(p.taux_manquant ? "projet.taux_manquant" : "projet.sans_financement");
-  const titres = [t("ptba.projet"), t("projet.entite"), t("projet.etape"), t("projet.feu"), t("projet.avancement"), t("tableau.depense_pourcent")];
+  const titres = [t("ptba.projet"), t("projet.entite"), t("projet.etape"), t("projet.feu"), t("tableau.mobilise"), t("tableau.decaisse"), t("projet.avancement")];
   return (
     <section className="card detail__zone tableau__section" aria-labelledby="tableau-projets">
-      <EnteteSection id="tableau-projets" titre={t("tableau.projets")} sous={t("tableau.sous_projets")} icone="projets" />
+      <EnteteSection id="tableau-projets" titre={t("tableau.projets_en_cours")} sous={t("tableau.sous_projets")} icone="projets" />
       {projets.length === 0 ? (
         <p className="muted">{t("tableau.aucun_projet")}</p>
       ) : (
         <div className="table-defilante">
           <table className="table stacked tableau__projets">
-            <caption className="visually-hidden">{t("tableau.projets")}</caption>
+            <caption className="visually-hidden">{t("tableau.projets_en_cours")}</caption>
             <thead>
               <tr>
                 {titres.map((titre, i) => (
@@ -201,18 +232,19 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
                 <tr
                   key={p.id}
                   data-testid="projet"
-                  data-feu={p.statut === "clos" || p.statut === "annule" ? "neutre" : p.feu.couleur}
+                  data-feu={p.feu.couleur}
                 >
                   <td data-label={titres[0]}>
                     <Link to="/projets/$id" params={{ id: p.id }} className="detail__lien detail__lien--long">
                       {p.code} — {p.intitule}
                     </Link>
+                    <DocumentsDuProjet projet={p} />
                   </td>
                   <td data-label={titres[1]}>{p.entite}</td>
                   <td data-label={titres[2]}>{t(`projet.etape_${p.etape}`)}</td>
                   <td data-label={titres[3]}>
                     <div>
-                      <Pastille variante={p.statut === "clos" || p.statut === "annule" ? "neutre" : FEUX[p.feu.couleur]}>{p.feu.mot}</Pastille>
+                      <Pastille variante={FEUX[p.feu.couleur]}>{p.feu.mot}</Pastille>
                       {p.feu.raisons.length > 0 && (
                         <ul className="tableau__raisons">
                           {p.feu.raisons.map((r) => (
@@ -223,16 +255,20 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
                     </div>
                   </td>
                   <td data-label={titres[4]} className="num">
+                    <Sommes montants={p.montants} champ="mobilise" vide={t("projet.sans_financement")} />
+                  </td>
+                  <td data-label={titres[5]} className="num">
+                    <Sommes montants={p.montants} champ="decaisse" vide={t("commun.sans_objet")} />
+                    {p.montants.length > 0 && <span className="tableau__activites">{depense(p)}</span>}
+                    <Progres valeur={p.taux_financier} />
+                  </td>
+                  <td data-label={titres[6]} className="num">
                     {pourcent(p.taux_physique)}
                     <Progres valeur={p.taux_physique} />
                     <span className="tableau__activites">
                       {t("composante.activites_sur", { finies: p.activites_terminees, total: p.activites })}
                       <span className="visually-hidden"> {t("composante.activites")}</span>
                     </span>
-                  </td>
-                  <td data-label={titres[5]} className="num">
-                    {depense(p)}
-                    <Progres valeur={p.taux_financier} />
                   </td>
                 </tr>
               ))}

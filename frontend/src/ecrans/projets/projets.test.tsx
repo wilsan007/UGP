@@ -353,10 +353,19 @@ describe("les documents d'un projet", () => {
     await userEvent.click(bouton("Joindre"));
     await screen.findByText("Document joint.");
     expect(ecrits(m)[0]?.corps).toMatchObject({ id: UUID, type: "preuve", projet_id: PROJET.id });
-    expect(m.serveur.appels.some((a) => a.url.startsWith(`/api/documents?projet=${PROJET.id}&`))).toBe(true);
+    expect(m.serveur.appels.some((a) => a.url.startsWith(`/api/documents?dossier_projet=${PROJET.id}&`))).toBe(true);
     m.rendu.unmount();
     nettoyer();
     await fiche("documents", "gestion");
     absent("Joindre un document");
+  });
+
+  it("dit la famille de chaque pièce ; un point focal ne propose pas de convention de partenariat", async () => {
+    const pieces = [{ id: "d1", famille: "dao", type: "dao", nom: "dao.pdf", taille: 2000 }];
+    await fiche("documents", "focal", PROJET, { listes: { ...listesProjets(), "/documents": () => ({ corps: { lignes: pieces, total: 1 } }) } });
+    expect(await screen.findByRole("cell", { name: "Appel d'offres (DAO)" })).toBeInTheDocument();
+    await userEvent.click(bouton("Joindre un document"));
+    expect(within(champ("Type")).getByRole("option", { name: "Termes de référence (TDR)" })).toBeInTheDocument();
+    expect(within(champ("Type")).queryByRole("option", { name: "Convention avec un partenaire" })).not.toBeInTheDocument();
   });
 });

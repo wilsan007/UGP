@@ -14,8 +14,12 @@ import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import "../../shared/gabarits/detail.css";
 
+/** Les familles, telles que la base les range : une table chacune, avec ses droits (migration 0011). */
+export const FAMILLES = ["convention", "bailleur", "partenariat", "ptba", "tdr", "dao", "decaissement", "projet"] as const;
+
 export interface Piece {
   id: string;
+  famille?: (typeof FAMILLES)[number];
   type: string;
   nom: string;
   taille: number;
@@ -29,6 +33,7 @@ export function Pieces({
   type,
   ecrit,
   vide,
+  parFamille = false,
 }: {
   /** Ce qui borne la liste : `don=…` ou `projet=…`. */
   filtre: string;
@@ -39,6 +44,8 @@ export function Pieces({
   type: string;
   ecrit: boolean;
   vide: string;
+  /** Montrer la famille de chaque pièce, et pouvoir n'en garder qu'une. */
+  parFamille?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const recherche = useSearch({ strict: false }) as RechercheListe;
@@ -82,8 +89,14 @@ export function Pieces({
         onRecherche={useChangerRecherche()}
         chercher={t("document.chercher")}
         vide={vide}
+        filtres={
+          parFamille ? [{ cle: "famille", titre: t("document.famille"), options: FAMILLES.map((valeur) => ({ valeur, libelle: t(`document.famille_${valeur}`) })) }] : undefined
+        }
         colonnes={[
           { cle: "nom", titre: t("document.nom"), tri: "croissant", cellule: (p) => p.nom },
+          ...(parFamille
+            ? [{ cle: "famille", titre: t("document.famille"), tri: "croissant" as const, cellule: (p: Piece) => (p.famille ? t(`document.famille_${p.famille}`) : "") }]
+            : []),
           { cle: "type", titre: t("depot.type"), tri: "croissant", cellule: (p) => t(`document.type_${p.type}`) },
           { cle: "taille", titre: t("document.taille"), cellule: (p) => taille(p.taille) },
         ]}
