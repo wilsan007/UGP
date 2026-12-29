@@ -372,3 +372,46 @@ it("la fiche d'un projet mène à son plan", async () => {
   await userEvent.click(await screen.findByRole("link", { name: "Voir le plan annuel" }));
   expect(await screen.findByRole("heading", { level: 1, name: `PTBA ${AN}` })).toBeInTheDocument();
 });
+
+describe("les avis avant l'approbation", () => {
+  const SOUMIS = { ...PLAN, statut: "soumis" as const, decide_le: null };
+  const COMITE = { don_id: null, don_code: null, avis: null, rendu_le: null, motif: "", document_id: null, document_nom: null };
+  const BAILLEUR = { ...COMITE, don_id: DON.id, don_code: "DON-1" };
+  const RENDU = { avis: "favorable" as const, rendu_le: "2026-01-12", document_id: "doc-1", document_nom: "pv.pdf" };
+  const plan = (...avis: DetailPtba["avis"]) => [detail(SOUMIS, { avis })];
+
+  it("le décideur n'approuve qu'une fois tous les avis favorables ; il peut rejeter avant", async () => {
+    const m = await ouvrir(plan({ ...COMITE, ...RENDU }, BAILLEUR), "decideur");
+    expect(screen.getAllByTestId("avis").map((x) => net(x.textContent))).toEqual([
+      expect.stringMatching(/^Comité de pilotageFavorable12\/01\/2026pv\.pdf/),
+      "Bailleur du don DON-1Attendu",
+    ]);
+    absent("Approuver");
+    expect(bouton("Rejeter")).toBeInTheDocument();
+    expect(await violations(m.rendu.container)).toEqual([]);
+    m.rendu.unmount();
+    nettoyer();
+    await ouvrir(plan({ ...COMITE, ...RENDU }, { ...BAILLEUR, ...RENDU }), "decideur");
+    expect(bouton("Approuver")).toBeInTheDocument();
+  });
+
+  it("l'unité note l'adoption du comité, la centrale la réponse du bailleur, avec le document", async () => {
+    const m = await ouvrir(plan(COMITE, BAILLEUR), "focal", { creations: { "/documents": () => ({ statut: 201, corps: {} }) } });
+    absent("Noter l'avis : Bailleur du don DON-1");
+    await userEvent.click(bouton("Noter l'avis : Comité de pilotage"));
+    await userEvent.upload(screen.getByLabelText("Fichier"), new File(["%PDF-1.4 essai"], "pv.pdf", { type: "application/pdf" }));
+    await userEvent.click(bouton("Joindre"));
+    await screen.findByText("Avis enregistré : Comité de pilotage.");
+    expect(ecrits(m)[0]?.corps).toMatchObject({ ptba_id: PLAN.id, type: "ptba", avis: "favorable", rendu_le: expect.any(String), motif: "" });
+    expect(ecrits(m)[0]?.corps).not.toHaveProperty("avis_don");
+  });
+
+  it("le bailleur ne se note que sur un plan adopté", async () => {
+    const m = await ouvrir(plan(COMITE, BAILLEUR), "gestion");
+    absent("Noter l'avis : Bailleur du don DON-1");
+    m.rendu.unmount();
+    nettoyer();
+    await ouvrir(plan({ ...COMITE, ...RENDU }, BAILLEUR), "gestion");
+    expect(bouton("Noter l'avis : Bailleur du don DON-1")).toBeInTheDocument();
+  });
+});

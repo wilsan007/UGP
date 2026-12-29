@@ -25,6 +25,7 @@ export const DOSSIER: Dossier = {
   evenements: 2,
   date_limite: null,
   jours_limite: null,
+  conditions_ouvertes: 0,
   don_id: null,
   don_statut: null,
 };

@@ -43,7 +43,10 @@ function Fiche({ tache }: { tache: Tache }) {
   const piece = tache.piece_attendue || t("tache.document");
   const gestes: Geste[] = [
     ...(ouverte && droits.depose(tache) ? (["terminer"] as const) : []),
-    ...(suit ? (["echange", "annulee", "modifier"] as const) : []),
+    ...(suit ? (["echange"] as const) : []),
+    ...(ouverte && droits.annule(tache) ? (["annulee"] as const) : []),
+    // une condition de l'accord ne se retouche que par la centrale
+    ...(suit && (!tache.condition || !tache.dossier_id || droits.conditions) ? (["modifier"] as const) : []),
     ...(tache.statut === "faite" && droits.renvoie(tache.entite_id) ? (["renvoyee"] as const) : []),
   ];
   const geste = saisie.ouverte;

@@ -39,8 +39,8 @@ def test_les_projets_se_filtrent_par_etape(connecter):
     gestion = connecter("gestion")
     assert {p["code"] for p in gestion.get("/api/projets", {"filtre.etape": "identification"}).data["lignes"]} == {
         "P-EAU", "P-SANTE"}
-    assert gestion.patch(f"/api/projets/{P_EAU}", {"etape": "execution"}, format="json").status_code == 200
-    assert [p["code"] for p in gestion.get("/api/projets", {"filtre.etape": "execution"}).data["lignes"]] == ["P-EAU"]
+    assert gestion.patch(f"/api/projets/{P_EAU}", {"etape": "passation"}, format="json").status_code == 200
+    assert [p["code"] for p in gestion.get("/api/projets", {"filtre.etape": "passation"}).data["lignes"]] == ["P-EAU"]
     assert [p["code"] for p in gestion.get("/api/projets", {"filtre.etape": "identification"}).data["lignes"]] == [
         "P-SANTE"]
 

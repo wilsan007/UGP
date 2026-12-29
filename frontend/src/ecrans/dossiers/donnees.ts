@@ -51,6 +51,8 @@ export interface Dossier {
   date_limite: string | null;
   /** Jours avant cette date, négatifs une fois dépassée. */
   jours_limite: number | null;
+  /** Conditions qui empêchent encore l'entrée en vigueur. */
+  conditions_ouvertes: number;
   don_id: string | null;
   don_statut: string | null;
 }

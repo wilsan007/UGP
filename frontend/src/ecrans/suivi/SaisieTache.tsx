@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { Formulaire } from "../../shared/formulaire/Formulaire";
 import type { ChampSaisie } from "../../shared/formulaire/Formulaire";
-import type { Tache } from "./donnees";
+import type { Moment, Tache } from "./donnees";
 
 interface Reference {
   id: string;
@@ -16,12 +16,15 @@ export function SaisieTache({
   tache,
   projet,
   dossier,
+  moments,
   onEnregistre,
   onFermer,
 }: {
   tache?: Tache;
   projet?: string | undefined;
   dossier?: string | undefined;
+  /** Une condition : ce qu'elle peut bloquer. Fixé à la création. */
+  moments?: readonly Moment[] | undefined;
   onEnregistre: (t: Tache) => void;
   onFermer: () => void;
 }) {
@@ -40,11 +43,22 @@ export function SaisieTache({
             source: { chemin: "/projets", option },
           },
         ]),
-    { nom: "intitule", etiquette: t("tache.intitule"), genre: "texte", obligatoire: true, maximum: 300 },
+    ...(moments && moments.length > 1
+      ? [
+          {
+            nom: "condition",
+            etiquette: t("condition.moment"),
+            genre: "choix" as const,
+            obligatoire: true,
+            choix: moments.map((valeur) => ({ valeur, libelle: t(`condition.moment_${valeur}`) })),
+          },
+        ]
+      : []),
+    { nom: "intitule", etiquette: t(moments ? "condition.intitule" : "tache.intitule"), genre: "texte", obligatoire: true, maximum: 300 },
     { nom: "piece_attendue", etiquette: t("tache.piece_attendue"), genre: "texte", maximum: 200, aide: t("tache.piece_aide"), videVaut: "" },
     { nom: "responsable", etiquette: t("tache.responsable"), genre: "texte", obligatoire: true, maximum: 200 },
     { nom: "echeance", etiquette: t("tache.echeance"), genre: "date", obligatoire: true },
-    ...(duProjet
+    ...(duProjet && !moments
       ? [
           {
             nom: "cle_activite",
@@ -58,12 +72,12 @@ export function SaisieTache({
   ];
   return (
     <Formulaire
-      titre={tache ? t("tache.modifier") : t("tache.nouvelle")}
+      titre={tache ? t("tache.modifier") : t(moments ? "condition.nouvelle" : "tache.nouvelle")}
       chemin={tache ? `/taches/${tache.id}` : "/taches"}
       methode={tache ? "PATCH" : "POST"}
       avecId={!tache}
       champs={champs}
-      {...(tache ? {} : { fixe: { ...(projet ? { projet_id: projet } : {}), ...(dossier ? { dossier_id: dossier } : {}) } })}
+      {...(tache ? {} : { fixe: { ...(projet ? { projet_id: projet } : {}), ...(dossier ? { dossier_id: dossier } : {}), ...(moments?.length === 1 ? { condition: moments[0]! } : {}) } })}
       initiales={
         tache && {
           intitule: tache.intitule,

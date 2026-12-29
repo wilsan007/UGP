@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { appeler, ErreurApi } from "../api/client";
@@ -22,6 +22,7 @@ export function DepotFichier({
   types,
   type: propose,
   rattachement,
+  children,
   onEnregistre,
   onFermer,
 }: {
@@ -31,6 +32,8 @@ export function DepotFichier({
   type: string;
   /** `don_id`, `projet_id`… */
   rattachement: Record<string, string>;
+  /** Des champs de plus, envoyés avec le fichier sous leur `name`. */
+  children?: ReactNode;
   onEnregistre: () => void;
   onFermer: () => void;
 }) {
@@ -43,11 +46,11 @@ export function DepotFichier({
   const [refus, definirRefus] = useState<string | null>(null);
   const [envoi, definirEnvoi] = useState(false);
   const enCours = useRef(false);
-  const choix = useRef<HTMLSelectElement>(null);
+  const formulaire = useRef<HTMLFormElement>(null);
   const champ = useRef<HTMLInputElement>(null);
   // Un fichier choisi en remplace un autre : seul le dernier contrôle dit quelque chose.
   const jeton = useRef(0);
-  useEffect(() => choix.current?.focus(), []);
+  useEffect(() => formulaire.current?.querySelector<HTMLElement>("select, input, textarea")?.focus(), []);
 
   function messageRefus(motif: Refus) {
     if (motif === "vide") return t("depot.vide");
@@ -74,6 +77,7 @@ export function DepotFichier({
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     if (enCours.current) return;
+    const saisis = [...new FormData(formulaire.current ?? undefined)]; // les champs de `children` : ceux d'ici n'ont pas de nom
     definirRefus(null);
     if (!fichier) {
       // Un refus de fichier est déjà dit sous le champ : on ne le remplace pas par « Choisissez un fichier ».
@@ -94,6 +98,7 @@ export function DepotFichier({
       definirErreur(null);
       const corps = new FormData();
       for (const [nom, valeur] of Object.entries({ id: cle, type, ...rattachement })) corps.set(nom, valeur);
+      for (const [nom, valeur] of saisis) corps.set(nom, valeur);
       corps.set("fichier", fichier);
       await appeler("/documents", { methode: "POST", corps });
       onEnregistre();
@@ -110,6 +115,7 @@ export function DepotFichier({
 
   return (
     <form
+      ref={formulaire}
       className="formulaire"
       aria-labelledby={`${id}-titre`}
       onSubmit={envoyer}
@@ -124,18 +130,21 @@ export function DepotFichier({
         {titre}
       </h2>
       <div className="formulaire__champs">
-        <div className="champ">
-          <label className="champ__etiquette" htmlFor={`${id}-type`}>
-            {t("depot.type")}
-          </label>
-          <select ref={choix} id={`${id}-type`} className="champ__saisie" value={type} onChange={(e) => definirType(e.target.value)}>
-            {types.map((o) => (
-              <option key={o.valeur} value={o.valeur}>
-                {o.libelle}
-              </option>
-            ))}
-          </select>
-        </div>
+        {types.length > 1 && (
+          <div className="champ">
+            <label className="champ__etiquette" htmlFor={`${id}-type`}>
+              {t("depot.type")}
+            </label>
+            <select id={`${id}-type`} className="champ__saisie" value={type} onChange={(e) => definirType(e.target.value)}>
+              {types.map((o) => (
+                <option key={o.valeur} value={o.valeur}>
+                  {o.libelle}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {children}
         <Champ
           ref={champ}
           type="file"

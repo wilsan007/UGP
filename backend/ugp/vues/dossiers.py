@@ -3,7 +3,7 @@
 L'état d'un dossier ne s'écrit jamais ici : on ajoute un événement, et la base en déduit l'étape, chez qui
 est le dossier et, à la signature d'un don, le don lui-même. Un prêt ne crée jamais de don.
 """
-from django.db.models import Case, IntegerField, Value, When
+from django.db.models import Case, Count, IntegerField, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
@@ -20,6 +20,7 @@ from ..models import (
     Dossier,
     DossierEvenement,
     Entite,
+    Tache,
     UtilisateurVue,
 )
 from ..montants import montant_positif, verifier_montant
@@ -45,13 +46,16 @@ def en_ordre():
 
 
 def _contexte(dossiers):
-    """Les noms d'une page, lus en quatre requêtes. Le don n'apparaît que si la RLS le montre."""
+    """Les noms d'une page, lus en cinq requêtes. Le don n'apparaît que si la RLS le montre."""
     return {
         "donateurs": dict(Donateur.objects.filter(pk__in={d.donateur_id for d in dossiers}).values_list("id", "nom")),
         "entites": dict(Entite.objects.filter(pk__in={d.entite_id for d in dossiers}).values_list("id", "nom")),
         "dons": {don.dossier_id: don for don in DonVue.objects.filter(dossier_id__in={d.id for d in dossiers})},
         "besoins": dict(Besoin.objects.filter(pk__in={d.besoin_id for d in dossiers if d.besoin_id})
                         .values_list("id", "intitule")),
+        "conditions": dict(Tache.objects.filter(
+            dossier_id__in={d.id for d in dossiers}, condition="entree_vigueur").exclude(
+            statut__in=["faite", "annulee"]).values_list("dossier_id").annotate(n=Count("pk"))),
         "jour": aujourdhui(),
     }
 
@@ -64,6 +68,11 @@ class DossierLecture(serializers.ModelSerializer):
     don_statut = serializers.SerializerMethodField()
     jours = serializers.SerializerMethodField()
     jours_limite = serializers.SerializerMethodField()
+    conditions_ouvertes = serializers.SerializerMethodField()
+
+    def get_conditions_ouvertes(self, d):
+        """Ce qui empêche encore l'entrée en vigueur."""
+        return self.context["conditions"].get(d.id, 0)
 
     def get_donateur_nom(self, d):
         return self.context["donateurs"].get(d.donateur_id, "")
@@ -94,7 +103,8 @@ class DossierLecture(serializers.ModelSerializer):
         model = Dossier
         fields = ["id", "code", "intitule", "nature", "entite_id", "entite_nom", "donateur_id", "donateur_nom",
                   "besoin_id", "besoin_intitule", "devise", "montant_demande", "etape", "chez", "statut", "signe",
-                  "depuis", "jours", "evenements", "date_limite", "jours_limite", "don_id", "don_statut"]
+                  "depuis", "jours", "evenements", "date_limite", "jours_limite",
+                  "conditions_ouvertes", "don_id", "don_statut"]
 
 
 def _lire(id):

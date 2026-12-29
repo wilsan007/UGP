@@ -17,6 +17,7 @@ import { Squelette } from "../../shared/ui/Squelette";
 import { useDevises } from "../dons/donnees";
 import type { Composante, Financement, Projet } from "../projets/donnees";
 import { useComposantes } from "../projets/donnees";
+import { AvisDuPlan } from "./AvisDuPlan";
 import type { Activite, Ptba } from "./donnees";
 import { enCours, useDecide, useDetail } from "./donnees";
 import { EtatDuPtba } from "./Etats";
@@ -122,6 +123,8 @@ export function VersionPtba({
   const revisable = peutSaisir && !versions.some(enCours) && (ptba.statut === "approuve" || ptba.statut === "rejete");
   const aDecider = decide && ptba.statut === "soumis";
   const nombre = detail?.activites.length ?? 0;
+  const avis = detail?.avis ?? [];
+  const approuvable = detail !== undefined && avis.every((a) => a.avis === "favorable");
   const geste = saisie.ouverte;
   const fait = saisie.fait ?? (geste || refus ? null : annonce);
   return (
@@ -153,7 +156,7 @@ export function VersionPtba({
           {modifiable && nombre > 0 && <Bouton onClick={() => ouvrir({ genre: "soumettre" })}>{t("ptba.soumettre")}</Bouton>}
           {aDecider && (
             <>
-              <Bouton onClick={() => ouvrir({ genre: "approuver" })}>{t("ptba.approuver")}</Bouton>
+              {approuvable && <Bouton onClick={() => ouvrir({ genre: "approuver" })}>{t("ptba.approuver")}</Bouton>}
               <Bouton variante="secondaire" onClick={() => ouvrir({ genre: "rejeter" })}>
                 {t("ptba.rejeter")}
               </Bouton>
@@ -183,6 +186,7 @@ export function VersionPtba({
             </span>
           )}
         </div>
+        {aDecider && detail && !approuvable && <p className="muted">{t("avis.approuver_apres")}</p>}
         {geste?.genre === "ajouter" && dons.data && (
           <SaisieActivites chemin={`/ptba/${ptba.id}/activites`} dons={dons.data} composantes={composantes} onFermer={saisie.fermer} />
         )}
@@ -240,6 +244,7 @@ export function VersionPtba({
           />
         )}
       </div>
+      {avis.length > 0 && <AvisDuPlan ptba={ptba} avis={avis} peutSaisir={peutSaisir} />}
       {error ? (
         <>
           <Message variante="danger">{messageErreur(error, t)}</Message>

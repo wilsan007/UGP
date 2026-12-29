@@ -226,6 +226,7 @@ class Tache(models.Model):
     cle_activite = models.UUIDField(null=True)
     intitule = models.TextField()
     piece_attendue = models.TextField(default="")
+    condition = models.TextField(null=True)  # ce que la tâche bloque : voir 14_mise_en_place.sql
     responsable = models.TextField()
     echeance = models.DateField()
     statut = models.TextField(default="a_faire")
@@ -322,11 +323,50 @@ class Projet(models.Model):
     date_fin = models.DateField()
     etape = models.TextField(default="identification")
     statut = models.TextField(default="actif")
+    reprise_motif = models.TextField(default="")
     cree_par = models.UUIDField()
 
     class Meta:
         managed = False
         db_table = "projet"
+
+
+class ProjetMembre(models.Model):
+    """L'unité de gestion et le comité de pilotage : un nom, une fonction, un mandat."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    nom = models.TextField()
+    fonction = models.TextField()
+    date_debut = models.DateField()
+    date_fin = models.DateField(null=True)
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "projet_membre"
+
+
+class CompteProjet(models.Model):
+    """Le compte du projet, reconnu à ses quatre derniers caractères : le numéro entier n'est jamais gardé."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    intitule = models.TextField()
+    banque = models.TextField()
+    devise = models.TextField()
+    numero_fin = models.TextField()
+    ouvert_le = models.DateField()
+    ferme_le = models.DateField(null=True)
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "compte_projet"
 
 
 class ProjetDon(models.Model):
@@ -336,6 +376,7 @@ class ProjetDon(models.Model):
     projet_id = models.UUIDField()
     don_id = models.UUIDField()
     montant_alloue = models.DecimalField(max_digits=20, decimal_places=2)
+    avis_ptba = models.BooleanField(default=False)  # l'accord exige l'avis du bailleur sur le plan annuel
 
     class Meta:
         managed = False
@@ -395,6 +436,26 @@ class Ptba(models.Model):
     class Meta:
         managed = False
         db_table = "ptba"
+
+
+class PtbaAvis(models.Model):
+    """L'adoption par le comité de pilotage (`don_id` vide) ou l'avis d'un bailleur. Ajout seul : le dernier compte."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    ptba_id = models.UUIDField()
+    don_id = models.UUIDField(null=True)
+    avis = models.TextField()
+    rendu_le = models.DateField()
+    motif = models.TextField(default="")
+    document_id = models.UUIDField()
+    par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "ptba_avis"
 
 
 class PtbaActivite(models.Model):
@@ -593,6 +654,7 @@ class Document(models.Model):
     decaissement_id = models.UUIDField(null=True)
     dossier_id = models.UUIDField(null=True)
     tache_id = models.UUIDField(null=True)
+    ptba_id = models.UUIDField(null=True)  # le document d'un avis sur ce plan
     type = models.TextField()
     nom = models.TextField()
     mime = models.TextField()

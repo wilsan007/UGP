@@ -25,6 +25,7 @@ export function OngletFinancements({ projet }: { projet: Projet }) {
   const ajoutable = ecrit && !ferme(projet);
   const chemin = `/projets/${projet.id}/allocations`;
   const montant = (f: Financement, valeur: string) => <Montant valeur={valeur} decimales={decimales(f.devise)} devise={f.devise} />;
+  const exigence = { nom: "avis_ptba", etiquette: t("financement.avis_ptba"), genre: "booleen" as const };
   const option = (d: Don) => ({
     id: d.id,
     code: d.code,
@@ -61,7 +62,9 @@ export function OngletFinancements({ projet }: { projet: Projet }) {
               source: { chemin: "/dons?actif=1", option },
             },
             { nom: "montant_alloue", etiquette: t("financement.montant"), genre: "montant", obligatoire: true, aide: t("financement.montant_aide") },
+            exigence,
           ]}
+          initiales={{ avis_ptba: false }}
           onEnregistre={(reponse) => saisie.reussir(t("financement.fait", { don: (reponse as Financement).don_code }))}
           onFermer={saisie.fermer}
         />
@@ -80,8 +83,9 @@ export function OngletFinancements({ projet }: { projet: Projet }) {
               obligatoire: true,
               aide: t("financement.zero"),
             },
+            exigence,
           ]}
-          initiales={{ montant_alloue: pourSaisie(financement.montant_alloue, i18n.language) }}
+          initiales={{ montant_alloue: pourSaisie(financement.montant_alloue, i18n.language), avis_ptba: financement.avis_ptba }}
           onEnregistre={() => saisie.reussir(t("financement.modifie", { don: financement.don_code }))}
           onFermer={saisie.fermer}
         />

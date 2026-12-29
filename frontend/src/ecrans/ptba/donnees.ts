@@ -73,8 +73,22 @@ export interface Total {
   realise: string | null;
 }
 
+/** Un avis attendu ou rendu : le comité de pilotage (`don_id` vide), ou le bailleur d'un don. */
+export interface AvisPtba {
+  don_id: string | null;
+  don_code: string | null;
+  /** Vide : attendu. */
+  avis: "favorable" | "defavorable" | null;
+  rendu_le: string | null;
+  motif: string;
+  document_id: string | null;
+  document_nom: string | null;
+}
+
 export interface DetailPtba extends Ptba {
   activites: Activite[];
+  /** Le comité d'abord, puis les bailleurs. Un plan ne s'approuve que tous favorables. */
+  avis: AvisPtba[];
   totaux: Total[];
   /** Vide si tout est déjà dans la devise de référence, ou si un taux de change manque (`taux_manquant`). */
   total_reference: Total | null;

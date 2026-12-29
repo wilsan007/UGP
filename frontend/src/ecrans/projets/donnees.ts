@@ -47,6 +47,36 @@ export interface Projet {
   jalons?: Jalon[];
 }
 
+/** Ce que la base exige avant l'étape « exécution ». Voir backend/ugp/vues/mise_en_place.py. */
+export interface MiseEnPlace {
+  coordonnateur: boolean;
+  compte: boolean;
+  prealables: number;
+  prealables_ouverts: number;
+  prete: boolean;
+  reprise_motif: string;
+}
+export const FONCTIONS = ["coordonnateur", "finances", "passation", "suivi_evaluation", "technique", "comite_president", "comite_membre"] as const;
+export interface Membre {
+  id: string;
+  nom: string;
+  fonction: (typeof FONCTIONS)[number];
+  date_debut: string;
+  date_fin: string | null;
+}
+export interface CompteProjet {
+  id: string;
+  intitule: string;
+  banque: string;
+  devise: string;
+  /** Les quatre derniers caractères : le numéro entier n'est jamais gardé. */
+  numero_fin: string;
+  ouvert_le: string;
+  ferme_le: string | null;
+}
+/** Les étapes atteintes une fois le projet mis en place. */
+export const enExecution = (p: Pick<Projet, "etape">) => ETAPES.indexOf(p.etape) >= ETAPES.indexOf("execution");
+
 export interface Jalon {
   id: string;
   intitule: string;
@@ -63,6 +93,8 @@ export interface Financement {
   don_statut: EtatDon;
   devise: string;
   montant_alloue: string;
+  /** L'accord exige l'avis du bailleur sur le plan annuel. */
+  avis_ptba: boolean;
   engage: string;
   paye: string;
 }

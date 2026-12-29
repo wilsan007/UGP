@@ -65,7 +65,7 @@ co-validation du bailleur) : [ANALYSE_CYCLE_FINANCEMENT.md](ANALYSE_CYCLE_FINANC
 - [x] **Lot 14, dossier de financement** (29/12) : migration `0007_dossiers.py`, API `/dossiers`,
   écran Financements (`/dons/dossiers`), alerte de 30 jours, tableau de bord, import, démonstration
 - [x] Migration `0007` jouée sur `ugp-db` (29/12) : les 6 dons gardent leur état et leur montant
-- [ ] **Lots 15 à 20** : non commencés, à lancer sur accord
+- [ ] **Lots 16 à 20** : non commencés, à lancer sur accord
 
 La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphiques sont
 **écartés par le plan** (§10.2, « Pas de camembert ») — voir « Ce qui reste à faire ».
@@ -107,8 +107,14 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 - [x] Parcours réel d'un projet financé, sur sources officielles : [PARCOURS_PROJET_FINANCE.md](PARCOURS_PROJET_FINANCE.md) (29/12) ;
   « va-et-vient » devient « échanges »
 - [x] Corrections 1 et 2 de son §5 (30/12) : douze étapes, dates limites, report, alertes ; migration `0010_dossier_etapes.py`
-- [ ] Corrections 3 à 8 (conditions de l'accord, unité de gestion, PTBA, marchés, missions, clôture) : à lancer sur accord
-- [ ] Fusionner `lot-14b-suivi-taches` **après** la migration `0008` : passer d'abord sa dépendance de `0007` à `0008`
+- [x] Corrections 3 et 4 = **lot 15** (30/12, branche `lot-14b-suivi-taches`) : conditions de l'accord, unité de gestion, compte,
+  exécution bloquée tant que le projet n'est pas en place ; migration `0013_mise_en_place.py`, onglets « Conditions » et « Mise en place ».
+  `lot-14c-documents` est fusionnée ici (30/12) : `0011` → `0013` → `0014`. Reste `lot-16-avis-bailleur` (`0012`) : à sa fusion, l'insérer
+  entre `0011` et `0013`, puis essayer un paiement direct avec une condition « premier versement » ouverte.
+  Écrans réunis pas encore revus au navigateur
+- [x] **Correction 5, PTBA** (30/12, même branche, migration `0014_avis_ptba.py`) : don signé réparti avant l'entrée en vigueur, adoption par
+  le comité, avis du bailleur, alerte du 15 novembre (plan, §7.2 quinquies).
+- [ ] Corrections 6 à 8 (marchés, missions, clôture) : à lancer sur accord
 
 ## Où le travail s'est arrêté
 

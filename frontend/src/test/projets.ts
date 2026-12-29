@@ -74,8 +74,8 @@ export function listesProjets(projet: Projet = PROJET, autres: FauxServeur["list
     "/domaines": page([{ id: projet.domaine_id, code: "EAU", nom: "Eau" }]),
     [base]: () => ({ corps: projet }),
     [`${base}/allocations`]: page([
-      { id: "a1", don_id: DON.id, don_code: "DON-1", don_intitule: "Eau potable", don_statut: "actif", devise: "USD", montant_alloue: "700.00", engage: "150.00", paye: "50.50" },
-      { id: "a2", don_id: "autre", don_code: "DON-2", don_intitule: "Ancien", don_statut: "clos", devise: "USD", montant_alloue: "0.00", engage: "0.00", paye: "0.00" },
+      { id: "a1", don_id: DON.id, don_code: "DON-1", don_intitule: "Eau potable", don_statut: "actif", devise: "USD", montant_alloue: "700.00", avis_ptba: false, engage: "150.00", paye: "50.50" },
+      { id: "a2", don_id: "autre", don_code: "DON-2", don_intitule: "Ancien", don_statut: "clos", devise: "USD", montant_alloue: "0.00", avis_ptba: false, engage: "0.00", paye: "0.00" },
     ]),
     [`${base}/composantes`]: page(COMPOSANTES),
     [`${base}/jalons`]: () => ({ corps: JALONS }),

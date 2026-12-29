@@ -2,6 +2,7 @@
 import uuid
 from decimal import Decimal
 
+from django.db import connection
 from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -13,7 +14,7 @@ from ..dates import aujourdhui
 from ..erreurs import reponse as erreur
 from ..feu import paye_plus_que_realise
 from ..liste import lister
-from ..models import ActiviteVue, Composante, DonVue, Entite, Projet, Ptba, PtbaActivite
+from ..models import ActiviteVue, Composante, Document, DonVue, Entite, Projet, Ptba, PtbaActivite, PtbaAvis
 from ..montants import verifier_montant
 from ..totaux import total_reference, totaux
 
@@ -161,6 +162,39 @@ def _lignes(activites, dons, jour, composantes):
         "paye_plus_que_realise": paye_plus_que_realise(a)} for a in activites]
 
 
+def avis_attendus(ids):
+    """{PTBA: [(don, dernier avis, favorable | defavorable | None)]}. Don vide : le comité de pilotage, en tête."""
+    attendus = {id: [] for id in ids}
+    if attendus:
+        with connection.cursor() as c:
+            c.execute("""SELECT p, a.don_id, a.avis_id, a.avis FROM unnest(%s::uuid[]) p,
+                         LATERAL ptba_avis_attendus(p) a ORDER BY a.don_id NULLS FIRST""", [list(attendus)])
+            for ptba_id, don_id, avis_id, avis in c.fetchall():
+                attendus[ptba_id].append((don_id, avis_id, avis))
+    return attendus
+
+
+def _avis(ptba):
+    """Ce que ce plan attend encore, et le dernier avis rendu par chacun, avec son document."""
+    if ptba.statut in ("brouillon", "soumis"):
+        attendus = avis_attendus([ptba.id])[ptba.id]
+    else:  # un avis rendu reste lisible, même si l'accord ne l'exige plus aujourd'hui
+        with connection.cursor() as c:
+            c.execute("""SELECT DISTINCT ON (don_id) don_id, id, avis FROM ptba_avis WHERE ptba_id = %s
+                         ORDER BY don_id NULLS FIRST, rang DESC""", [ptba.id])
+            attendus = c.fetchall()
+    lus = PtbaAvis.objects.in_bulk([id for _, id, _ in attendus if id])
+    noms = dict(Document.objects.filter(pk__in=[a.document_id for a in lus.values()]).values_list("id", "nom"))
+    dons = DonVue.objects.in_bulk([don for don, _, _ in attendus if don])
+    lignes = []
+    for don_id, avis_id, avis in attendus:
+        lu = lus.get(avis_id)
+        lignes.append({"don_id": don_id, "don_code": dons[don_id].code if don_id else None, "avis": avis,
+                       "rendu_le": lu and lu.rendu_le, "motif": lu.motif if lu else "",
+                       "document_id": lu and lu.document_id, "document_nom": lu and noms.get(lu.document_id)})
+    return lignes
+
+
 def _detail(ptba):
     """Le tableau d'une version : ses lignes, ses totaux, et ce qu'elle change à la version qu'elle révise."""
     jour = aujourdhui()
@@ -188,7 +222,8 @@ def _detail(ptba):
             if "composante_id" in ligne["avant"]:
                 ligne["avant"]["composante"] = avant["composante"]
     total, manquant = total_reference(activites, jour)
-    return {"activites": lignes, "totaux": totaux(activites), "total_reference": total, "taux_manquant": manquant,
+    return {"activites": lignes, "avis": _avis(ptba),
+            "totaux": totaux(activites), "total_reference": total, "taux_manquant": manquant,
             "comparee_a": comparee.version if comparee else None,
             "retirees": _lignes([a for a in anciennes if a.cle in par_cle], dons, jour, composantes)}
 

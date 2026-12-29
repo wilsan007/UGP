@@ -2,7 +2,7 @@
 
 Recherche du 29/12/2026, sur des textes officiels et des accords réellement signés par Djibouti. Elle remplace le
 tableau du §2 de l'[analyse précédente](ANALYSE_CYCLE_FINANCEMENT.md), qui reposait sur la demande orale et non sur des sources.
-**Codées le 30/12/2026 : les corrections 1 et 2 du §5** (migration `0010`). La colonne UGP du §2 décrit l'état d'avant.
+**Codées le 30/12/2026 : les corrections 1 à 5 du §5** (migrations `0010`, `0013` et `0014`). La colonne UGP du §2 décrit l'état d'avant.
 
 Repère de lecture : **[n]** renvoie à une source (§7). *Déduit* signale une conclusion de cette étude, pas un texte.
 
@@ -147,7 +147,7 @@ résultats attendus        de dépenses, plafonds      budget, financement      
 **La réalité glisse.** Pour le projet PGIRE à Djibouti, le PTBA 2026 a été approuvé en **février 2026**, puis sa version révisée a reçu
 l'avis du bailleur le 12 août 2026 [11]. Le guide cite ce retard comme une cause des faibles décaissements [10].
 
-### Ce qu'UGP fait de travers
+### Ce qu'UGP faisait de travers (corrigé le 30/12, migrations `0008` et `0014`)
 
 - La base n'accepte une allocation que si le don est **actif** (`DON_NON_ACTIF`), et une activité exige une allocation. On ne peut donc pas
   **préparer** le premier PTBA avant l'entrée en vigueur.
@@ -171,9 +171,9 @@ Le premier remplacement est fait dans l'écran de suivi des tâches.
 |---|---|---|---|
 | 1 ✔ | Dossier : ajouter « visa des Finances et PIP », séparer préparation et évaluation, ajouter « **approbation du bailleur** » et « preuve juridique » | Étapes réelles absentes | 14, complément |
 | 2 ✔ | Dossier : **date limite** de signature et d'entrée en vigueur, avec alertes | Un accord peut tomber | 14, complément |
-| 3 | **Conditions** de l'accord, chacune avec son moment (avant l'entrée en vigueur, avant le premier décaissement, engagement daté) et sa preuve ; la base bloque l'étape suivante | Lie signature, unité et argent | 15 |
-| 4 | Unité de gestion : acte, équipe, comité de pilotage, manuel, compte | Souvent une condition | 15 |
-| 5 | PTBA : préparation dès la signature ; adoption, puis avis de non-objection ; aucune dépense avant ; alerte en octobre pour le 15 novembre | Le cœur de l'exécution | 16, avancé |
+| 3 ✔ | **Conditions** de l'accord, chacune avec son moment (avant l'entrée en vigueur, avant le premier décaissement, engagement daté) et sa preuve ; la base bloque l'étape suivante | Lie signature, unité et argent | 15 |
+| 4 ✔ | Unité de gestion : acte, équipe, comité de pilotage, manuel, compte | Souvent une condition | 15 |
+| 5 ✔ | PTBA : préparation dès la signature ; adoption, puis avis de non-objection ; aucune dépense avant ; alerte en octobre pour le 15 novembre | Le cœur de l'exécution | 16, avancé |
 | 6 | Plan de passation des marchés rattaché aux activités du PTBA | Les deux se préparent ensemble | 18 |
 | 7 | Missions et aide-mémoire, avec leurs actions suivies comme des tâches ; audits annuels | Réutilise le lot 14 bis | Nouveau |
 | 8 | Clôture : délai des dernières demandes, solde annulé, audit final, rapport d'achèvement | Fin du cycle | Nouveau |

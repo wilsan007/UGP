@@ -131,3 +131,13 @@ def test_un_don_importe_dit_pourquoi_il_n_a_pas_de_dossier(connecter):
     ligne = "DON-S;Sans motif;F;USD;1;2026-01-01;2028-01-01;"
     rapport = controler(connecter("gestion"), "dons", csv(ENTETES_DONS, ligne))
     assert [(refus["ligne"], refus["champ"]) for refus in rapport.data["refus"]] == [(2, "sans_dossier_motif")]
+
+
+def test_un_projet_importe_en_execution_dit_pourquoi(connecter):
+    gestion = connecter("gestion")
+    entetes = "Code;Intitulé;Entité;Domaine;Responsable;Début;Fin;Étape;Motif si déjà en exécution"
+    ligne = "P-VIEUX;Projet ancien;SAN;SAN;Chef;2024-01-01;2028-01-01;execution;"
+    refus = controler(gestion, "projets", csv(entetes, ligne)).data["refus"]
+    assert [r["champ"] for r in refus] == ["reprise_motif"]
+    assert importer(gestion, "projets", csv(entetes, ligne + "Commencé en 2024")).status_code == 201
+    assert Projet.objects.get(code="P-VIEUX").reprise_motif == "Commencé en 2024"

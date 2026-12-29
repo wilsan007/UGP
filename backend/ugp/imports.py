@@ -18,7 +18,7 @@ from openpyxl import Workbook, load_workbook
 
 from .models import Domaine, Don, Donateur, Entite, Projet
 from .vues.dons import TYPES_DONATEUR, DonateurSaisie, DonSaisie
-from .vues.projets import ETAPES, ProjetSaisie
+from .vues.projets import EN_EXECUTION, ETAPES, ProjetSaisie
 
 MAX_LIGNES = 2000
 
@@ -87,9 +87,11 @@ TYPES = {
              "entetes": ["Fin", "Date de fin"]},
             {"cle": "etape", "libelle": "Étape", "obligatoire": False, "exemple": "execution", "valeurs": ETAPES,
              "entetes": ["Étape"]},
+            {"cle": "reprise_motif", "libelle": "Motif si déjà en exécution", "obligatoire": False,
+             "exemple": "Projet commencé en 2024", "entetes": ["Motif si déjà en exécution"]},
         ],
         "notice": "L'entité et le domaine sont désignés par leur code. Étape : " + ", ".join(ETAPES)
-                  + " (par défaut : identification).",
+                  + " (par défaut : identification). À partir de « execution », le motif est exigé.",
     },
 }
 
@@ -255,6 +257,9 @@ def _preparer(genre, cellules):
                "responsable": brut["responsable"], "date_debut": brut["date_debut"], "date_fin": brut["date_fin"]}
     if brut["etape"]:
         donnees["etape"] = brut["etape"]
+    if brut["etape"] in EN_EXECUTION and not brut["reprise_motif"].strip():
+        raise RefusLigne("reprise_motif", "Dites pourquoi ce projet arrive déjà en exécution.")
+    donnees["reprise_motif"] = brut["reprise_motif"]
     return ProjetSaisie, donnees
 
 

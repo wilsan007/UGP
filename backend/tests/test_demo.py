@@ -16,6 +16,7 @@ from ugp.models import (
     ProjetDonVue,
     ProjetVue,
     Ptba,
+    PtbaAvis,
     Rapport,
     Tache,
 )
@@ -29,8 +30,9 @@ def figer(jour):
         c.execute("RESET ROLE; TRUNCATE organisation CASCADE; TRUNCATE devise CASCADE")
         c.execute("SELECT pg_get_functiondef('controler_decaissement(uuid)'::regprocedure)")
         c.execute(c.fetchone()[0].replace("current_date", f"DATE '{jour}'"))
-        c.execute("SELECT pg_get_functiondef('regle_evenement()'::regprocedure)")
-        c.execute(c.fetchone()[0].replace("(now() AT TIME ZONE 'Africa/Djibouti')::date", f"DATE '{jour}'"))
+        for regle in ("regle_evenement()", "regle_ptba_avis()"):
+            c.execute("SELECT pg_get_functiondef(%s::regprocedure)", [regle])
+            c.execute(c.fetchone()[0].replace("(now() AT TIME ZONE 'Africa/Djibouti')::date", f"DATE '{jour}'"))
 
 
 @pytest.mark.parametrize("jour", [date(2026, 12, 29), date(2027, 1, 1), date(2027, 2, 15), date(2027, 5, 10),
@@ -63,6 +65,9 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     # du projet y figure (voir ACTIVITES dans la commande)
     assert ActiviteVue.objects.filter(statut_ptba="approuve", annee=jour.year).count() == len(
         donnees_demo.ACTIVITES) * 8
+    # un plan de l'an prochain, adopté par son comité, attend le bailleur
+    assert [p.annee for p in Ptba.objects.filter(statut="soumis")] == [jour.year + 1]
+    assert PtbaAvis.objects.filter(don_id__isnull=False).exists()
     # un dossier attend à chaque étape, un prêt est en vigueur, et aucun prêt n'a donné de don
     en_cours = Dossier.objects.filter(statut="en_cours")
     assert set(en_cours.values_list("etape", flat=True)) == set(ETAPES)
@@ -70,5 +75,5 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     prets = Dossier.objects.filter(nature="pret").values_list("id", flat=True)
     assert not Don.objects.filter(dossier_id__in=list(prets)).exists()
     faites = Tache.objects.filter(statut="faite")
-    assert faites.count() == 2 and all((tmp_path / str(t.document_id)).is_file() for t in faites)
+    assert faites.count() == 5 and all((tmp_path / str(t.document_id)).is_file() for t in faites)
     assert set(Tache.objects.values_list("statut", flat=True)) == {"a_faire", "en_cours", "a_corriger", "faite"}

@@ -257,7 +257,7 @@ describe("la répartition des dons", () => {
     await userEvent.type(champ("Montant réparti"), "250,5");
     await valider();
     expect(await screen.findByText("Part du don DON-1 enregistrée.")).toBeInTheDocument();
-    expect(ecrits(m)[0]?.corps).toEqual({ id: UUID, don_id: DON.id, montant_alloue: "250.5" });
+    expect(ecrits(m)[0]?.corps).toEqual({ id: UUID, don_id: DON.id, montant_alloue: "250.5", avis_ptba: false });
   });
 
   it("un dépassement du don est refusé avec son motif, la saisie reste", async () => {
@@ -281,7 +281,7 @@ describe("la répartition des dons", () => {
     await userEvent.type(champ("Montant réparti (USD)"), "0");
     await valider();
     await screen.findByText("Part du don DON-1 modifiée.");
-    expect(ecrits(m)[0]?.corps).toEqual({ montant_alloue: "0" });
+    expect(ecrits(m)[0]?.corps).toEqual({ montant_alloue: "0", avis_ptba: false });
   });
 
   it("un projet clos ne reçoit plus de don ; un ministère lit seulement", async () => {

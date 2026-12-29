@@ -34,6 +34,7 @@ GESTION = roles("gestionnaire", centrale=True)
 SAISIE = roles("gestionnaire", "responsable_entite", "point_focal")
 ROLES_SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 ETAPES = ["identification", "financement", "passation", "execution", "reception", "cloture"]
+EN_EXECUTION = ETAPES[3:]  # atteintes seulement une fois le projet mis en place
 STATUTS = ["actif", "suspendu", "clos", "annule"]
 FILTRES_PROJETS = {"etape": ("choix", "etape", ETAPES), "statut": ("choix", "statut", STATUTS)}
 TRIS = {"code": "code", "intitule": "intitule", "fin": "date_fin", "etape": "etape", "statut": "statut",
@@ -117,11 +118,12 @@ class ProjetSaisie(serializers.ModelSerializer):
     date_debut = serializers.DateField()
     date_fin = serializers.DateField()
     etape = serializers.ChoiceField(choices=ETAPES, required=False)
+    reprise_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
     class Meta:
         model = Projet
         fields = ["id", "entite_id", "code", "intitule", "description", "domaine_id", "responsable",
-                  "date_debut", "date_fin", "etape"]
+                  "date_debut", "date_fin", "etape", "reprise_motif"]
 
     def validate_entite_id(self, valeur):
         return entite_valide(valeur)
@@ -201,7 +203,7 @@ def projet(request, id):
 class AllocationLecture(serializers.ModelSerializer):
     class Meta:
         model = ProjetDon
-        fields = ["id", "projet_id", "don_id", "montant_alloue"]
+        fields = ["id", "projet_id", "don_id", "montant_alloue", "avis_ptba"]
 
 
 class AllocationSaisie(serializers.ModelSerializer):
@@ -211,11 +213,12 @@ class AllocationSaisie(serializers.ModelSerializer):
 
     class Meta:
         model = ProjetDon
-        fields = ["id", "don_id", "montant_alloue"]
+        fields = ["id", "don_id", "montant_alloue", "avis_ptba"]
 
 
 class AllocationModification(serializers.Serializer):
     montant_alloue = serializers.DecimalField(max_digits=20, decimal_places=2, coerce_to_string=True)
+    avis_ptba = serializers.BooleanField(required=False)
 
 
 def _lignes_allocations(allocations):
@@ -265,7 +268,8 @@ def allocation(request, id):
     vue = DonVue.objects.filter(pk=cible.don_id).first()
     verifier_montant(saisie.validated_data["montant_alloue"], vue.devise, "montant_alloue", strict=False)
     cible.montant_alloue = saisie.validated_data["montant_alloue"]  # 0 = allocation retirée
-    cible.save(update_fields=["montant_alloue"])
+    cible.avis_ptba = saisie.validated_data.get("avis_ptba", cible.avis_ptba)
+    cible.save(update_fields=["montant_alloue", "avis_ptba"])
     return Response(_lignes_allocations([cible])[0])
 
 
