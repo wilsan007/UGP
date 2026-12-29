@@ -18,7 +18,8 @@ import { Pieces } from "../documents/Pieces";
 import { useDevises, useDroitsDons } from "../dons/donnees";
 import type { Dossier, EtatEtape, Evenement, Genre } from "./donnees";
 import { ETAPES, frise, limiteReportable, PIECE_DE_L_ETAPE, TOUJOURS_REQUISES, useEvenements } from "./donnees";
-import { useDroitsTaches } from "../suivi/donnees";
+import { Conditions } from "../suivi/Conditions";
+import { MOMENTS_ACCORD, useDroitsTaches } from "../suivi/donnees";
 import { SuiviTaches } from "../suivi/SuiviTaches";
 import { EtatDuDossier } from "./EtatDuDossier";
 import { SaisieDossier } from "./SaisieDossier";
@@ -26,7 +27,7 @@ import { SaisieEvenement } from "./SaisieEvenement";
 import "../../shared/gabarits/detail.css";
 import "./dossiers.css";
 
-const ONGLETS = ["historique", "suivi", "documents"] as const;
+const ONGLETS = ["historique", "conditions", "suivi", "documents"] as const;
 const PIECES = ["requete", "evaluation", "approbation", "convention", "texte_officiel", "avis_juridique", "entree_vigueur", "autre"] as const;
 const ICONES: Record<EtatEtape, IconName> = { franchie: "check", non_requise: "forward", non_renseignee: "info", en_cours: "clock", arretee: "close", a_venir: "info" };
 
@@ -44,7 +45,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
   const { t, i18n } = useTranslation();
   const { ecrit } = useDroitsDons();
   const { decimales } = useDevises();
-  const { suit } = useDroitsTaches();
+  const { suit, conditions } = useDroitsTaches();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "historique");
   const { data, error } = useEvenements(dossier.id);
@@ -93,6 +94,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
             {t("dossier.attend", { chez: t(`dossier.chez_${dossier.chez}`), jours: t("dossier.jours", { count: dossier.jours ?? 0 }) })}
           </p>
         )}
+        {enCours && dossier.conditions_ouvertes > 0 && <p>{t("dossier.conditions", { count: dossier.conditions_ouvertes })}</p>}
         {enCours && limiteReportable(dossier) && <DateLimite dossier={dossier} />}
       </section>
       <div ref={zone} tabIndex={-1} className="detail__zone">
@@ -161,6 +163,14 @@ function Fiche({ dossier }: { dossier: Dossier }) {
             ) : (
               <Squelette />
             ))}
+          {onglet === "conditions" && (
+            <Conditions
+              dossier={dossier.id}
+              // une fois l'accord en vigueur, il ne reste que la suite à promettre
+              moments={!conditions ? [] : enCours ? MOMENTS_ACCORD : dossier.statut === "en_vigueur" ? MOMENTS_ACCORD.slice(1) : []}
+              vide={t("condition.vide_dossier")}
+            />
+          )}
           {onglet === "suivi" && <SuiviTaches dossier={dossier.id} ecrit={suit(dossier.entite_id) && enCours} />}
           {onglet === "documents" && (
             <Pieces

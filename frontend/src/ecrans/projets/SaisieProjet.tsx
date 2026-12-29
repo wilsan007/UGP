@@ -57,6 +57,8 @@ export function SaisieProjet({
       obligatoire: true,
       choix: ETAPES.map((valeur) => ({ valeur, libelle: t(`projet.etape_${valeur}`) })),
     },
+    // Un projet nouveau passe par sa mise en place ; un projet ancien peut arriver déjà en exécution.
+    ...(projet ? [] : [{ nom: "reprise_motif", etiquette: t("projet.reprise"), genre: "texte" as const, maximum: 500, aide: t("projet.reprise_aide") }]),
     { nom: "description", etiquette: t("projet.description"), genre: "paragraphe", maximum: 2000, videVaut: "" },
   ];
   return (

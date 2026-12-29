@@ -29,10 +29,10 @@ FROM don WHERE code LIKE 'CHG-DON-%%'
 
 PROJETS = """
 INSERT INTO projet (id, org_id, entite_id, code, intitule, domaine_id, responsable, date_debut, date_fin,
-                    etape, statut, cree_par)
+                    etape, statut, cree_par, reprise_motif)
 SELECT gen_random_uuid(), %(org)s, %(entite)s, 'CHG-P-' || lpad(i::text, 4, '0'), 'Projet de charge ' || i,
        %(domaine)s, 'Chef de projet', current_date - 400, current_date + 400, 'execution', 'actif',
-       %(gestion)s
+       %(gestion)s, 'Projet de charge'
 FROM generate_series(1, 500) i
 """
 

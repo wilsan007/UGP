@@ -14,6 +14,7 @@ export const TACHE: Tache = {
   activite: "Travaux",
   intitule: "Réception des forages",
   piece_attendue: "PV signé",
+  condition: null,
   responsable: "Cheffe de projet",
   echeance: "2026-02-01",
   en_retard: true,

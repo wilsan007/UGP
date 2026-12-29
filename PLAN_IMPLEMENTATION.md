@@ -177,7 +177,7 @@ domaine ─ besoin                                                              
 |---|---|---|
 | `dossier` | 14 | `nature` prêt ou don. Un dossier de don donne au plus **un** don. |
 | `dossier_evenement` | 14 | Étapes et échanges, en ajout seul. L'étape courante s'en déduit. |
-| `projet_membre`, `compte_projet` | 15 | L'équipe avec ses rôles ; le compte, numéro masqué. |
+| `projet_membre`, `compte_projet` | 15 | L'équipe et le comité, avec leur fonction ; le compte, quatre derniers caractères seulement. Les conditions sont des `tache`. |
 | `avis_bailleur` | 16 | Demande et réponse, sur un TDR, un choix, un contrat, un avenant ou un décaissement. Décidé, il est figé : après un refus, on redemande. |
 | `composante` | 17, **avancée au 29/12/2026** | Découpe la part d'un don dans un projet (migration `0008`). Montant 0 : retirée. |
 | `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
@@ -397,6 +397,24 @@ Le Conseil des ministres précède le Parlement : confirmé par la loi n° 17/AN
 - La preuve d'une tâche de projet est déposée par le ministère qui le mène ; celle d'un dossier, par la gestion centrale.
 - Le suivi **ne change aucun chiffre** : ni l'avancement, ni le feu, ni les montants.
 
+### 7.2 quater Conditions de l'accord et mise en place du projet
+
+Une condition est une tâche (§7.2 ter) qui porte en plus **ce qu'elle bloque**. Elle est remplie quand son document est déposé.
+
+| Rattachement | À remplir | Ce que la base refuse tant qu'elle est ouverte |
+|---|---|---|
+| Dossier | Avant l'entrée en vigueur | Franchir l'étape « Entrée en vigueur » |
+| Dossier | Avant le premier versement | Noter un versement reçu sur le don |
+| Dossier | Engagement daté | Rien : une alerte 30 et 7 jours avant, puis le retard |
+| Projet | Avant l'exécution | Passer aux étapes « Exécution », « Réception » ou « Clôture » |
+
+- Le blocage est `CONDITIONS_NON_REMPLIES`. Ce qu'une condition bloque ne change pas après sa création.
+- Une condition d'accord s'écrit, se corrige et se prouve par la gestion centrale. **Annuler une condition**, y compris un préalable de projet, revient à la centrale, avec un motif (levée par le bailleur, par exemple).
+- Une condition arrivée après ce qu'elle devait bloquer est refusée (`CONDITION_TROP_TARD`). Après l'entrée en vigueur, un dossier n'accepte plus que des conditions et leurs preuves.
+- **Un projet n'entre en exécution** que s'il a un coordonnateur en fonction, un compte ouvert et tous ses préalables remplis. L'onglet « Mise en place » dit d'avance ce qui manque.
+- Un projet ancien s'inscrit directement en exécution avec un **motif écrit**, à la saisie comme à l'import. Les projets déjà en exécution avant la migration `0013` y restent.
+- **Équipe et comité de pilotage** : un nom, une fonction, un mandat. **Compte** : les quatre derniers caractères seulement, jamais le numéro entier.
+
 ### 7.3 Signature
 
 1. À la soumission, la base copie le circuit et calcule une **empreinte** SHA-256 du contenu et des pièces.
@@ -460,6 +478,7 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | Signature en attente depuis 3 jours | Signataire de l'étape | `SIGN:<demande>:<rang>` |
 | Dossier sans événement depuis 30 jours | Gestionnaires | `DOSS:<dossier>:<événement>` |
 | Date limite de signature ou d'entrée en vigueur dans 60, 30, 7 jours ou dépassée | Gestionnaires | `LIMITE:<dossier>:<date>:<palier>` |
+| Condition à remplir dans 30 ou 7 jours | Comme une tâche | `TACHE:<tâche>:j<palier>:<événement>` |
 | Tâche en retard, ou renvoyée | Celui chez qui elle attend ; la centrale si c'est au-dehors | `TACHE:<tâche>:<motif>:<événement>` |
 
 Avec les lots 16, 18 et 21 : avis du bailleur sans réponse, date limite d'un appel d'offres, livrable attendu, contrat ou garantie qui finit, livrable accepté sans demande de paiement.
@@ -866,7 +885,7 @@ Demandé le 29/12/2026, d'après la gestion de projet de compta (`803_pm_preuve_
 
 ### Lot 15 — Mise en place du projet
 
-Équipe avec rôles, compte du projet, obligations « préalables ». **Fini quand :** la base refuse l'étape « exécution » sans responsable désigné, sans compte, ou avec une condition préalable non remplie.
+**Fait le 30/12/2026**, migration `0013`, règles du §7.2 quater. Équipe avec rôles, compte du projet, obligations « préalables ». **Fini quand :** la base refuse l'étape « exécution » sans responsable désigné, sans compte, ou avec une condition préalable non remplie.
 
 ### Lot 16 — Accord du bailleur
 
@@ -1042,6 +1061,8 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 | Suit-on les prêts ? | **Tranché le 29/12/2026** : oui, jusqu'à l'entrée en vigueur |
 | Conseil des ministres avant le Parlement ? | **Confirmé** : oui (loi n° 17/AN/23/9ème L) |
 | Le visa des Finances précède-t-il chaque requête ? | Oui, « non requis » avec motif sinon ; le texte lu date de 2001 |
+| Un projet payé seulement en direct par le bailleur a-t-il un compte ? | Oui, à inscrire (compte désigné ou du Trésor) : exigé avant l'exécution |
+| Qui lève une condition ? | La gestion centrale, avec un motif |
 | Toutes les conventions sont-elles ratifiées ? | Non : étape « non requise », avec motif |
 | Qui donne le dernier accord sur un décaissement de don ? | Le bailleur, si la convention l'exige ; réponse saisie avec sa pièce |
 | Jusqu'où suivre les marchés ? | **Tranché le 30/12/2026** : du TDR au paiement par tranche ; ni décompte de travaux ni comptabilité |

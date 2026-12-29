@@ -18,6 +18,7 @@ const TABLES = [
   "utilisateur", "entite", "circuit_etape", "don", "don_avenant", "versement", "don_obligation", "donateur", "projet", "projet_don", "jalon",
   "ptba", "ptba_activite", "rapport", "rapport_activite", "decaissement", "decaissement_etape", "signature", "derogation", "document",
   "domaine", "besoin", "taux_change", "dossier", "dossier_evenement", "composante", "tache", "tache_evenement",
+  "projet_membre", "compte_projet",
 ];
 
 type Integrite = { intacte: boolean; premiere_ligne_alteree: number | null };

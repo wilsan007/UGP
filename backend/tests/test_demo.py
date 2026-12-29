@@ -54,5 +54,5 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     prets = Dossier.objects.filter(nature="pret").values_list("id", flat=True)
     assert not Don.objects.filter(dossier_id__in=list(prets)).exists()
     faites = Tache.objects.filter(statut="faite")
-    assert faites.count() == 2 and all((tmp_path / str(t.document_id)).is_file() for t in faites)
+    assert faites.count() == 5 and all((tmp_path / str(t.document_id)).is_file() for t in faites)
     assert set(Tache.objects.values_list("statut", flat=True)) == {"a_faire", "en_cours", "a_corriger", "faite"}

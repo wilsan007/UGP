@@ -34,6 +34,7 @@ GESTION = roles("gestionnaire", centrale=True)
 SAISIE = roles("gestionnaire", "responsable_entite", "point_focal")
 ROLES_SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 ETAPES = ["identification", "financement", "passation", "execution", "reception", "cloture"]
+EN_EXECUTION = ETAPES[3:]  # atteintes seulement une fois le projet mis en place
 STATUTS = ["actif", "suspendu", "clos", "annule"]
 FILTRES_PROJETS = {"etape": ("choix", "etape", ETAPES), "statut": ("choix", "statut", STATUTS)}
 TRIS = {"code": "code", "intitule": "intitule", "fin": "date_fin", "etape": "etape", "statut": "statut",
@@ -117,11 +118,12 @@ class ProjetSaisie(serializers.ModelSerializer):
     date_debut = serializers.DateField()
     date_fin = serializers.DateField()
     etape = serializers.ChoiceField(choices=ETAPES, required=False)
+    reprise_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
     class Meta:
         model = Projet
         fields = ["id", "entite_id", "code", "intitule", "description", "domaine_id", "responsable",
-                  "date_debut", "date_fin", "etape"]
+                  "date_debut", "date_fin", "etape", "reprise_motif"]
 
     def validate_entite_id(self, valeur):
         return entite_valide(valeur)

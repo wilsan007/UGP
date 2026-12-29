@@ -8,6 +8,9 @@ import type { Chez } from "../dossiers/donnees";
 /** Ce que rend l'API. Voir backend/ugp/vues/taches.py. */
 export const STATUTS = ["a_faire", "en_cours", "a_corriger", "faite", "annulee"] as const;
 export type StatutTache = (typeof STATUTS)[number];
+/** Ce qu'une tâche bloque tant qu'elle n'est pas faite ; une condition de l'accord, ou un préalable du projet. */
+export const MOMENTS_ACCORD = ["entree_vigueur", "premier_versement", "engagement"] as const;
+export type Moment = (typeof MOMENTS_ACCORD)[number] | "execution";
 export type GenreEchange = "echange" | "faite" | "renvoyee" | "annulee";
 
 export interface Tache {
@@ -22,6 +25,7 @@ export interface Tache {
   activite: string | null;
   intitule: string;
   piece_attendue: string;
+  condition: Moment | null;
   responsable: string;
   echeance: string;
   en_retard: boolean;
@@ -67,6 +71,10 @@ export function useDroitsTaches() {
     cree: gestion || (moi?.entite_id !== undefined && !moi?.centrale && aRole(moi, "responsable_entite", "point_focal")),
     /** Suivre : créer, noter un échange, annuler. */
     suit: (entite: string) => gestion || saisit(entite),
+    /** Annuler : lever une condition revient à la centrale. */
+    annule: (t: Pick<Tache, "entite_id" | "condition">) => gestion || (t.condition === null && saisit(t.entite_id)),
+    /** Écrire les conditions d'un accord. */
+    conditions: gestion,
     /** Déposer la preuve : l'entité qui mène le projet, la centrale pour un dossier. */
     depose: (t: Pick<Tache, "entite_id" | "dossier_id">) => (t.dossier_id ? gestion : saisit(t.entite_id)),
     /** Renvoyer pour correction : celui qui contrôle, pas celui qui saisit. */

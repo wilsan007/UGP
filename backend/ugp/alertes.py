@@ -105,6 +105,9 @@ def _taches(utilisateur, jour):
     for tache in chez_lui:
         if tache.echeance < jour:
             motif, message = "retard", f"La tâche « {tache.intitule} » devait être faite le {tache.echeance:%d/%m/%Y}."
+        elif tache.condition and (palier := _palier((tache.echeance - jour).days, PALIERS_OBLIGATION)) is not None:
+            motif, message = f"j{palier}", f"La condition « {tache.intitule} » est à remplir avant le " \
+                                           f"{tache.echeance:%d/%m/%Y}."
         elif tache.statut == "a_corriger":
             motif, message = "renvoi", f"La tâche « {tache.intitule} » a été renvoyée pour correction."
         else:

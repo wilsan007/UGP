@@ -19,9 +19,10 @@ from .dossiers import CHEZ
 
 STATUTS = ("a_faire", "en_cours", "a_corriger", "faite", "annulee")
 FERMES = ("faite", "annulee")
+CONDITIONS = ("entree_vigueur", "premier_versement", "engagement", "execution")
 GENRES = ("echange", "faite", "renvoyee", "annulee")
 FILTRES = {"statut": ("choix", "statut", STATUTS), "chez": ("choix", "chez", CHEZ),
-           "retard": ("booleen", "en_retard")}
+           "retard": ("booleen", "en_retard"), "condition": ("choix", "condition", CONDITIONS)}
 RECHERCHE = ("intitule", "responsable", "rattachement")
 # Ce qui reste à faire d'abord, l'échéance la plus proche en tête.
 TRIS = {"echeance": ["ferme", "echeance"], "intitule": "intitule", "rattachement": ["rattachement", "echeance"],
@@ -46,6 +47,8 @@ def en_ordre(request):
     for parametre in ("projet", "dossier"):
         if request.query_params.get(parametre):
             requete = requete.filter(**{f"{parametre}_id": _uuid(request.query_params[parametre])})
+    if request.query_params.get("conditions") == "1":  # seulement ce qui bloque quelque chose
+        requete = requete.filter(condition__isnull=False)
     return requete
 
 
@@ -81,7 +84,8 @@ class TacheLecture(serializers.ModelSerializer):
     class Meta:
         model = Tache
         fields = ["id", "entite_id", "entite_nom", "projet_id", "dossier_id", "rattachement", "cle_activite",
-                  "activite", "intitule", "piece_attendue", "responsable", "echeance", "en_retard", "statut", "chez",
+                  "activite", "intitule", "piece_attendue", "condition",
+                  "responsable", "echeance", "en_retard", "statut", "chez",
                   "evenements", "renvois", "document_id", "document_nom", "faite_le", "bouge_le"]
 
 
@@ -106,13 +110,16 @@ class TacheSaisie(TacheModification):
     id = serializers.UUIDField()
     projet_id = serializers.UUIDField(required=False, allow_null=True)
     dossier_id = serializers.UUIDField(required=False, allow_null=True)
+    condition = serializers.ChoiceField(choices=CONDITIONS, required=False, allow_null=True)
 
     class Meta(TacheModification.Meta):
-        fields = ["id", "projet_id", "dossier_id", *TacheModification.Meta.fields]
+        fields = ["id", "projet_id", "dossier_id", "condition", *TacheModification.Meta.fields]
 
     def validate(self, donnees):
         if bool(donnees.get("projet_id")) == bool(donnees.get("dossier_id")):
             raise serializers.ValidationError({"projet_id": ["Choisissez un projet ou un dossier."]})
+        if donnees.get("condition") and (donnees["condition"] == "execution") != bool(donnees.get("projet_id")):
+            raise serializers.ValidationError({"condition": ["Cette condition n'a pas de sens ici."]})
         return donnees
 
 

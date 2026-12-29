@@ -90,7 +90,9 @@ ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date"
 ETATS_TACHE = {"a_faire": "À faire", "en_cours": "En cours", "a_corriger": "À corriger", "faite": "Faite",
                "annulee": "Annulée"}
 ENTETES_TACHES = ["Projet ou dossier", "Activité", "Tâche", "Ministère", "Responsable", "Échéance", "En retard", "État",
-                  "Chez qui", "Échanges", "Renvois", "Document attendu", "Document déposé", "Faite le"]
+                  "Chez qui", "Échanges", "Renvois", "Document attendu", "Document déposé", "Faite le", "Condition"]
+MOMENTS = {"entree_vigueur": "Avant l'entrée en vigueur", "premier_versement": "Avant le premier versement",
+           "engagement": "Engagement daté", "execution": "Avant l'exécution"}
 
 
 def _taches(request):
@@ -101,7 +103,8 @@ def _taches(request):
                noms["entites"].get(t.entite_id, ""), t.responsable, t.echeance,
                "Oui" if t.en_retard else "Non", ETATS_TACHE[t.statut],
                "" if t.statut in ("faite", "annulee") else CHEZ[t.chez], t.evenements, t.renvois, t.piece_attendue,
-               noms["pieces"].get(t.document_id, ""), t.faite_le and timezone.localtime(t.faite_le).date()]
+               noms["pieces"].get(t.document_id, ""), t.faite_le and timezone.localtime(t.faite_le).date(),
+               MOMENTS.get(t.condition, "")]
               for t in lues]
     return classeur("Suivi", ENTETES_TACHES, lignes, "suivi.xlsx")
 

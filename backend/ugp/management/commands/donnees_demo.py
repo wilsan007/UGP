@@ -25,6 +25,7 @@ from ugp.feu import trimestre_attendu
 from ugp.models import (
     Besoin,
     Composante,
+    CompteProjet,
     Decaissement,
     Document,
     Domaine,
@@ -39,6 +40,7 @@ from ugp.models import (
     Organisation,
     Projet,
     ProjetDon,
+    ProjetMembre,
     Ptba,
     PtbaActivite,
     Rapport,
@@ -51,6 +53,8 @@ from ugp.models import (
     Versement,
 )
 from ugp.ventilation import normaliser_parts, pas_de_devise, ventiler
+
+from ...vues.projets import EN_EXECUTION
 
 # Les dates ci-dessous racontent la situation au 30 septembre 2026. Au chargement, elles glissent toutes du
 # même nombre de trimestres, jusqu'au dernier trimestre dont la mise à jour est due : la démonstration montre
@@ -108,6 +112,22 @@ TACHES = [
     ("P-EDU-1", "Remise de dix écoles", "PV de remise", -3, "", "ministere"),
     ("FIN-EAU-01", "Réponse aux remarques du bailleur", "Lettre de réponse", 7, "E", "centrale"),
 ]
+# Les mêmes, avec ce qu'elles bloquent en dernier (plan, §7.2 quater).
+CONDITIONS = [
+    ("FIN-AGR-02", "Unité de gestion créée", "Arrêté signé", 10, "EF", "centrale", "entree_vigueur"),
+    ("FIN-AGR-02", "Manuel de procédures adopté", "Manuel approuvé", 15, "E", "bailleur", "entree_vigueur"),
+    ("FIN-AGR-02", "Compte désigné ouvert", "Attestation de la banque", 40, "", "centrale", "premier_versement"),
+    ("FIN-EAU-03", "Auditeur externe recruté", "Contrat signé", 28, "", "centrale", "engagement"),
+    ("P-SAN-2", "Acte de création de l'unité de gestion", "Décret ou arrêté signé", 5, "EF", "ministere", "execution"),
+    ("P-SAN-2", "Manuel de procédures", "Manuel approuvé", 20, "E", "bailleur", "execution"),
+    ("P-EAU-2", "Acte de création de l'unité de gestion", "Décret ou arrêté signé", 5, "F", "ministere", "execution"),
+]
+MEMBRES = {
+    "P-SAN-1": [("Coordonnatrice fictive", "coordonnateur"), ("Comptable fictif", "finances")],
+    "P-SAN-2": [("Coordonnateur fictif", "coordonnateur"), ("Présidente fictive", "comite_president")],
+    "P-EAU-2": [("Coordonnatrice fictive", "coordonnateur"), ("Chargé de marchés fictif", "passation")],
+}
+COMPTES_PROJET = {"P-SAN-1": "0417", "P-EAU-2": "8823"}  # P-SAN-2 n'en a pas encore : l'exécution lui est refusée
 # code don -> (numéro, date prévue, montant prévu, date reçue, montant reçu, référence)
 VERSEMENTS = {
     "DON-BM-SAN": [(1, "2024-02-01", "2500000", "2024-02-05", "2500000", "BM-2024-01"),
@@ -352,7 +372,17 @@ class Command(BaseCommand):
             p = Projet.objects.create(org_id=self.org.id, entite_id=self.entites[entite].id, code=code,
                                       intitule=intitule, domaine_id=self.domaines[domaine].id,
                                       responsable="Chef de projet", date_debut=self.jour(debut),
-                                      date_fin=self.jour(fin), etape=etape, cree_par=gestion.pk)
+                                      date_fin=self.jour(fin), etape=etape, cree_par=gestion.pk,
+                                      reprise_motif="Projet antérieur au suivi de la mise en place (fictif)"
+                                      if etape in EN_EXECUTION else "")
+            for nom, fonction in MEMBRES.get(code, []):
+                ProjetMembre.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id, nom=nom,
+                                            fonction=fonction, date_debut=p.date_debut, cree_par=gestion.pk)
+            if code in COMPTES_PROJET:
+                CompteProjet.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
+                                            intitule=f"Compte désigné {code}", banque="Banque fictive",
+                                            devise=self.dons[don].devise, numero_fin=COMPTES_PROJET[code],
+                                            ouvert_le=p.date_debut, cree_par=gestion.pk)
             self.projets[code] = (p, entite, D(allocation), don)
             ProjetDon.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                                      don_id=self.dons[don].id, montant_alloue=D(allocation))
@@ -456,7 +486,7 @@ class Command(BaseCommand):
 
     def _taches(self):
         """Des tâches à tous les états. Le document déposé est un vrai petit PDF : il se télécharge."""
-        for code, intitule, piece, jours, parcours, chez in TACHES:
+        for code, intitule, piece, jours, parcours, chez, condition in [*((*t, None) for t in TACHES), *CONDITIONS]:
             projet = self.projets[code][0] if code in self.projets else None
             dossier = None if projet else Dossier.objects.get(code=code)
             saisie = f"focal.{self.projets[code][1].lower()}@demo.dj" if projet else "gestion@demo.dj"
@@ -464,7 +494,7 @@ class Command(BaseCommand):
             entite_id = (projet or dossier).entite_id
             t = Tache.objects.create(
                 org_id=self.org.id, entite_id=entite_id, projet_id=projet and projet.id,
-                dossier_id=dossier and dossier.id, intitule=intitule, piece_attendue=piece,
+                dossier_id=dossier and dossier.id, intitule=intitule, piece_attendue=piece, condition=condition,
                 responsable="Chef de projet",
                 echeance=self.aujourdhui + timedelta(days=jours), cree_par=self.comptes[saisie].pk)
             for rang, pas in enumerate(parcours, start=1):
