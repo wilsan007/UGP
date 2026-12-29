@@ -17,7 +17,7 @@ MODELES = ["Devise", "Organisation", "Entite", "Utilisateur", "Domaine", "Besoin
            "Don", "DonAvenant", "DonObligation", "Versement", "Projet", "ProjetDon", "Jalon", "Ptba",
            "PtbaActivite", "Rapport", "RapportActivite", "CircuitEtape", "Decaissement", "DecaissementEtape",
            "Signature", "Derogation", "Document", "Notification", "JournalAudit", "Dossier",
-           "DossierEvenement",
+           "DossierEvenement", "Tache", "TacheEvenement",
            "Composante", "ComposanteVue",
            "UtilisateurVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue"]
 

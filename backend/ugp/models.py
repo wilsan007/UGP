@@ -161,7 +161,7 @@ class Don(models.Model):
 
 
 class Dossier(models.Model):
-    """De la requête à l'entrée en vigueur. `etape` à `evenements` sont tenus par la base (08_dossiers.sql)."""
+    """Du visa à l'entrée en vigueur. `etape` à `date_limite` sont tenus par la base (08_dossiers.sql)."""
 
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()
@@ -173,12 +173,13 @@ class Dossier(models.Model):
     besoin_id = models.UUIDField(null=True)
     devise = models.CharField(max_length=3)
     montant_demande = models.DecimalField(max_digits=20, decimal_places=2)
-    etape = models.TextField(default="requete")
+    etape = models.TextField(default="visa")
     chez = models.TextField(default="centrale")
     statut = models.TextField(default="en_cours")
     signe = models.BooleanField(default=False)
     depuis = models.DateField(null=True)
     evenements = models.SmallIntegerField(default=0)
+    date_limite = models.DateField(null=True)  # pour signer, puis pour entrer en vigueur
     cree_par = models.UUIDField()
 
     class Meta:
@@ -205,11 +206,59 @@ class DossierEvenement(models.Model):
     devise = models.CharField(max_length=3, null=True)
     date_debut = models.DateField(null=True)
     date_fin = models.DateField(null=True)
+    date_limite = models.DateField(null=True)
     par = models.UUIDField()
 
     class Meta:
         managed = False
         db_table = "dossier_evenement"
+
+
+class Tache(models.Model):
+    """Une tâche d'un projet ou d'un dossier. `statut` à `bouge_le` sont tenus par la base (10_suivi_taches.sql)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField(null=True)
+    dossier_id = models.UUIDField(null=True)
+    cle_activite = models.UUIDField(null=True)
+    intitule = models.TextField()
+    piece_attendue = models.TextField(default="")
+    responsable = models.TextField()
+    echeance = models.DateField()
+    statut = models.TextField(default="a_faire")
+    chez = models.TextField(default="ministere")
+    evenements = models.SmallIntegerField(default=0)
+    renvois = models.SmallIntegerField(default=0)
+    document_id = models.UUIDField(null=True)
+    faite_le = models.DateTimeField(null=True)
+    bouge_le = models.DateTimeField(auto_now_add=True)
+    cree_par = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "tache"
+
+
+class TacheEvenement(models.Model):
+    """Les échanges, en ajout seul."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    tache_id = models.UUIDField()
+    numero = models.SmallIntegerField(default=0)  # donné par le déclencheur
+    genre = models.TextField()
+    chez = models.TextField()
+    note = models.TextField(default="")
+    document_id = models.UUIDField(null=True)
+    par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "tache_evenement"
 
 
 class DonAvenant(models.Model):
@@ -522,6 +571,7 @@ class Document(models.Model):
     projet_id = models.UUIDField(null=True)
     decaissement_id = models.UUIDField(null=True)
     dossier_id = models.UUIDField(null=True)
+    tache_id = models.UUIDField(null=True)
     type = models.TextField()
     nom = models.TextField()
     mime = models.TextField()

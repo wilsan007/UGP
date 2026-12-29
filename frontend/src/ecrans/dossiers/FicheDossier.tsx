@@ -17,16 +17,18 @@ import { Squelette } from "../../shared/ui/Squelette";
 import { Pieces } from "../documents/Pieces";
 import { useDevises, useDroitsDons } from "../dons/donnees";
 import type { Dossier, EtatEtape, Evenement, Genre } from "./donnees";
-import { frise, PIECE_DE_L_ETAPE, TOUJOURS_REQUISES, useEvenements } from "./donnees";
+import { ETAPES, frise, limiteReportable, PIECE_DE_L_ETAPE, TOUJOURS_REQUISES, useEvenements } from "./donnees";
+import { useDroitsTaches } from "../suivi/donnees";
+import { SuiviTaches } from "../suivi/SuiviTaches";
 import { EtatDuDossier } from "./EtatDuDossier";
 import { SaisieDossier } from "./SaisieDossier";
 import { SaisieEvenement } from "./SaisieEvenement";
 import "../../shared/gabarits/detail.css";
 import "./dossiers.css";
 
-const ONGLETS = ["historique", "documents"] as const;
-const PIECES = ["requete", "evaluation", "convention", "texte_officiel", "entree_vigueur", "autre"] as const;
-const ICONES: Record<EtatEtape, IconName> = { franchie: "check", non_requise: "forward", en_cours: "clock", arretee: "close", a_venir: "info" };
+const ONGLETS = ["historique", "suivi", "documents"] as const;
+const PIECES = ["requete", "evaluation", "approbation", "convention", "texte_officiel", "avis_juridique", "entree_vigueur", "autre"] as const;
+const ICONES: Record<EtatEtape, IconName> = { franchie: "check", non_requise: "forward", non_renseignee: "info", en_cours: "clock", arretee: "close", a_venir: "info" };
 
 export function FicheDossier() {
   const { t } = useTranslation();
@@ -42,6 +44,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
   const { t, i18n } = useTranslation();
   const { ecrit } = useDroitsDons();
   const { decimales } = useDevises();
+  const { suit } = useDroitsTaches();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "historique");
   const { data, error } = useEvenements(dossier.id);
@@ -52,8 +55,9 @@ function Fiche({ dossier }: { dossier: Dossier }) {
     "franchie",
     ...(TOUJOURS_REQUISES.includes(dossier.etape) ? [] : (["non_requise"] as const)),
     "echange",
+    ...(limiteReportable(dossier) ? (["report"] as const) : []),
     // Rien avant la première étape ; après la signature, on ne revient qu'à elle.
-    ...(dossier.etape === "requete" || (dossier.signe && dossier.etape === "signature") ? [] : (["retour"] as const)),
+    ...(dossier.etape === ETAPES[0] || (dossier.signe && dossier.etape === "signature") ? [] : (["retour"] as const)),
     "refuse",
     "abandonne",
   ];
@@ -89,6 +93,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
             {t("dossier.attend", { chez: t(`dossier.chez_${dossier.chez}`), jours: t("dossier.jours", { count: dossier.jours ?? 0 }) })}
           </p>
         )}
+        {enCours && limiteReportable(dossier) && <DateLimite dossier={dossier} />}
       </section>
       <div ref={zone} tabIndex={-1} className="detail__zone">
         {saisie.fait && <Message variante="succes">{saisie.fait}</Message>}
@@ -156,6 +161,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
             ) : (
               <Squelette />
             ))}
+          {onglet === "suivi" && <SuiviTaches dossier={dossier.id} ecrit={suit(dossier.entite_id) && enCours} />}
           {onglet === "documents" && (
             <Pieces
               filtre={`dossier=${dossier.id}`}
@@ -170,6 +176,18 @@ function Fiche({ dossier }: { dossier: Dossier }) {
       </section>
     </>
   );
+}
+
+/** Le temps qu'il reste pour signer, ou pour entrer en vigueur. Une date absente se dit aussi. */
+function DateLimite({ dossier }: { dossier: Dossier }) {
+  const { t, i18n } = useTranslation();
+  const but = t(dossier.signe ? "dossier.but_vigueur" : "dossier.but_signature");
+  const reste = dossier.jours_limite;
+  if (dossier.date_limite === null || reste === null) return <p className="muted">{t("dossier.limite_absente", { but })}</p>;
+  const date = afficherDate(dossier.date_limite, i18n.language);
+  if (reste < 0) return <Message variante="danger" resultat={false}>{t("dossier.limite_depassee", { but, date })}</Message>;
+  const phrase = t("dossier.limite_reste", { but, date, jours: t("dossier.jours", { count: reste }) });
+  return reste <= 30 ? <Message variante="attention">{phrase}</Message> : <p>{phrase}</p>;
 }
 
 /** Tout ce qui est arrivé, le plus récent d'abord. Rien ne s'y corrige : une erreur se rattrape par un événement de plus. */
@@ -192,6 +210,7 @@ function Historique({ evenements }: { evenements: Evenement[] }) {
               {t("projet.periode", { debut: date(e.date_debut), fin: date(e.date_fin) })}
             </span>
           )}
+          {e.date_limite && <span>{t("dossier.limite_notee", { date: date(e.date_limite) })}</span>}
           {e.note && <span className="historique__note">{e.note}</span>}
           {(e.reference || e.document_nom) && <span className="muted">{[e.reference, e.document_nom].filter(Boolean).join(" · ")}</span>}
         </li>

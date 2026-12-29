@@ -1,0 +1,88 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { appeler } from "../../shared/api/client";
+import { aRole } from "../../shared/session/droits";
+import { useMoi } from "../../shared/session/moi";
+import type { Chez } from "../dossiers/donnees";
+
+/** Ce que rend l'API. Voir backend/ugp/vues/taches.py. */
+export const STATUTS = ["a_faire", "en_cours", "a_corriger", "faite", "annulee"] as const;
+export type StatutTache = (typeof STATUTS)[number];
+export type GenreEchange = "echange" | "faite" | "renvoyee" | "annulee";
+
+export interface Tache {
+  id: string;
+  entite_id: string;
+  entite_nom: string;
+  projet_id: string | null;
+  dossier_id: string | null;
+  /** Le code du projet ou du dossier. */
+  rattachement: string;
+  cle_activite: string | null;
+  activite: string | null;
+  intitule: string;
+  piece_attendue: string;
+  responsable: string;
+  echeance: string;
+  en_retard: boolean;
+  statut: StatutTache;
+  chez: Chez;
+  evenements: number;
+  renvois: number;
+  /** La preuve : présente si et seulement si la tâche est faite. */
+  document_id: string | null;
+  document_nom: string | null;
+  faite_le: string | null;
+  bouge_le: string;
+}
+
+export interface Echange {
+  id: string;
+  numero: number;
+  genre: GenreEchange;
+  chez: Chez;
+  note: string;
+  document_id: string | null;
+  document_nom: string | null;
+  par_nom: string;
+  cree_le: string;
+}
+
+export interface Bilan {
+  total: number;
+  faites: number;
+  a_corriger: number;
+  en_retard: number;
+}
+
+export const fermee = (t: Pick<Tache, "statut">) => t.statut === "faite" || t.statut === "annulee";
+
+/** Ce que montrent les boutons ; la base revérifie chaque geste. */
+export function useDroitsTaches() {
+  const { data: moi } = useMoi();
+  const gestion = (moi?.centrale ?? false) && aRole(moi, "gestionnaire");
+  const saisit = (entite: string) => moi?.entite_id === entite && aRole(moi, "gestionnaire", "responsable_entite", "point_focal");
+  return {
+    /** Ouvrir une tâche depuis le tableau général : chacun y choisit parmi ses projets. */
+    cree: gestion || (moi?.entite_id !== undefined && !moi?.centrale && aRole(moi, "responsable_entite", "point_focal")),
+    /** Suivre : créer, noter un échange, annuler. */
+    suit: (entite: string) => gestion || saisit(entite),
+    /** Déposer la preuve : l'entité qui mène le projet, la centrale pour un dossier. */
+    depose: (t: Pick<Tache, "entite_id" | "dossier_id">) => (t.dossier_id ? gestion : saisit(t.entite_id)),
+    /** Renvoyer pour correction : celui qui contrôle, pas celui qui saisit. */
+    renvoie: (entite: string) =>
+      ((moi?.centrale ?? false) && aRole(moi, "gestionnaire", "decideur")) || (moi?.entite_id === entite && aRole(moi, "responsable_entite")),
+  };
+}
+
+export const useEchanges = (id: string) =>
+  useQuery({
+    queryKey: ["liste", `/taches/${id}/evenements`],
+    queryFn: ({ signal }) => appeler<{ lignes: Echange[]; total: number }>(`/taches/${id}/evenements`, { signal }),
+  });
+
+export const useBilan = (filtre: string) =>
+  useQuery({
+    queryKey: ["liste", `/taches/bilan${filtre}`],
+    queryFn: ({ signal }) => appeler<Bilan>(`/taches/bilan${filtre}`, { signal }),
+  });

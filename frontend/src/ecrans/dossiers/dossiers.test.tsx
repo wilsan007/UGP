@@ -30,7 +30,7 @@ describe("la liste des dossiers", () => {
     await ouvrir("/dons/dossiers");
     const ligne = await screen.findByTestId("ligne");
     const cellules = within(ligne).getAllByRole("cell").map((c) => c.textContent!.replace(/\s/g, " "));
-    expect(cellules).toEqual(["FIN-1 — Vaccination", "Fonds fictif", "Don", expect.stringContaining("900,00"), "Négociation", "Bailleur", "12 jours"]);
+    expect(cellules).toEqual(["FIN-1 — Vaccination", "Fonds fictif", "Don", expect.stringContaining("900,00"), "Négociation", "Bailleur", "12 jours", "Sans objet"]);
     expect(within(ligne).getByRole("link")).toHaveAttribute("href", `/dons/dossiers/${DOSSIER.id}`);
     expect(screen.getByRole("link", { name: "Financements" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Dossiers de financement" })).toHaveAttribute("aria-current", "page");
@@ -69,25 +69,26 @@ describe("la liste des dossiers", () => {
   });
 });
 
-describe("les huit étapes", () => {
-  it("se lisent en mots : franchie, non requise, en cours, à venir", async () => {
+describe("les douze étapes", () => {
+  it("se lisent en mots : franchie, non requise, non renseignée, en cours, à venir", async () => {
     await fiche();
     await screen.findAllByTestId("evenement");
     const pas = within(screen.getByRole("region", { name: "Où en est le dossier" })).getAllByRole("listitem");
-    expect(pas).toHaveLength(8);
-    expect(pas[0]).toHaveTextContent("RequêteFranchie · 10/01/2026");
-    expect(pas[1]).toHaveTextContent("Étude et évaluationNon requise · 01/02/2026");
-    expect(pas[2]).toHaveTextContent("NégociationEn cours");
-    expect(pas[2]).toHaveAttribute("aria-current", "step");
-    expect(pas[3]).toHaveTextContent("SignatureÀ venir");
+    expect(pas).toHaveLength(12);
+    expect(pas[0]).toHaveTextContent("Visa des FinancesNon renseignée");
+    expect(pas[1]).toHaveTextContent("RequêteFranchie · 10/01/2026");
+    expect(pas[3]).toHaveTextContent("ÉvaluationNon requise · 01/02/2026");
+    expect(pas[4]).toHaveTextContent("NégociationEn cours");
+    expect(pas[4]).toHaveAttribute("aria-current", "step");
+    expect(pas[6]).toHaveTextContent("SignatureÀ venir");
     expect(await violations(document.body)).toEqual([]);
   });
 
   it("après un retour, l'étape reprise n'est plus franchie ; un dossier fermé est arrêté", () => {
     const etats = (d: Partial<Dossier>) => frise({ ...DOSSIER, ...d }, EVENEMENTS).map((p) => p.etat);
-    expect(etats({ etape: "evaluation" }).slice(0, 3)).toEqual(["franchie", "en_cours", "a_venir"]);
-    expect(etats({ statut: "refuse" })[2]).toBe("arretee");
-    expect(etats({ etape: "entree_vigueur", statut: "en_vigueur" }).at(-1)).toBe("franchie");
+    expect(etats({ etape: "evaluation" }).slice(1, 5)).toEqual(["franchie", "non_renseignee", "en_cours", "a_venir"]);
+    expect(etats({ statut: "refuse" })[4]).toBe("arretee");
+    expect(etats({ etape: "entree_vigueur", statut: "en_vigueur" })[1]).toBe("franchie");
   });
 });
 
@@ -95,10 +96,10 @@ describe("noter ce qui arrive", () => {
   it("franchit une étape sans pièce, avec la suite proposée", async () => {
     const m = await fiche(DOSSIER, { creations: { [evenements]: () => ({ statut: 201, corps: {} }) } });
     await userEvent.click(bouton("Franchir l'étape"));
-    expect(await champ("Le dossier est maintenant chez")).toHaveValue("centrale");
+    expect(await champ("Le dossier est maintenant chez")).toHaveValue("bailleur");
     await userEvent.click(bouton("Enregistrer"));
     await screen.findByText("C'est noté dans l'historique.");
-    expect(ecrits(m)[0]?.corps).toMatchObject({ genre: "franchie", etape: "negociation", chez: "centrale" });
+    expect(ecrits(m)[0]?.corps).toMatchObject({ genre: "franchie", etape: "negociation", chez: "bailleur" });
   });
 
   it("demande un motif pour une étape non requise et pour un retour", async () => {
@@ -167,11 +168,52 @@ it("le tableau de bord compte prêts et dons à part, et mène aux dossiers à f
       { etape: "requete" as const, dons: 0, prets: 0 },
       { etape: "parlement" as const, dons: 1, prets: 2 },
     ],
-    a_faire: { ...VIDE.a_faire, dossiers: [{ id: DOSSIER.id, code: "FIN-1", intitule: "Vaccination", etape: "parlement" as const, chez: "parlement" as const, jours: 40 }] },
+    a_faire: { ...VIDE.a_faire, dossiers: [{ id: DOSSIER.id, code: "FIN-1", intitule: "Vaccination", etape: "parlement" as const, chez: "parlement" as const, jours: 40, jours_limite: 12 }] },
   };
   await ouvrir("/tableau-de-bord", "gestion", { listes: { ...listesDossiers(), "/tableau-de-bord": () => ({ corps }) } });
   const [ligne, ...reste] = await screen.findAllByTestId("etape-dossiers");
   expect(reste).toEqual([]);
   expect(within(ligne!).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Parlement", "1", "2"]);
   expect(screen.getByRole("link", { name: "FIN-1 — Vaccination" })).toHaveAttribute("href", `/dons/dossiers/${DOSSIER.id}`);
+  expect(screen.getByText(/date limite dans 12 jours/)).toBeInTheDocument();
+});
+
+describe("la date limite", () => {
+  const SIGNE: Dossier = { ...DOSSIER, etape: "parlement", signe: true, date_limite: "2026-05-01", jours_limite: 20 };
+
+  it("dit le temps qui reste pour entrer en vigueur, puis qu'elle est dépassée", async () => {
+    await fiche(SIGNE);
+    expect(screen.getByText("Date limite pour entrer en vigueur : le 01/05/2026. Il reste 20 jours.")).toBeInTheDocument();
+    expect(await violations(document.body)).toEqual([]);
+    nettoyer();
+    document.body.innerHTML = "";
+    await fiche({ ...SIGNE, jours_limite: -3 });
+    expect(screen.getByText(/La date limite pour entrer en vigueur était le 01\/05\/2026/)).toBeInTheDocument();
+  });
+
+  it("se reporte avec un motif et une nouvelle date", async () => {
+    const m = await fiche(SIGNE, { creations: { [evenements]: () => ({ statut: 201, corps: {} }) } });
+    await userEvent.click(bouton("Reporter la date limite"));
+    await userEvent.type(await champ("Motif"), "Lettre du bailleur");
+    await userEvent.click(bouton("Enregistrer"));
+    expect(ecrits(m)).toEqual([]);
+    await userEvent.type(await champ("Nouvelle date limite"), "2026-09-01");
+    await userEvent.click(bouton("Enregistrer"));
+    await screen.findByText("C'est noté dans l'historique.");
+    expect(ecrits(m)[0]?.corps).toMatchObject({ genre: "report", etape: "parlement", date_limite: "2026-09-01", note: "Lettre du bailleur" });
+  });
+
+  it("n'existe pas avant l'approbation du bailleur, et son absence se dit ensuite", async () => {
+    await fiche();
+    expect(screen.queryByRole("button", { name: "Reporter la date limite" })).not.toBeInTheDocument();
+    nettoyer();
+    document.body.innerHTML = "";
+    await fiche({ ...DOSSIER, etape: "signature" });
+    expect(screen.getByText(/Date limite pour signer : non renseignée/)).toBeInTheDocument();
+  });
+
+  it("dépassée, se voit dans la liste", async () => {
+    await ouvrir("/dons/dossiers", "gestion", { listes: listesDossiers({ ...SIGNE, jours_limite: -3 }) });
+    expect(await screen.findByTestId("ligne")).toHaveTextContent("01/05/2026Dépassée");
+  });
 });

@@ -3,14 +3,27 @@ import { useQuery } from "@tanstack/react-query";
 import { appeler } from "../../shared/api/client";
 
 /** Ce que rend l'API. Voir backend/ugp/vues/dossiers.py. Les montants sont des chaînes exactes. */
-export const ETAPES = ["requete", "evaluation", "negociation", "signature", "conseil", "parlement", "promulgation", "entree_vigueur"] as const;
+export const ETAPES = [
+  "visa",
+  "requete",
+  "preparation",
+  "evaluation",
+  "negociation",
+  "approbation",
+  "signature",
+  "conseil",
+  "parlement",
+  "promulgation",
+  "avis_juridique",
+  "entree_vigueur",
+] as const;
 export type EtapeDossier = (typeof ETAPES)[number];
 export const NATURES = ["don", "pret"] as const;
 export const CHEZ = ["ministere", "centrale", "bailleur", "gouvernement", "parlement", "presidence"] as const;
 export type Chez = (typeof CHEZ)[number];
 export const STATUTS = ["en_cours", "en_vigueur", "refuse", "abandonne"] as const;
 export type StatutDossier = (typeof STATUTS)[number];
-export type Genre = "franchie" | "non_requise" | "echange" | "retour" | "refuse" | "abandonne";
+export type Genre = "franchie" | "non_requise" | "echange" | "report" | "retour" | "refuse" | "abandonne";
 
 export interface Dossier {
   id: string;
@@ -34,6 +47,10 @@ export interface Dossier {
   /** Jours sans événement ; vide pour un dossier terminé. */
   jours: number | null;
   evenements: number;
+  /** Pour signer, puis pour entrer en vigueur : au-delà, l'offre ou l'accord du bailleur tombe. */
+  date_limite: string | null;
+  /** Jours avant cette date, négatifs une fois dépassée. */
+  jours_limite: number | null;
   don_id: string | null;
   don_statut: string | null;
 }
@@ -53,31 +70,42 @@ export interface Evenement {
   devise: string | null;
   date_debut: string | null;
   date_fin: string | null;
+  date_limite: string | null;
   par_nom: string;
 }
 
 /** La pièce sans laquelle une étape ne se franchit pas. Le serveur la vérifie aussi. */
 export const PIECE_DE_L_ETAPE: Partial<Record<EtapeDossier, string>> = {
   requete: "requete",
+  approbation: "approbation",
   signature: "convention",
   parlement: "texte_officiel",
+  avis_juridique: "avis_juridique",
   entree_vigueur: "entree_vigueur",
 };
 /** Les étapes toujours requises. */
 export const TOUJOURS_REQUISES: readonly EtapeDossier[] = ["requete", "signature", "entree_vigueur"];
+/** Les étapes qui fixent une date limite : pour signer, puis pour entrer en vigueur. */
+export const FIXE_LA_LIMITE: readonly EtapeDossier[] = ["approbation", "signature"];
+/** Une date limite ne se reporte qu'une fois le bailleur engagé. */
+export const limiteReportable = (d: Pick<Dossier, "etape" | "signe">) => d.signe || ETAPES.indexOf(d.etape) > ETAPES.indexOf("approbation");
 /** Chez qui part le dossier une fois l'étape franchie : proposé, jamais imposé. */
 export const CHEZ_APRES: Record<EtapeDossier, Chez> = {
+  visa: "centrale",
   requete: "bailleur",
-  evaluation: "bailleur",
-  negociation: "centrale",
+  preparation: "bailleur",
+  evaluation: "centrale",
+  negociation: "bailleur",
+  approbation: "gouvernement",
   signature: "gouvernement",
   conseil: "parlement",
   parlement: "presidence",
-  promulgation: "bailleur",
+  promulgation: "centrale",
+  avis_juridique: "bailleur",
   entree_vigueur: "centrale",
 };
 
-export type EtatEtape = "franchie" | "non_requise" | "en_cours" | "arretee" | "a_venir";
+export type EtatEtape = "franchie" | "non_requise" | "non_renseignee" | "en_cours" | "arretee" | "a_venir";
 
 /** L'état de chaque étape : son rang dit si elle est passée, l'historique dit comment et quand. */
 export function frise(dossier: Dossier, evenements: Evenement[]): { etape: EtapeDossier; etat: EtatEtape; date: string | null }[] {
@@ -86,7 +114,9 @@ export function frise(dossier: Dossier, evenements: Evenement[]): { etape: Etape
     if (rang < courante || dossier.statut === "en_vigueur") {
       // Le plus récent d'abord : après un retour, c'est le dernier passage qui compte.
       const passage = evenements.find((e) => e.etape === etape && (e.genre === "franchie" || e.genre === "non_requise"));
-      return { etape, etat: passage?.genre === "non_requise" ? "non_requise" : "franchie", date: passage?.date_evenement ?? null };
+      // Une étape ajoutée après coup n'a pas d'histoire dans un dossier ancien : on le dit, sans rien inventer.
+      const sansTrace = !passage && evenements.length > 0;
+      return { etape, etat: sansTrace ? "non_renseignee" : passage?.genre === "non_requise" ? "non_requise" : "franchie", date: passage?.date_evenement ?? null };
     }
     const etat = rang > courante ? "a_venir" : dossier.statut === "en_cours" ? "en_cours" : "arretee";
     return { etape, etat, date: null };

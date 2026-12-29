@@ -1,4 +1,4 @@
-/* La fiche d'un dossier de financement : ses huit étapes et son historique. Propriétés logiques uniquement. */
+/* La fiche d'un dossier de financement : ses étapes et son historique. Propriétés logiques uniquement. */
 .etapes,
 .historique {
   margin: 0;
@@ -7,7 +7,7 @@
 }
 .etapes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)); /* deux rangs de quatre, jamais un pas seul */
+  grid-template-columns: repeat(4, minmax(0, 1fr)); /* trois rangs de quatre, jamais un pas seul */
   gap: var(--s3);
   margin-block-end: var(--s4);
 }
@@ -51,7 +51,7 @@
   overflow-wrap: anywhere;
 }
 @container page (max-width: 760px) {
-  /* Sur un téléphone, les huit étapes se lisent de haut en bas, une ligne chacune. */
+  /* Sur un téléphone, les étapes se lisent de haut en bas, une ligne chacune. */
   .etapes {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s2);

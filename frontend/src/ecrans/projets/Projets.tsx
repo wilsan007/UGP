@@ -19,10 +19,12 @@ import { useDroitsProjets } from "./donnees";
 import { EtatDuProjet, FeuDuProjet, usePourcent } from "./Etats";
 import { Frise } from "./Frise";
 import { ListeMisesAJour } from "./ListeMisesAJour";
+import { useDroitsTaches } from "../suivi/donnees";
+import { SuiviTaches } from "../suivi/SuiviTaches";
 import { SaisieProjet } from "./SaisieProjet";
 import "./projets.css";
 
-const VUES = ["liste", "frise", "mises_a_jour"] as const;
+const VUES = ["liste", "frise", "suivi", "mises_a_jour"] as const;
 const ETAPES = ["identification", "financement", "passation", "execution", "reception", "cloture"] as const;
 const STATUTS_PROJET = ["actif", "suspendu", "clos", "annule"] as const;
 
@@ -33,6 +35,7 @@ export function Projets() {
   const recherche = useSearch({ strict: false }) as RechercheListe;
   const changer = useChangerRecherche();
   const { centrale, ecrit } = useDroitsProjets();
+  const { cree } = useDroitsTaches();
   const { pourcent, depense } = usePourcent();
   const [vue, choisirVue] = useVue(VUES, "liste");
   const saisie = useSaisie<true>();
@@ -87,6 +90,8 @@ export function Projets() {
         >
           {vue === "mises_a_jour" ? (
             <ListeMisesAJour />
+          ) : vue === "suivi" ? (
+            <SuiviTaches ecrit={cree} />
           ) : (
             <Grille
               key={vue}

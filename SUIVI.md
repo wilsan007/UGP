@@ -32,19 +32,19 @@ de celle du lot 14, migration `0008`) : l'avancement était saisi à la main et 
 **Suivi des tâches, repris de Compta** (29/12, lot 14 bis ; copie de travail `.claude/worktrees/suivi-taches`, branche
 `lot-14b-suivi-taches`, migration `0009`) : fait, commité là-bas. S'y ajoutent, commités aussi (30/12) : le parcours
 d'un projet financé sur sources et les douze étapes du dossier avec dates limites (migration `0010`).
-- [ ] Fusionner **après** la migration `0008` : passer d'abord la dépendance de `0009` de `0007` à `0008`
+- [x] Fusionné dans `lot-14-dossiers` (30/12) : `0009` suit `0008`. **`0009` et `0010` ne sont pas encore jouées sur `ugp-db`**
 
 **Personnel, charge, tâches et vues** (30/12, demande du responsable du projet) : [ANALYSE_PERSONNEL_TACHES.md](ANALYSE_PERSONNEL_TACHES.md).
 - [x] Comparer UGP, Compta, TOMOTO et Wadashaqayn ; liste des éléments à reprendre, aucun code
 - [x] Accord du responsable (30/12) ; plan amendé : lots 21 (personnel, charge) et 22 (vues), valeurs par défaut au §15
-- [ ] Étape 1 (agents, équipe, assignation) : à lancer sur accord, **après** la fusion de `0008` à `0010`
+- [ ] Étape 1 (agents, équipe, assignation) : à lancer sur accord (fusion de `0008` à `0010` faite)
 
 **Circuit de l'activité au paiement** (30/12, demande du responsable du projet) : [ANALYSE_CIRCUIT_DECAISSEMENT.md](ANALYSE_CIRCUIT_DECAISSEMENT.md).
 - [x] Lire la partie financière de TOMOTO, la comparer au circuit réel (TDR, seuil de 5 millions FDJ, offres, contrat, tranches)
 - [x] Plan amendé : §1, §4, §7.2, §7.6, §7.7 (nouveau), lots 16 et 18, §15. Aucun code
 - [x] Tranché (30/12) : l'avis du bailleur sur un paiement vient avant la signature du financement extérieur
 - [ ] Confirmer le reste du §7 de l'analyse (valeurs par défaut en place)
-- [ ] Coder les lots 16 puis 18 : sur accord, **après** la fusion de `0008` à `0010`
+- [ ] Coder les lots 16 puis 18 : sur accord (fusion de `0008` à `0010` faite ; `0011` est prise par `lot-14c-documents`)
 
 **Élargissement au cycle complet d'un financement** (requête → ratification → unité de gestion → marchés →
 co-validation du bailleur) : [ANALYSE_CYCLE_FINANCEMENT.md](ANALYSE_CYCLE_FINANCEMENT.md).
@@ -52,7 +52,7 @@ co-validation du bailleur) : [ANALYSE_CYCLE_FINANCEMENT.md](ANALYSE_CYCLE_FINANC
 - [x] Prêts tranchés (29/12) : suivis jusqu'à l'entrée en vigueur, exécution réservée aux dons
 - [x] Plan amendé : §1, §4, §5, §6.3, §7.1, §7.2 bis, §7.6, §8, §10.2, §11 (lots 14 à 20), §15
 - [ ] Confirmer les valeurs par défaut du §15 (ordre Conseil/Parlement, co-validateur, marchés)
-- [x] **Lot 14, dossier de financement** (29/12, non commité) : migration `0007_dossiers.py`, API `/dossiers`,
+- [x] **Lot 14, dossier de financement** (29/12) : migration `0007_dossiers.py`, API `/dossiers`,
   écran Financements (`/dons/dossiers`), alerte de 30 jours, tableau de bord, import, démonstration
 - [x] Migration `0007` jouée sur `ugp-db` (29/12) : les 6 dons gardent leur état et leur montant
 - [ ] **Lots 15 à 20** : non commencés, à lancer sur accord
@@ -92,27 +92,35 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
   dans `.claude/launch.json` (non commité), puis relancer le serveur. Le défaut du code, Fly et
   `backend/.env` n'ont pas été touchés.
 
+- [x] **Lot 14 bis, suivi des tâches** (29/12, branche `lot-14b-suivi-taches`, copie `.claude/worktrees/suivi-taches`) :
+  repris de Compta, une tâche n'est faite qu'avec son document déposé ; migration `0009_suivi_taches.py`, API `/taches`
+- [x] Parcours réel d'un projet financé, sur sources officielles : [PARCOURS_PROJET_FINANCE.md](PARCOURS_PROJET_FINANCE.md) (29/12) ;
+  « va-et-vient » devient « échanges »
+- [x] Corrections 1 et 2 de son §5 (30/12) : douze étapes, dates limites, report, alertes ; migration `0010_dossier_etapes.py`
+- [ ] Corrections 3 à 8 (conditions de l'accord, unité de gestion, PTBA, marchés, missions, clôture) : à lancer sur accord
+- [ ] Fusionner `lot-14b-suivi-taches` **après** la migration `0008` : passer d'abord sa dépendance de `0007` à `0008`
+
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 00:21.
+Dernier changement relevé le 30/12/2026 à 00:30.
 
 - Branche : `lot-14-dossiers`
-- Dernier commit : `7a4fb55` du 29/12 23:32, Lot 14 : dossiers de financement, de la requête à l'entrée en vigueur
-- Fichiers non commités : 54
-- Dernière migration : `0008_avancement.py`
-- Fichiers de tests : 29 serveur, 39 interface
+- Dernier commit : `48f8ee1` du 30/12 00:27, Avancement calculé sur les activités planifiées ; plan du TDR au paiement par tranche
+- Fichiers non commités : 52
+- Dernière migration : `0010_dossier_etapes.py`
+- Fichiers de tests : 30 serveur, 40 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 00:21 `ANALYSE_CIRCUIT_DECAISSEMENT.md`
-- 30/12 00:21 `PLAN_IMPLEMENTATION.md`
-- 30/12 00:18 `ANALYSE_PERSONNEL_TACHES.md`
-- 30/12 00:06 `frontend/src/ecrans/ptba/ptba.css`
-- 30/12 00:06 `frontend/src/ecrans/ptba/TableauPtba.tsx`
-- 30/12 00:02 `frontend/src/ecrans/projets/misesAJour.test.tsx`
-- 30/12 00:02 `frontend/src/ecrans/projets/projets.test.tsx`
-- 30/12 00:02 `frontend/src/ecrans/ptba/ptba.test.tsx`
+- 30/12 00:27 `backend/ugp/migrations/0009_suivi_taches.py`
+- 30/12 00:27 `frontend/src/i18n/fr.json`
+- 30/12 00:27 `frontend/src/i18n/fr.json`
+- 30/12 00:27 `frontend/src/i18n/fr.json`
+- 30/12 00:27 `frontend/src/ecrans/projets/FicheProjet.tsx`
+- 30/12 00:27 `frontend/src/ecrans/projets/FicheProjet.tsx`
+- 30/12 00:27 `frontend/src/ecrans/projets/FicheProjet.tsx`
+- 30/12 00:27 `frontend/src/ecrans/administration/Audit.tsx`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
@@ -134,7 +142,7 @@ réponse de Claude se termine, est interrompue ou échoue. Ne pas le modifier à
 | 9 | Besoins de financement, taux de change | commité | commité |
 | 10 | Tableau de bord, « À faire », rapport imprimé, exports | commité | commité |
 | 11 | Durcissement, [SECURITE.md](SECURITE.md), `infra/nginx.conf` | commité | preuves à compléter |
-| 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | non commité | non commité |
+| 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | commité | commité |
 
 Fait après le lot 11, commité le 29/12 :
 
@@ -162,14 +170,17 @@ Commité le 29/12 après les filtres : interface (finition, thème, tableau de b
 Fly.io (`Dockerfile`, `fly.toml`, `infra/fly/`), base Supabase, interrupteur `DOUBLE_FACTEUR`,
 ventilation des PTBA de démonstration (`backend/ugp/ventilation.py`).
 
-**Avancement calculé (29/12, non commité) :** l'avancement d'un projet vient de toutes les activités des PTBA
+**Avancement calculé (29/12) :** l'avancement d'un projet vient de toutes les activités des PTBA
 approuvés, selon leur importance, rapportées à la convention ; la dépense est une mesure à part ; les composantes
 (avancées du lot 17) relient convention et PTBA. Fonction `avancement_projet`, plan §7.4 et §7.5. Vérifié : 371 tests
 serveur, 506 tests d'interface, `verifier.sh`, construction ; 508 projets lus en 0,22 s. Vu au navigateur en sombre
 sur base jetable (tableau de bord, fiche, composantes, PTBA, mise à jour ; fiche à 375 px). Non vus : le thème
 clair, la saisie d'un trimestre et l'ajout d'une composante, joués par les tests seulement.
 
-**Calcul par ligne (30/12, non commité) :** dans la même migration `0008`. Seuils d'alerte inchangés (30 % payés, 25 points),
+**Fusion de `0008` à `0010` (30/12) :** 401 tests serveur, 521 tests d'interface, `verifier.sh`, `typecheck`, `lint` et construction verts.
+Écrans réunis non revus au navigateur.
+
+**Calcul par ligne (30/12) :** dans la même migration `0008`. Seuils d'alerte inchangés (30 % payés, 25 points),
 appliqués à chaque activité. Une révision du PTBA relit la quantité faite avec le nouvel objectif. Vérifié : 378 tests
 serveur, 509 tests d'interface, `verifier.sh`, construction ; saisie d'un trimestre jouée au navigateur, sombre, clair et 375 px.
 

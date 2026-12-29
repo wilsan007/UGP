@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from ..acces import SessionComplete
-from ..alertes import JOURS_DOSSIER_IMMOBILE
+from ..alertes import JOURS_DOSSIER_IMMOBILE, JOURS_LIMITE_PROCHE
 from ..feu import charger, feu
 from ..models import ActiviteVue, Decaissement, Derogation, DonVue, Dossier, ProjetVue, Ptba, Rapport, TauxChange
 from ..signataires import demandes_a_signer
@@ -109,12 +109,17 @@ def _dossiers_par_etape(dossiers):
 
 
 def _dossiers_a_suivre(moi, dossiers, jour):
-    """Au gestionnaire : ceux qui attendent la centrale, et ceux que plus personne n'a fait bouger."""
+    """Au gestionnaire : ceux qui attendent la centrale, ceux que plus personne n'a fait bouger, et ceux dont la
+    date limite approche ou est dépassée."""
     if not (moi.est_centrale and moi.role == "gestionnaire"):
         return []
     limite = jour - timedelta(days=JOURS_DOSSIER_IMMOBILE)
+    proche = jour + timedelta(days=JOURS_LIMITE_PROCHE)
     return [{"id": d.id, "code": d.code, "intitule": d.intitule, "etape": d.etape, "chez": d.chez,
-             "jours": (jour - d.depuis).days} for d in dossiers if d.chez == "centrale" or d.depuis <= limite]
+             "jours": (jour - d.depuis).days,
+             "jours_limite": (d.date_limite - jour).days if d.date_limite and d.date_limite <= proche else None}
+            for d in dossiers
+            if d.chez == "centrale" or d.depuis <= limite or (d.date_limite and d.date_limite <= proche)]
 
 
 def _a_faire(request, projets, rapports, dernieres, donnees, devises):

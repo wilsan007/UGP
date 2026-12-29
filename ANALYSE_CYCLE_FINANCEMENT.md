@@ -4,6 +4,8 @@ Analyse du 29/12/2026, sur la lecture du code d'UGP, de TOMOTO et de compta. Les
 sont tranchés le même jour : suivis jusqu'à l'entrée en vigueur. Le [plan](PLAN_IMPLEMENTATION.md) est amendé
 en conséquence (lots 14 à 20, soit A à G ci-dessous). **Rien n'est codé.**
 
+> **Le §2 est remplacé par [PARCOURS_PROJET_FINANCE.md](PARCOURS_PROJET_FINANCE.md)**, établi sur des textes officiels.
+
 ## 1. Le constat
 
 UGP commence trop tard. Il connaît le don **signé** et ce qui suit : versements, PTBA, décaissements, rapports.
@@ -80,6 +82,9 @@ Ses fichiers ne se copient pas dans UGP. On reprend la règle et on réécrit l'
 
 **Ne pas prendre** : kanban, chat, carte mentale, minuteur, paie, congés. L'administration centrale suit des
 projets, elle ne gère pas les tâches quotidiennes des unités.
+
+**Révisé le 29/12/2026, à la demande du responsable du projet :** le suivi des tâches est repris, avec la preuve
+obligatoire (lot 14 bis). Kanban, chat, carte mentale et minuteur restent écartés.
 
 ### Pourquoi « importer » n'est pas « copier »
 

@@ -16,6 +16,8 @@ import { Onglets } from "../../shared/ui/Onglets";
 import { PageEntete } from "../../shared/ui/PageEntete";
 import { Pieces } from "../documents/Pieces";
 import { useDevises } from "../dons/donnees";
+import { useDroitsTaches } from "../suivi/donnees";
+import { SuiviTaches } from "../suivi/SuiviTaches";
 import { ChangerMinistere } from "./ChangerMinistere";
 import type { EtatProjet, Projet } from "./donnees";
 import { ETAPES, etatJalon, ferme, useDroitsProjets, useJalons, useMisesAJour } from "./donnees";
@@ -27,7 +29,7 @@ import { OngletMisesAJour } from "./OngletMisesAJour";
 import { SaisieProjet } from "./SaisieProjet";
 import "./projets.css";
 
-const ONGLETS = ["financements", "composantes", "jalons", "mises_a_jour", "documents"] as const;
+const ONGLETS = ["financements", "composantes", "jalons", "suivi", "mises_a_jour", "documents"] as const;
 /** Ce qui se joint à un projet ; la convention et ses avenants se joignent au don. */
 const PIECES = ["preuve", "facture", "pv_reception", "ptba", "rapport", "autre"] as const;
 
@@ -59,6 +61,7 @@ export function FicheProjet() {
 function Fiche({ projet }: { projet: Projet }) {
   const { t, i18n } = useTranslation();
   const { ecrit, saisit } = useDroitsProjets();
+  const { suit } = useDroitsTaches();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "financements");
   const { zone, ...saisie } = useSaisie<"modifier" | "ministere" | Geste>();
@@ -168,6 +171,7 @@ function Fiche({ projet }: { projet: Projet }) {
           {onglet === "financements" && <OngletFinancements projet={projet} />}
           {onglet === "composantes" && <OngletComposantes projet={projet} />}
           {onglet === "jalons" && <OngletJalons projet={projet} />}
+          {onglet === "suivi" && <SuiviTaches projet={projet.id} ecrit={suit(projet.entite_id) && !ferme(projet)} />}
           {onglet === "mises_a_jour" && <OngletMisesAJour projet={projet} />}
           {onglet === "documents" && (
             <Pieces

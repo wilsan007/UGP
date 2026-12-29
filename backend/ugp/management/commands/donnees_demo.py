@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from ugp import fichiers
 from ugp.contexte import ouvrir
 from ugp.dates import aujourdhui
 from ugp.feu import trimestre_attendu
@@ -43,6 +44,8 @@ from ugp.models import (
     Rapport,
     RapportActivite,
     Signature,
+    Tache,
+    TacheEvenement,
     TauxChange,
     Utilisateur,
     Versement,
@@ -75,17 +78,36 @@ DONS = [
 # Le parcours, dans l'ordre : F franchie, N non requise, R le bailleur renvoie à l'étude.
 DOSSIERS = [
     ("FIN-SAN-01", "don", "SAN", "FD", "Laboratoires d'analyses", "USD", "900000", 3, "centrale", ""),
-    ("FIN-EDU-01", "don", "EDU", "BM", "Manuels scolaires", "USD", "1500000", 42, "bailleur", "F"),
-    ("FIN-EAU-01", "don", "EAU", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFRFRF"),
-    ("FIN-AGR-01", "pret", "AGR", "BM", "Périmètres irrigués", "USD", "6000000", 8, "centrale", "FFF"),
-    ("FIN-SAN-02", "don", "SAN", "UE", "Vaccination", "EUR", "750000", 5, "gouvernement", "FFFF"),
-    ("FIN-EDU-02", "pret", "EDU", "BM", "Lycées techniques", "USD", "9000000", 35, "parlement", "FFFFF"),
-    ("FIN-EAU-02", "pret", "EAU", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFF"),
-    ("FIN-AGR-02", "don", "AGR", "FD", "Semences améliorées", "DJF", "80000000", 9, "bailleur", "FFFFNNN"),
-    ("FIN-EAU-03", "pret", "EAU", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFF"),
+    ("FIN-EDU-01", "don", "EDU", "BM", "Manuels scolaires", "USD", "1500000", 5, "centrale", "F"),
+    ("FIN-AGR-03", "don", "AGR", "UE", "Pistes rurales", "EUR", "1800000", 42, "ministere", "FF"),
+    ("FIN-SAN-03", "pret", "SAN", "BM", "Hôpital régional", "USD", "7000000", 15, "bailleur", "FFF"),
+    ("FIN-EAU-01", "don", "EAU", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFFFRFRF"),
+    ("FIN-EDU-03", "don", "EDU", "FD", "Cantines scolaires", "USD", "600000", 18, "bailleur", "FFFFF"),
+    ("FIN-AGR-01", "pret", "AGR", "BM", "Périmètres irrigués", "USD", "6000000", 8, "centrale", "FFFFFF"),
+    ("FIN-SAN-02", "don", "SAN", "UE", "Vaccination", "EUR", "750000", 5, "gouvernement", "FFFFFFF"),
+    ("FIN-EDU-02", "pret", "EDU", "BM", "Lycées techniques", "USD", "9000000", 35, "parlement", "FFFFFFFF"),
+    ("FIN-EAU-02", "pret", "EAU", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFFFFF"),
+    ("FIN-SAN-04", "pret", "SAN", "BM", "Centres de santé", "USD", "4000000", 7, "centrale", "FFFFFFFFFF"),
+    ("FIN-AGR-02", "don", "AGR", "FD", "Semences améliorées", "DJF", "80000000", 9, "bailleur", "FFFFFFFNNNN"),
+    ("FIN-EAU-03", "pret", "EAU", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFFFFFF"),
 ]
-PIECES_DOSSIER = {"requete": "requete", "signature": "convention", "parlement": "texte_officiel",
+PIECES_DOSSIER = {"requete": "requete", "approbation": "approbation", "signature": "convention",
+                  "parlement": "texte_officiel", "avis_juridique": "avis_juridique",
                   "entree_vigueur": "entree_vigueur"}
+# Jours laissés par le bailleur (fictif) : pour signer après son accord, pour entrer en vigueur après la signature.
+LIMITES_DOSSIER = {"approbation": 540, "signature": 130}
+# rattachement, tâche, document attendu, échéance (jours), parcours : E échange, R renvoi, F faite.
+# Le dernier échange dit chez qui la tâche attend.
+TACHES = [
+    ("P-SAN-1", "Réception des équipements", "PV de réception signé", -12, "EE", "bailleur"),
+    ("P-SAN-1", "Audit annuel des comptes", "Rapport d'audit signé", 25, "EF", "centrale"),
+    ("P-SAN-1", "Recrutement du suivi-évaluation", "Contrat signé", 40, "", "ministere"),
+    ("P-SAN-2", "Plan de formation des sages-femmes", "Plan validé", 10, "EFR", "ministere"),
+    ("P-EAU-1", "Étude d'impact environnemental", "Étude approuvée", -5, "EFRF", "centrale"),
+    ("P-EAU-1", "Avis d'appel d'offres des forages", "Avis publié", 15, "E", "centrale"),
+    ("P-EDU-1", "Remise de dix écoles", "PV de remise", -3, "", "ministere"),
+    ("FIN-EAU-01", "Réponse aux remarques du bailleur", "Lettre de réponse", 7, "E", "centrale"),
+]
 # code don -> (numéro, date prévue, montant prévu, date reçue, montant reçu, référence)
 VERSEMENTS = {
     "DON-BM-SAN": [(1, "2024-02-01", "2500000", "2024-02-05", "2500000", "BM-2024-01"),
@@ -220,6 +242,7 @@ class Command(BaseCommand):
         self._dons_et_projets()
         self._ptba_et_rapports()
         self._decaissements()
+        self._taches()
 
     def _comptes(self, centrale, mdp):
         for code, nom in MINISTERES:
@@ -287,10 +310,13 @@ class Command(BaseCommand):
                 if pas == "F" and etape == "signature":
                     convention = {"montant": D(montant), "devise": devise,
                                   "date_debut": self.aujourdhui, "date_fin": ajouter_mois(self.aujourdhui, 48)}
+                quand = dernier - timedelta(days=25 * (len(parcours) - rang))
+                if pas == "F" and etape in LIMITES_DOSSIER:
+                    convention["date_limite"] = quand + timedelta(days=LIMITES_DOSSIER[etape])
                 DossierEvenement.objects.create(
                     org_id=self.org.id, entite_id=d.entite_id, dossier_id=d.id, genre=genre, etape=etape,
                     chez=chez if fin else "bailleur", note=note, document_id=piece, par=gestion.pk,
-                    date_evenement=dernier - timedelta(days=25 * (len(parcours) - rang)), **convention)
+                    date_evenement=quand, **convention)
 
     def _dons_et_projets(self):
         gestion = self.comptes["gestion@demo.dj"]
@@ -427,6 +453,41 @@ class Command(BaseCommand):
                     yield code, annee, numero, part, jour, "paye"
         for code, numero, part, avant, etat in EN_CHEMIN:
             yield code, self.annee, numero, part, self.fin - timedelta(days=avant), etat
+
+    def _taches(self):
+        """Des tâches à tous les états. Le document déposé est un vrai petit PDF : il se télécharge."""
+        for code, intitule, piece, jours, parcours, chez in TACHES:
+            projet = self.projets[code][0] if code in self.projets else None
+            dossier = None if projet else Dossier.objects.get(code=code)
+            saisie = f"focal.{self.projets[code][1].lower()}@demo.dj" if projet else "gestion@demo.dj"
+            self.comme(saisie)
+            entite_id = (projet or dossier).entite_id
+            t = Tache.objects.create(
+                org_id=self.org.id, entite_id=entite_id, projet_id=projet and projet.id,
+                dossier_id=dossier and dossier.id, intitule=intitule, piece_attendue=piece,
+                responsable="Chef de projet",
+                echeance=self.aujourdhui + timedelta(days=jours), cree_par=self.comptes[saisie].pk)
+            for rang, pas in enumerate(parcours, start=1):
+                auteur = "gestion@demo.dj" if pas == "R" else saisie
+                self.comme(auteur)
+                preuve = None
+                if pas == "F":
+                    contenu = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" \
+                              b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" \
+                              b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n" \
+                              b"trailer<</Root 1 0 R>>\n%%EOF\n"
+                    preuve = uuid.uuid4()
+                    fichiers.ecrire(preuve, contenu)
+                    Document.objects.create(
+                        id=preuve, org_id=self.org.id, entite_id=projet and entite_id, projet_id=projet and projet.id,
+                        dossier_id=dossier and dossier.id, tache_id=t.id, type="preuve", nom=f"{piece} {rang}.pdf",
+                        mime="application/pdf", taille=len(contenu), sha256=fichiers.empreinte(contenu),
+                        depose_par=self.comptes[auteur].pk)
+                TacheEvenement.objects.create(
+                    org_id=self.org.id, entite_id=entite_id, tache_id=t.id, document_id=preuve,
+                    par=self.comptes[auteur].pk, chez=chez if rang == len(parcours) else "bailleur",
+                    genre={"E": "echange", "F": "faite", "R": "renvoyee"}[pas],
+                    note={"E": "Envoyé pour avis (fictif).", "F": "", "R": "Il manque la signature (fictif)."}[pas])
 
     def _decaissements(self):
         """Chaque demande : pièce jointe, contrôle, circuit copié, signatures dans l'ordre, paiement."""

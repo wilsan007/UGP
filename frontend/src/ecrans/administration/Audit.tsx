@@ -17,7 +17,7 @@ import type { LigneAudit } from "./donnees";
 const TABLES = [
   "utilisateur", "entite", "circuit_etape", "don", "don_avenant", "versement", "don_obligation", "donateur", "projet", "projet_don", "jalon",
   "ptba", "ptba_activite", "rapport", "rapport_activite", "decaissement", "decaissement_etape", "signature", "derogation", "document",
-  "domaine", "besoin", "taux_change", "dossier", "dossier_evenement", "composante",
+  "domaine", "besoin", "taux_change", "dossier", "dossier_evenement", "composante", "tache", "tache_evenement",
 ];
 
 type Integrite = { intacte: boolean; premiere_ligne_alteree: number | null };

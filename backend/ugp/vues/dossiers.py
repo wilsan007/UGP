@@ -1,4 +1,4 @@
-"""Dossiers de financement (plan, §7.2 bis, lot 14) : de la requête à l'entrée en vigueur, prêt ou don.
+"""Dossiers de financement (plan, §7.2 bis, lot 14) : du visa des Finances à l'entrée en vigueur, prêt ou don.
 
 L'état d'un dossier ne s'écrit jamais ici : on ajoute un événement, et la base en déduit l'étape, chez qui
 est le dossier et, à la signature d'un don, le don lui-même. Un prêt ne crée jamais de don.
@@ -26,16 +26,17 @@ from ..montants import montant_positif, verifier_montant
 
 GESTION = roles("gestionnaire", centrale=True)
 NATURES = ("don", "pret")
-ETAPES = ("requete", "evaluation", "negociation", "signature", "conseil", "parlement", "promulgation",
-          "entree_vigueur")
+ETAPES = ("visa", "requete", "preparation", "evaluation", "negociation", "approbation", "signature", "conseil",
+          "parlement", "promulgation", "avis_juridique", "entree_vigueur")
 CHEZ = ("ministere", "centrale", "bailleur", "gouvernement", "parlement", "presidence")
 STATUTS = ("en_cours", "en_vigueur", "refuse", "abandonne")
-GENRES = ("franchie", "non_requise", "echange", "retour", "refuse", "abandonne")
+GENRES = ("franchie", "non_requise", "echange", "report", "retour", "refuse", "abandonne")
 FILTRES = {"nature": ("choix", "nature", NATURES), "etape": ("choix", "etape", ETAPES),
            "chez": ("choix", "chez", CHEZ), "statut": ("choix", "statut", STATUTS)}
 RECHERCHE = ("code", "intitule")
 # Le plus ancien en attente d'abord ; un dossier fini n'attend plus personne, il passe après.
-TRIS = {"attente": ["ferme", "depuis"], "code": "code", "intitule": "intitule", "montant": "-montant_demande"}
+TRIS = {"attente": ["ferme", "depuis"], "code": "code", "intitule": "intitule", "montant": "-montant_demande",
+        "limite": ["ferme", "date_limite"]}  # sans date limite : en dernier
 
 
 def en_ordre():
@@ -62,6 +63,7 @@ class DossierLecture(serializers.ModelSerializer):
     don_id = serializers.SerializerMethodField()
     don_statut = serializers.SerializerMethodField()
     jours = serializers.SerializerMethodField()
+    jours_limite = serializers.SerializerMethodField()
 
     def get_donateur_nom(self, d):
         return self.context["donateurs"].get(d.donateur_id, "")
@@ -84,11 +86,15 @@ class DossierLecture(serializers.ModelSerializer):
         """Jours depuis le dernier événement ; rien pour un dossier fini."""
         return (self.context["jour"] - d.depuis).days if d.statut == "en_cours" else None
 
+    def get_jours_limite(self, d):
+        """Jours avant la date limite, négatifs une fois dépassée ; rien sans limite ou pour un dossier fini."""
+        return (d.date_limite - self.context["jour"]).days if d.statut == "en_cours" and d.date_limite else None
+
     class Meta:
         model = Dossier
         fields = ["id", "code", "intitule", "nature", "entite_id", "entite_nom", "donateur_id", "donateur_nom",
                   "besoin_id", "besoin_intitule", "devise", "montant_demande", "etape", "chez", "statut", "signe",
-                  "depuis", "jours", "evenements", "don_id", "don_statut"]
+                  "depuis", "jours", "evenements", "date_limite", "jours_limite", "don_id", "don_statut"]
 
 
 def _lire(id):
@@ -177,7 +183,7 @@ class EvenementLecture(serializers.ModelSerializer):
     class Meta:
         model = DossierEvenement
         fields = ["id", "numero", "genre", "etape", "chez", "date_evenement", "note", "reference", "document_id",
-                  "document_nom", "montant", "devise", "date_debut", "date_fin", "par_nom"]
+                  "document_nom", "montant", "devise", "date_debut", "date_fin", "date_limite", "par_nom"]
 
 
 def _lire_evenements(evenements):
@@ -201,11 +207,12 @@ class EvenementSaisie(serializers.ModelSerializer):
     devise = serializers.CharField(max_length=3, required=False, allow_null=True)
     date_debut = serializers.DateField(required=False, allow_null=True)
     date_fin = serializers.DateField(required=False, allow_null=True)
+    date_limite = serializers.DateField(required=False, allow_null=True)
 
     class Meta:
         model = DossierEvenement
         fields = ["id", "genre", "etape", "chez", "date_evenement", "note", "reference", "document_id", "montant",
-                  "devise", "date_debut", "date_fin"]
+                  "devise", "date_debut", "date_fin", "date_limite"]
 
     def validate(self, donnees):
         if donnees.get("montant") is not None and donnees.get("devise"):

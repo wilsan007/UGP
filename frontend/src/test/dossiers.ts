@@ -23,6 +23,8 @@ export const DOSSIER: Dossier = {
   depuis: "2026-02-01",
   jours: 12,
   evenements: 2,
+  date_limite: null,
+  jours_limite: null,
   don_id: null,
   don_statut: null,
 };
@@ -42,12 +44,13 @@ const evenement = (numero: number, autres: Partial<Evenement>): Evenement => ({
   devise: null,
   date_debut: null,
   date_fin: null,
+  date_limite: null,
   par_nom: "Amina",
   ...autres,
 });
 export const EVENEMENTS = [
   evenement(2, { genre: "non_requise", etape: "evaluation", date_evenement: "2026-02-01", note: "Étude déjà faite" }),
-  evenement(1, { document_nom: "requete.pdf" }),
+  evenement(1, { document_nom: "requete.pdf" }), // le visa et la préparation n'ont pas de trace
 ];
 
 export function listesDossiers(dossier: Dossier = DOSSIER, evenements = EVENEMENTS, pieces: { id: string; type: string; nom: string; taille: number }[] = []): FauxServeur["listes"] {

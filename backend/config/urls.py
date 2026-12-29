@@ -15,6 +15,7 @@ from ugp.vues import (
     rapports,
     referentiels,
     tableau,
+    taches,
 )
 
 urlpatterns = [
@@ -35,6 +36,11 @@ urlpatterns = [
     path("api/dossiers", dossiers.dossiers),
     path("api/dossiers/<uuid:id>", dossiers.dossier),
     path("api/dossiers/<uuid:id>/evenements", dossiers.dossier_evenements),
+    path("api/taches", taches.taches),
+    path("api/taches/bilan", taches.bilan),
+    path("api/taches/activites", taches.activites),
+    path("api/taches/<uuid:id>", taches.tache),
+    path("api/taches/<uuid:id>/evenements", taches.tache_evenements),
     path("api/devises", dons.devises),
     path("api/donateurs", dons.donateurs),
     path("api/donateurs/<uuid:id>", dons.donateur),

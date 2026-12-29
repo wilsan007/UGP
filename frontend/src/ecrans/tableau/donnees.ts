@@ -86,7 +86,7 @@ export interface Tableau {
   /** Les dossiers en cours, par étape : prêts et dons ne s'additionnent pas. */
   dossiers: { etape: EtapeDossier; dons: number; prets: number }[];
   a_faire: {
-    dossiers: { id: string; code: string; intitule: string; etape: EtapeDossier; chez: Chez; jours: number }[];
+    dossiers: { id: string; code: string; intitule: string; etape: EtapeDossier; chez: Chez; jours: number; jours_limite: number | null }[];
     signatures: Demande[];
     paiements: Demande[];
     derogations: Demande[];

@@ -7,7 +7,7 @@ from django.db import connection
 
 from ugp.feu import trimestre_attendu
 from ugp.management.commands import donnees_demo
-from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, Rapport
+from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, Rapport, Tache
 from ugp.vues.dossiers import ETAPES
 
 
@@ -23,7 +23,8 @@ def figer(jour):
 
 @pytest.mark.parametrize("jour", [date(2026, 12, 29), date(2027, 1, 1), date(2027, 2, 15), date(2027, 5, 10),
                                   date(2028, 2, 29), date(2031, 8, 31)])
-def test_la_demonstration_se_charge(jour, settings, monkeypatch):
+def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
+    settings.DOSSIER_FICHIERS = tmp_path
     settings.PROPRIETAIRE = settings.DEBUG = True
     figer(jour)
     monkeypatch.setattr(donnees_demo, "aujourdhui", lambda: jour)
@@ -52,3 +53,6 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch):
     assert [d.nature for d in Dossier.objects.filter(statut="en_vigueur")] == ["pret"]
     prets = Dossier.objects.filter(nature="pret").values_list("id", flat=True)
     assert not Don.objects.filter(dossier_id__in=list(prets)).exists()
+    faites = Tache.objects.filter(statut="faite")
+    assert faites.count() == 2 and all((tmp_path / str(t.document_id)).is_file() for t in faites)
+    assert set(Tache.objects.values_list("statut", flat=True)) == {"a_faire", "en_cours", "a_corriger", "faite"}

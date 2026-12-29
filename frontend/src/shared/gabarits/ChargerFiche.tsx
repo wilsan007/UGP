@@ -15,6 +15,7 @@ import "./detail.css";
 export function ChargerFiche<T>({
   chemin,
   liste,
+  vue,
   retour,
   titre,
   relire = false,
@@ -22,6 +23,8 @@ export function ChargerFiche<T>({
 }: {
   chemin: string;
   liste: "/dons" | "/dons/dossiers" | "/projets" | "/ptba" | "/decaissements";
+  /** L'onglet de cette liste où revenir. */
+  vue?: string;
   retour: string;
   /** Le titre tant que l'élément n'est pas là. */
   titre: string;
@@ -37,7 +40,7 @@ export function ChargerFiche<T>({
   });
   return (
     <>
-      <Link to={liste} activeOptions={{ exact: true, includeSearch: true }} className="detail__retour">
+      <Link to={liste} {...(vue ? { search: { vue } as never } : {})} activeOptions={{ exact: true, includeSearch: true }} className="detail__retour">
         {retour}
       </Link>
       {error ? (
