@@ -13,6 +13,7 @@ import { CHEZ } from "../dossiers/donnees";
 import type { Tache } from "./donnees";
 import { fermee, STATUTS, useBilan } from "./donnees";
 import { EtatDeLaTache } from "./EtatDeLaTache";
+import { PlanDuPtba } from "./PlanDuPtba";
 import { Preuve } from "./Preuve";
 import { SaisieTache } from "./SaisieTache";
 import "../../shared/gabarits/detail.css";
@@ -69,6 +70,7 @@ export function SuiviTaches({ projet, dossier, ecrit }: { projet?: string; dossi
   ];
   return (
     <div ref={zone} tabIndex={-1} className="detail__zone">
+      {projet && <PlanDuPtba projet={projet} ecrit={ecrit} />}
       {bilan && bilan.total > 0 && (
         <dl className="detail__infos" aria-label={t("tache.bilan")}>
           <Info nom={t("tache.bilan_faites")}>{t("tache.bilan_sur", { faites: bilan.faites, total: bilan.total })}</Info>

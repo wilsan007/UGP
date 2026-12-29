@@ -3,6 +3,9 @@
 L'état d'une tâche ne s'écrit jamais ici : on ajoute un événement, et la base en déduit l'état. Elle refuse
 « faite » sans un document déposé pour cette tâche.
 """
+from collections import defaultdict
+from datetime import date
+
 from django.db.models import BooleanField, Case, Count, IntegerField, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
@@ -175,6 +178,90 @@ def activites(request):
     q = (request.query_params.get("q") or "").strip().lower()
     lignes = [a for a in uniques.values() if q in f"{a['code']} {a['intitule']}".lower()]
     return Response({"lignes": sorted(lignes, key=lambda a: a["code"], reverse=True)[:50], "total": len(lignes)})
+
+
+FINS_TRIMESTRE = {1: (3, 31), 2: (6, 30), 3: (9, 30), 4: (12, 31)}  # le dernier jour de chaque trimestre
+
+
+def _echeance(activite):
+    """Le dernier jour du trimestre où l'activité doit être finie, dans son année de plan."""
+    mois, jour = FINS_TRIMESTRE[activite.trimestre_fin]
+    return date(activite.annee, mois, jour)
+
+
+def _plan(projet_id):
+    """{année: (version, activités)} : la dernière version approuvée de chaque année, dans l'ordre du PTBA.
+
+    Une activité a une ligne par version du plan : seule celle de la version retenue compte ici. Sa `cle` la suit
+    d'une version à l'autre, c'est elle qui la relie à sa tâche. Un plan en brouillon ou rejeté ne compte pas.
+    """
+    par_version = defaultdict(list)
+    for activite in ActiviteVue.objects.filter(projet_id=projet_id, statut_ptba="approuve").order_by(
+            "annee", "version", "numero"):
+        par_version[(activite.annee, activite.version)].append(activite)
+    plan = {}
+    for (annee, version), activites in sorted(par_version.items()):
+        if annee not in plan or version > plan[annee][0]:
+            plan[annee] = (version, activites)
+    return plan
+
+
+def _tache_courte(t):
+    """Ce qu'il faut d'une tâche pour lire une ligne du plan et son état."""
+    return {"id": str(t.id), "intitule": t.intitule, "statut": t.statut, "chez": t.chez,
+            "echeance": t.echeance.isoformat(), "responsable": t.responsable,
+            "en_retard": t.statut not in FERMES and t.echeance < aujourdhui(), "document_id": t.document_id}
+
+
+@api_view(["GET"])
+@permission_classes([SessionComplete])
+def plan(request):
+    """Le plan d'un projet tiré du PTBA, prêt à être lu comme un tableau : par année, les activités de la dernière
+    version approuvée et la tâche de chacune (aucune : « à reprendre ») ; à part, les tâches hors plan."""
+    projet = get_object_or_404(Projet, pk=_uuid(request.query_params.get("projet", "")))
+    taches = list(Tache.objects.filter(projet_id=projet.id).order_by("echeance", "intitule"))
+    par_activite, hors_plan = defaultdict(list), []
+    for tache in taches:
+        (par_activite[tache.cle_activite] if tache.cle_activite else hors_plan).append(tache)
+    annees, a_reprendre = [], 0
+    for annee, (version, activites) in sorted(_plan(projet.id).items()):
+        lignes = []
+        for activite in activites:
+            liees = [_tache_courte(t) for t in par_activite.get(activite.cle, [])]
+            a_reprendre += 0 if liees else 1
+            lignes.append({"cle": str(activite.cle), "code": f"{activite.annee}-{activite.numero}",
+                           "intitule": activite.intitule, "responsable": activite.responsable,
+                           "trimestre_debut": activite.trimestre_debut, "trimestre_fin": activite.trimestre_fin,
+                           "echeance": _echeance(activite).isoformat(), "taches": liees})
+        faites = sum(any(t["statut"] == "faite" for t in ligne["taches"]) for ligne in lignes)
+        annees.append({"annee": annee, "version": version, "activites": lignes, "faites": faites,
+                       "total": len(lignes)})
+    return Response({"annees": annees, "hors_plan": [_tache_courte(t) for t in hors_plan],
+                     "a_reprendre": a_reprendre})
+
+
+@api_view(["POST"])
+@permission_classes([SUIVI])
+def reprendre_ptba(request):
+    """Reprendre le PTBA d'un projet : une tâche par activité qui n'en a pas encore, dans l'ordre du plan. Ce qui
+    existe n'est pas doublé : reprendre deux fois ne change rien. Le responsable et l'échéance (fin du trimestre de
+    l'activité) viennent du plan ; la pièce attendue se précise ensuite, sur chaque tâche."""
+    projet = get_object_or_404(Projet, pk=_uuid(request.data.get("projet_id", "")))
+    deja = set(Tache.objects.filter(projet_id=projet.id, cle_activite__isnull=False)
+               .values_list("cle_activite", flat=True))
+    creees = []
+    for _, activites in _plan(projet.id).values():
+        for activite in activites:
+            if activite.cle in deja:
+                continue
+            tache = Tache(org_id=projet.org_id, entite_id=projet.entite_id, projet_id=projet.id,
+                          cle_activite=activite.cle, intitule=activite.intitule, responsable=activite.responsable,
+                          echeance=_echeance(activite), cree_par=request.user.pk)
+            tache.save(force_insert=True)  # la RLS décide si ce compte suit ce projet
+            creees.append(tache.pk)
+    lues = list(en_ordre(request).filter(pk__in=creees)) if creees else []
+    return Response({"creees": len(lues), "taches": TacheLecture(lues, many=True, context=contexte(lues)).data},
+                    201 if lues else 200)
 
 
 class EvenementLecture(serializers.ModelSerializer):

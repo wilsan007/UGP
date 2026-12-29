@@ -67,6 +67,44 @@ describe("le tableau de suivi", () => {
   });
 });
 
+describe("le plan du PTBA", () => {
+  it("groupe les activités par année, dans l'ordre du plan, avec l'état de leur tâche", async () => {
+    const m = await ouvrir(`/projets/${PROJET.id}?vue=suivi`);
+    expect(await screen.findByRole("heading", { level: 2, name: "Plan du PTBA" })).toBeInTheDocument();
+    const lignes = await screen.findAllByTestId("plan-ligne");
+    expect(lignes).toHaveLength(2);
+    expect(lignes[0]).toHaveTextContent("2026-1");
+    expect(lignes[0]).toHaveTextContent("Réception des forages");
+    expect(lignes[0]).toHaveTextContent("En cours");
+    expect(within(lignes[0]!).getByRole("link")).toHaveAttribute("href", `/projets/suivi/${TACHE.id}`);
+    expect(lignes[1]).toHaveTextContent("Formation des agents");
+    expect(lignes[1]).toHaveTextContent("À reprendre");
+    expect(screen.getByText("1 sur 2 faites")).toBeInTheDocument();
+    expect(m.serveur.appels.some((a) => a.url.includes(`/taches/plan?projet=${PROJET.id}`))).toBe(true);
+    expect(await violations(document.body)).toEqual([]);
+  });
+
+  it("reprend les activités sans tâche d'un clic, puis relit le plan", async () => {
+    const m = await monter(`/projets/${PROJET.id}?vue=suivi`, {
+      comptes: COMPTES,
+      connecteComme: "focal",
+      listes: listesTaches(TACHE),
+      creations: { "/taches/ptba": () => ({ statut: 201, corps: { creees: 1, taches: [] } }) },
+    });
+    await screen.findAllByTestId("plan-ligne");
+    await userEvent.click(bouton("Reprendre les activités du PTBA"));
+    await screen.findByText("1 tâche créée depuis le PTBA.");
+    expect(ecrits(m)[0]).toMatchObject({ url: "/api/taches/ptba", corps: { projet_id: PROJET.id } });
+    expect(m.serveur.appels.filter((a) => a.url.includes("/taches/plan")).length).toBeGreaterThan(1); // le plan relu
+  });
+
+  it("un lecteur voit le plan sans pouvoir reprendre les activités", async () => {
+    await monter(`/projets/${PROJET.id}?vue=suivi`, { comptes: COMPTES, connecteComme: "autre", listes: listesTaches(TACHE) });
+    await screen.findAllByTestId("plan-ligne");
+    expect(screen.queryByRole("button", { name: "Reprendre les activités du PTBA" })).not.toBeInTheDocument();
+  });
+});
+
 describe("la tâche", () => {
   it("ne se termine que par le dépôt du document", async () => {
     const m = await fiche("focal", TACHE, { "/documents": () => ({ statut: 201, corps: { id: "d9" } }) });

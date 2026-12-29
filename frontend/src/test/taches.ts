@@ -1,5 +1,5 @@
 /** Une fausse tâche, telle que la rend backend/ugp/vues/taches.py. Données fictives. */
-import type { Echange, Tache } from "../ecrans/suivi/donnees";
+import type { Echange, PlanDuProjet, Tache } from "../ecrans/suivi/donnees";
 import { listesProjets, PROJET } from "./projets";
 import type { FauxServeur } from "./serveur";
 
@@ -54,7 +54,55 @@ export function listesTaches(tache: Tache = TACHE): FauxServeur["listes"] {
     "/taches": page([tache]),
     "/taches/bilan": () => ({ corps: { total: 3, faites: 1, a_corriger: 0, en_retard: 1 } }),
     "/taches/activites": page([{ id: "99999999-9999-4999-8999-999999999999", code: "2026-1", intitule: "Travaux" }]),
+    "/taches/plan": () => ({ corps: PLAN }),
     [`/taches/${tache.id}`]: () => ({ corps: tache }),
     [`/taches/${tache.id}/evenements`]: page(ECHANGES),
   };
 }
+
+/** Le plan d'un projet tiré du PTBA : une activité suivie par une tâche, une autre qui reste à reprendre. */
+export const PLAN: PlanDuProjet = {
+  annees: [
+    {
+      annee: 2026,
+      version: 1,
+      faites: 1,
+      total: 2,
+      activites: [
+        {
+          cle: "a-1",
+          code: "2026-1",
+          intitule: "Réception des forages",
+          responsable: "Cheffe de projet",
+          trimestre_debut: 1,
+          trimestre_fin: 2,
+          echeance: "2026-06-30",
+          taches: [
+            {
+              id: TACHE.id,
+              intitule: TACHE.intitule,
+              statut: "en_cours",
+              chez: "bailleur",
+              echeance: "2026-02-01",
+              responsable: "Cheffe de projet",
+              en_retard: true,
+              document_id: null,
+            },
+          ],
+        },
+        {
+          cle: "a-2",
+          code: "2026-2",
+          intitule: "Formation des agents",
+          responsable: "Chef de mission",
+          trimestre_debut: 3,
+          trimestre_fin: 4,
+          echeance: "2026-12-31",
+          taches: [],
+        },
+      ],
+    },
+  ],
+  hors_plan: [],
+  a_reprendre: 1,
+};

@@ -94,3 +94,50 @@ export const useBilan = (filtre: string) =>
     queryKey: ["liste", `/taches/bilan${filtre}`],
     queryFn: ({ signal }) => appeler<Bilan>(`/taches/bilan${filtre}`, { signal }),
   });
+
+/** Une tâche telle que la rend le plan du PTBA : ce qu'il faut pour lire une ligne et son état. */
+export interface TacheDuPlan {
+  id: string;
+  intitule: string;
+  statut: StatutTache;
+  chez: Chez;
+  echeance: string;
+  responsable: string;
+  en_retard: boolean;
+  document_id: string | null;
+}
+
+/** Une activité du plan annuel, dans l'ordre du PTBA, avec la ou les tâches qui la suivent. */
+export interface ActiviteDuPlan {
+  cle: string;
+  /** Le code du plan, « 2026-3 » : l'année et le numéro de l'activité. */
+  code: string;
+  intitule: string;
+  responsable: string;
+  trimestre_debut: number;
+  trimestre_fin: number;
+  /** Le dernier jour du trimestre où l'activité doit être finie. */
+  echeance: string;
+  taches: TacheDuPlan[];
+}
+
+export interface AnneeDuPlan {
+  annee: number;
+  version: number;
+  activites: ActiviteDuPlan[];
+  faites: number;
+  total: number;
+}
+
+export interface PlanDuProjet {
+  annees: AnneeDuPlan[];
+  /** Les tâches du projet qui ne suivent aucune activité du plan. */
+  hors_plan: TacheDuPlan[];
+  a_reprendre: number;
+}
+
+export const usePlanTaches = (projet: string) =>
+  useQuery({
+    queryKey: ["liste", `/taches/plan?projet=${projet}`],
+    queryFn: ({ signal }) => appeler<PlanDuProjet>(`/taches/plan?projet=${projet}`, { signal }),
+  });

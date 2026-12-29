@@ -16,3 +16,57 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* Le plan du projet tiré du PTBA : un groupe dépliable par année, une ligne par activité. */
+.plan {
+  display: grid;
+  gap: var(--s2);
+  margin-block-end: var(--s4);
+}
+.plan__annee {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+}
+.plan__resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) var(--s4);
+  min-block-size: var(--tap);
+  cursor: pointer;
+}
+.plan__nom {
+  font-weight: 650;
+  color: var(--ink);
+}
+.plan__liste {
+  margin: 0;
+  padding: 0 var(--s4) var(--s3);
+  list-style: none;
+  display: grid;
+  gap: 0;
+}
+.plan__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding-block: var(--s2);
+  border-block-start: 1px solid var(--line);
+}
+.plan__code {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.plan__intitule {
+  font-weight: 600;
+}
+.plan__tache {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+}
+

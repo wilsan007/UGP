@@ -8,6 +8,17 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Tâches tirées du PTBA, agencées comme dans Compta** (30/12, demande du responsable du projet) : la gestion des
+tâches reprend les activités du plan annuel d'un projet — une tâche par activité, dans l'ordre du PTBA — et les
+montre en groupes dépliables, comme le tableau dynamique de Compta. Aucune migration : les tables sont là.
+- [x] Serveur : `GET /api/taches/plan?projet=` (dernière version approuvée de chaque année, activité par activité,
+  avec sa tâche ; les tâches du projet hors plan) et `POST /api/taches/ptba` (crée les tâches manquantes, sans doublon)
+- [x] Interface : groupes dépliables par année (code, intitulé, responsable, échéance, état de la tâche ou
+  « à reprendre »), bouton « Reprendre les activités du PTBA » dans le suivi d'un projet
+- [x] Tests serveur (3 nouveaux) et interface (3 nouveaux), vérification complète : base, 463 tests serveur,
+  557 tests d'interface, types, lint, construction
+- [ ] Vu à l'écran sur la démonstration : reprendre le PTBA d'un projet et lire le plan groupé
+
 **Documents protégés et tableau de bord en trois temps** (30/12, demande du responsable du projet, lot 14 ter ; copie de travail
 `.claude/worktrees/documents`, branche `lot-14c-documents`, migration `0011` à la suite de `0010`) : codé, vérifié, commité et fusionné dans
 `lot-14-dossiers` (30/12).
@@ -124,15 +135,24 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 01:53.
+Dernier changement relevé le 30/12/2026 à 02:16.
 
 - Branche : `main`
-- Dernier commit : `a2dccc8` du 30/12 01:48, Fusion de lot-16-avis-bailleur dans main : accord du bailleur, paiement direct
-- Fichiers non commités : 0
+- Dernier commit : `d84f17e` du 30/12 02:13, PTBA : Gantt des activités trimestre par trimestre ; tableau dynamique : colonnes à cocher et regroupement par ministère ou étape
+- Fichiers non commités : 11
 - Dernière migration : `0014_avis_ptba.py`
 - Fichiers de tests : 35 serveur, 42 interface
 
-Rien en attente : tout est commité.
+Derniers fichiers touchés (là où le travail en était) :
+
+- 30/12 02:09 `backend/tests/test_taches.py`
+- 30/12 02:08 `frontend/src/ecrans/suivi/suivi.test.tsx`
+- 30/12 02:08 `frontend/src/test/taches.ts`
+- 30/12 02:08 `frontend/src/test/monter.tsx`
+- 30/12 02:07 `frontend/src/ecrans/suivi/suivi.css`
+- 30/12 02:06 `frontend/src/ecrans/suivi/SuiviTaches.tsx`
+- 30/12 02:06 `frontend/src/ecrans/suivi/PlanDuPtba.tsx`
+- 30/12 02:06 `frontend/src/ecrans/suivi/donnees.ts`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

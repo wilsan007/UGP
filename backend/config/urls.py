@@ -40,6 +40,8 @@ urlpatterns = [
     path("api/taches", taches.taches),
     path("api/taches/bilan", taches.bilan),
     path("api/taches/activites", taches.activites),
+    path("api/taches/plan", taches.plan),
+    path("api/taches/ptba", taches.reprendre_ptba),
     path("api/taches/<uuid:id>", taches.tache),
     path("api/taches/<uuid:id>/evenements", taches.tache_evenements),
     path("api/devises", dons.devises),

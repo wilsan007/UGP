@@ -13,7 +13,7 @@ from ugp.models import Utilisateur
 
 from .test_dossiers import ouvrir_dossier, refus
 from .test_lot5 import ENTITE_EAU, P_EAU, P_SANTE, PDF, dossier, en_proprietaire, televerser  # noqa: F401
-from .test_lot6 import ptba_approuve
+from .test_lot6 import AN, ptba_approuve
 
 pytestmark = pytest.mark.usefixtures("dossier")  # les fichiers vont dans un dossier jetable
 HIER = (date.today() - timedelta(days=2)).isoformat()
@@ -200,3 +200,55 @@ def test_l_alerte_va_a_celui_chez_qui_la_tache_attend(sante, gestion):
     assert alertes("gestion@test.dj") == []
     noter(sante, t, "echange", chez="centrale", note="À vous")
     assert alertes("focal.sante@test.dj") == [] and len(alertes("gestion@test.dj")) == 1
+
+
+def test_le_plan_du_projet_suit_le_ptba_et_se_reprend_en_taches(sante, connecter):
+    """Le plan d'un projet, prêt à être lu comme un tableau : une ligne par activité du PTBA approuvé, dans
+    l'ordre du plan, avec sa tâche — ou « à reprendre ». La reprise crée les tâches manquantes, sans doublon."""
+    ptba = ptba_approuve(connecter("resp.sante"), connecter("decideur"))
+    activites = sante.get(f"/api/ptba/{ptba}").data["activites"]
+    plan = sante.get("/api/taches/plan", {"projet": P_SANTE}).data
+    assert [(a["annee"], a["version"], a["faites"], a["total"]) for a in plan["annees"]] == [(AN, 1, 0, 2)]
+    lignes = plan["annees"][0]["activites"]
+    assert [ligne["code"] for ligne in lignes] == [f"{AN}-1", f"{AN}-2"]
+    assert {ligne["cle"] for ligne in lignes} == {str(a["cle"]) for a in activites}
+    assert lignes[0]["echeance"] == f"{AN}-12-31"  # le dernier jour du trimestre de l'activité
+    assert (plan["a_reprendre"], plan["hors_plan"]) == (2, [])
+
+    r = sante.post("/api/taches/ptba", {"projet_id": P_SANTE}, format="json")
+    assert (r.status_code, r.data["creees"]) == (201, 2)
+    tas = r.data["taches"][0]
+    assert (tas["activite"], tas["responsable"], tas["echeance"], tas["statut"], tas["chez"]) == (
+        lignes[0]["intitule"], lignes[0]["responsable"], lignes[0]["echeance"], "a_faire", "ministere")
+    # reprendre deux fois ne change rien
+    r = sante.post("/api/taches/ptba", {"projet_id": P_SANTE}, format="json")
+    assert (r.status_code, r.data["creees"]) == (200, 0)
+    assert sante.get("/api/taches", {"projet": P_SANTE}).data["total"] == 2
+    plan = sante.get("/api/taches/plan", {"projet": P_SANTE}).data
+    activites_du_plan = plan["annees"][0]["activites"]
+    assert (plan["a_reprendre"], [len(ligne["taches"]) for ligne in activites_du_plan]) == (0, [1, 1])
+    # une tâche hors plan ne prend la place d'aucune activité
+    creer(sante, intitule="Hors plan")
+    hors_plan = sante.get("/api/taches/plan", {"projet": P_SANTE}).data["hors_plan"]
+    assert [tache["intitule"] for tache in hors_plan] == ["Hors plan"]
+
+
+def test_le_plan_suit_la_derniere_version_approuvee(sante, connecter):
+    resp, decideur = connecter("resp.sante"), connecter("decideur")
+    ptba = ptba_approuve(resp, decideur)
+    r = resp.post(f"/api/ptba/{ptba}/revision", {}, format="json")
+    assert r.status_code == 201
+    version_2 = r.data["id"]
+    # un brouillon ne compte pas : c'est encore la version approuvée qui fait le plan
+    assert sante.get("/api/taches/plan", {"projet": P_SANTE}).data["annees"][0]["version"] == 1
+    assert resp.post(f"/api/ptba/{version_2}/soumission", {}, format="json").status_code == 200
+    assert decideur.post(f"/api/ptba/{version_2}/decision", {"statut": "approuve"}, format="json").status_code == 200
+    assert [(a["annee"], a["version"]) for a in sante.get("/api/taches/plan", {"projet": P_SANTE}).data["annees"]] == [
+        (AN, 2)]
+
+
+def test_le_plan_d_un_projet_ne_se_lit_pas_d_un_autre_ministere(sante, connecter):
+    ptba_approuve(connecter("resp.sante"), connecter("decideur"))
+    eau = connecter("resp.eau")
+    assert eau.get("/api/taches/plan", {"projet": P_SANTE}).status_code == 404
+    assert eau.post("/api/taches/ptba", {"projet_id": P_SANTE}, format="json").status_code == 404
