@@ -1,26 +1,26 @@
+"""Connexion, profil, mot de passe, double facteur et codes de secours (plan, §8)."""
 import logging
 
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as ErreurDjango
 from django.db import connection
-from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django_otp import devices_for_user
 from django_otp import login as valider_facteur
+from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
-from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .acces import Connecte, ParCompte, ParIP, SessionComplete, etape_manquante
-from .erreurs import reponse
-from .models import Don, DonVue
+from ..acces import Connecte, ParCompte, ParIP, SessionComplete, etape_manquante
+from ..erreurs import reponse
 
 journal = logging.getLogger("ugp.securite")
+NB_CODES_SECOURS = 10
 
 
 @api_view(["GET"])
@@ -47,12 +47,14 @@ class Connexion(APIView):
         if user is None:
             journal.warning("connexion refusée")
             return reponse(401, "IDENTIFIANTS_INVALIDES")
-        facteur = next(devices_for_user(user, confirmed=True), None)
-        if facteur is not None:
+        facteurs = list(devices_for_user(user, confirmed=True))
+        facteur = None
+        if facteurs:  # application d'authentification ou code de secours : le premier qui répond
             code = str(request.data.get("code", "")).strip()
             if not code:
                 return reponse(401, "CODE_REQUIS")
-            if not facteur.verify_token(code):
+            facteur = next((f for f in facteurs if f.verify_token(code)), None)
+            if facteur is None:
                 journal.warning("code refusé pour %s", user.pk)
                 return reponse(401, "IDENTIFIANTS_INVALIDES")
         login(request._request, user)
@@ -94,6 +96,7 @@ def changer_mot_de_passe(request):
     u.doit_changer_mdp = False
     u.save(update_fields=["password", "doit_changer_mdp"])
     update_session_auth_hash(request._request, u)  # les autres sessions du compte tombent
+    journal.info("mot de passe changé pour %s", u.pk)
     return Response(status=204)
 
 
@@ -117,33 +120,14 @@ def double_facteur(request):
     return Response(status=204)
 
 
-class DonLecture(serializers.ModelSerializer):
-    class Meta:
-        model = DonVue
-        fields = "__all__"
-
-
-class DonSaisie(serializers.ModelSerializer):
-    id = serializers.UUIDField()  # choisi par le client : rejouer l'envoi donne 409, jamais un doublon
-
-    class Meta:
-        model = Don
-        fields = ["id", "code", "intitule", "donateur_id", "nature", "devise", "montant_initial",
-                  "date_signature", "date_debut", "date_fin"]
-
-
-@api_view(["GET", "POST"])
+@api_view(["POST"])
 @permission_classes([SessionComplete])
-def dons(request):
-    if request.method == "GET":
-        return Response(DonLecture(DonVue.objects.order_by("code")[:200], many=True).data)
-    saisie = DonSaisie(data=request.data)
-    saisie.is_valid(raise_exception=True)
-    # aucun filtre ni contrôle d'organisation ici : la RLS et les déclencheurs s'en chargent
-    Don(org_id=request.user.org_id, cree_par=request.user.pk, **saisie.validated_data).save(force_insert=True)
-    return Response(DonLecture(get_object_or_404(DonVue, pk=saisie.validated_data["id"])).data, 201)
-
-
-@api_view(["GET"])
-def don(request, id):
-    return Response(DonLecture(get_object_or_404(DonVue, pk=id)).data)
+def codes_secours(request):
+    """Rend 10 codes à usage unique, montrés une seule fois ; les précédents cessent de marcher."""
+    StaticDevice.objects.filter(user=request.user).delete()
+    appareil = StaticDevice.objects.create(user=request.user, name="secours", confirmed=True)
+    codes = [StaticToken.random_token() for _ in range(NB_CODES_SECOURS)]
+    for code in codes:
+        StaticToken.objects.create(device=appareil, token=code)
+    journal.info("codes de secours régénérés pour %s", request.user.pk)
+    return Response({"codes": codes}, status=201)
