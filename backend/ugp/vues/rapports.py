@@ -5,20 +5,27 @@ Un pourcentage qui baisse est accepté, mais il demande un commentaire.
 """
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db import connection
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from ..acces import SessionComplete, roles
+from ..dates import aujourdhui
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Projet, Rapport, RapportActivite
+from ..models import Entite, Projet, Ptba, PtbaActivite, Rapport, RapportActivite
 
 SAISIE_ENTITE = ("gestionnaire", "responsable_entite", "point_focal")
 VALIDEUR = roles("gestionnaire", "decideur", centrale=True)
-TRIS = {"recent": ["-annee", "-trimestre", "projet_id"], "projet": ["projet_id", "-annee", "-trimestre"]}
+# Ce qui attend une décision d'abord, puis ce que le ministère doit finir.
+ATTENTE = Case(When(statut="soumis", then=Value(0)), When(statut__in=["brouillon", "rejete"], then=Value(1)),
+               default=Value(2), output_field=IntegerField())
+TRIS = {"recent": ["-annee", "-trimestre", "projet_id"], "projet": ["projet_id", "-annee", "-trimestre"],
+        "attente": [ATTENTE, "-annee", "-trimestre", "projet_id"]}
+BAISSE = "Un pourcentage qui baisse demande un commentaire."
 
 
 def _saisit(request, rapport):
@@ -32,10 +39,41 @@ class RapportLecture(serializers.ModelSerializer):
                   "difficultes", "motif", "cree_par", "soumis_le", "decide_par", "decide_le"]
 
 
+class RapportLigne(RapportLecture):
+    """Une ligne de la liste : le rapport et les noms de son projet."""
+    projet_code = serializers.SerializerMethodField()
+    projet_intitule = serializers.SerializerMethodField()
+    entite_nom = serializers.SerializerMethodField()
+
+    class Meta(RapportLecture.Meta):
+        fields = [*RapportLecture.Meta.fields, "projet_code", "projet_intitule", "entite_nom"]
+
+    def get_projet_code(self, rapport):
+        return self.context["projets"][rapport.projet_id].code
+
+    def get_projet_intitule(self, rapport):
+        return self.context["projets"][rapport.projet_id].intitule
+
+    def get_entite_nom(self, rapport):
+        return self.context["entites"].get(rapport.entite_id, "")
+
+
+def _contexte(rapports):
+    """Les noms de la page, lus en une fois."""
+    return {"projets": Projet.objects.in_bulk({r.projet_id for r in rapports}),
+            "entites": dict(Entite.objects.values_list("id", "nom"))}
+
+
 class RapportActiviteLecture(serializers.ModelSerializer):
     class Meta:
         model = RapportActivite
         fields = ["id", "cle_activite", "realise", "commentaire"]
+
+
+class LigneActivite(serializers.Serializer):
+    cle_activite = serializers.UUIDField()
+    realise = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100)
+    commentaire = serializers.CharField(max_length=2000, allow_blank=True, required=False)
 
 
 class RapportSaisie(serializers.Serializer):
@@ -44,20 +82,20 @@ class RapportSaisie(serializers.Serializer):
     annee = serializers.IntegerField(min_value=2000, max_value=2100)
     trimestre = serializers.IntegerField(min_value=1, max_value=4)
     avancement_global = serializers.DecimalField(max_digits=5, decimal_places=2, required=False,
-                                                 coerce_to_string=True)
+                                                 min_value=0, max_value=100)
     realisations = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     difficultes = serializers.CharField(max_length=4000, allow_blank=True, required=False)
+    activites = LigneActivite(many=True, required=False)
 
 
-class LigneActivite(serializers.Serializer):
-    cle_activite = serializers.UUIDField()
-    realise = serializers.DecimalField(max_digits=5, decimal_places=2, coerce_to_string=True)
-    commentaire = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+class Periode(serializers.Serializer):
+    annee = serializers.IntegerField(min_value=2000, max_value=2100)
+    trimestre = serializers.IntegerField(min_value=1, max_value=4)
 
 
 class RapportModification(serializers.Serializer):
     avancement_global = serializers.DecimalField(max_digits=5, decimal_places=2, required=False,
-                                                 coerce_to_string=True)
+                                                 min_value=0, max_value=100)
     realisations = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     difficultes = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     activites = LigneActivite(many=True, required=False)
@@ -79,6 +117,12 @@ def avant(projet_id, annee, trimestre):
                           for ligne in RapportActivite.objects.filter(rapport_id=rapport_precedent.id)}}
 
 
+def _refuser_a_venir(annee, trimestre):
+    jour = aujourdhui()
+    if (annee, trimestre) > (jour.year, (jour.month - 1) // 3 + 1):
+        raise serializers.ValidationError({"trimestre": ["Ce trimestre n'a pas commencé."]})
+
+
 @api_view(["GET", "POST"])
 @permission_classes([SessionComplete])
 def rapports(request):
@@ -91,19 +135,25 @@ def rapports(request):
                 requete = requete.filter(annee=int(request.query_params["annee"]))
             except ValueError:
                 raise serializers.ValidationError({"annee": ["Année invalide."]}) from None
-        return Response(lister(request, requete, RapportLecture, TRIS))
+        q = (request.query_params.get("q") or "").strip()[:100]
+        if q:
+            requete = requete.filter(projet_id__in=Projet.objects.filter(
+                Q(code__icontains=q) | Q(intitule__icontains=q)).values("pk"))
+        return Response(lister(request, requete, RapportLigne, TRIS, contexte=_contexte))
     saisie = RapportSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     projet = get_object_or_404(Projet, pk=saisie.validated_data["projet_id"])
     if not (request.user.role in SAISIE_ENTITE and request.user.entite_id == projet.entite_id):
         return erreur(403, "ACCES_REFUSE")
     donnees = saisie.validated_data
+    _refuser_a_venir(donnees["annee"], donnees["trimestre"])
     nouveau = Rapport(id=donnees["id"], org_id=projet.org_id, entite_id=projet.entite_id,
                       projet_id=projet.id, annee=donnees["annee"], trimestre=donnees["trimestre"],
                       avancement_global=donnees.get("avancement_global", 0),
                       realisations=donnees.get("realisations", ""),
                       difficultes=donnees.get("difficultes", ""), cree_par=request.user.pk)
     nouveau.save(force_insert=True)  # un seul rapport par projet, année et trimestre
+    _enregistrer_activites(nouveau, donnees.get("activites", []))
     return Response(RapportLecture(Rapport.objects.get(pk=nouveau.id)).data, 201)
 
 
@@ -132,31 +182,79 @@ def rapport(request, id):
     return Response(RapportLecture(Rapport.objects.get(pk=id)).data)
 
 
+def _noms(courant):
+    """Qui a préparé, qui a décidé. Vide quand la personne n'est pas visible d'ici."""
+    with connection.cursor() as c:
+        c.execute("SELECT id, nom_complet FROM v_utilisateur WHERE id IN (%s, %s)",
+                  [courant.cree_par, courant.decide_par])
+        noms = dict(c.fetchall())
+    return {"cree_par_nom": noms.get(courant.cree_par, ""), "decide_par_nom": noms.get(courant.decide_par, "")}
+
+
+def _lignes(projet, annee, courant, precedents):
+    """Une ligne par activité : ce qui était validé, ce que dit cette mise à jour.
+
+    Tant qu'elle se remplit, ce sont les activités du PTBA approuvé de l'année, préremplies avec le dernier
+    pourcentage validé, et celles déjà saisies qu'une révision a retirées. Envoyée, elle ne montre que ce
+    qu'elle dit.
+    """
+    saisies = ({ligne.cle_activite: ligne for ligne in RapportActivite.objects.filter(rapport_id=courant.id)}
+               if courant else {})
+    plan = Ptba.objects.filter(projet_id=projet.id, annee=annee, statut="approuve").first()
+    activites = {a.cle: a for a in PtbaActivite.objects.filter(ptba_id=plan.id)} if plan else {}
+    versions = {p.id: (p.annee, p.version) for p in Ptba.objects.filter(projet_id=projet.id)}
+    anciennes = PtbaActivite.objects.filter(projet_id=projet.id, cle__in=saisies.keys() - activites.keys())
+    # une même clé porte le même travail d'une version à l'autre : le dernier intitulé l'emporte
+    retirees = {a.cle: a for a in sorted(anciennes, key=lambda a: versions[a.ptba_id])}
+    if courant and courant.statut in ("soumis", "valide"):
+        activites = {cle: a for cle, a in activites.items() if cle in saisies}
+    lignes = []
+    for a in (*sorted(activites.values(), key=lambda x: x.numero),
+              *sorted(retirees.values(), key=lambda x: x.numero)):
+        avant_ = precedents.get(str(a.cle), "0.00")
+        saisie = saisies.get(a.cle)
+        lignes.append({"cle_activite": a.cle, "numero": a.numero, "intitule": a.intitule, "avant": avant_,
+                       "realise": str(saisie.realise) if saisie else avant_,
+                       "commentaire": saisie.commentaire if saisie else "", "hors_plan": a.cle in retirees})
+    return lignes, plan is not None
+
+
 @api_view(["GET"])
 @permission_classes([SessionComplete])
 def modele(request):
-    """Le formulaire prérempli : les pourcentages du dernier rapport validé (plan, lot 8)."""
+    """La page d'un trimestre : la mise à jour enregistrée, ou celle à remplir, préremplie avec les
+    pourcentages du dernier rapport validé (plan, lot 8). `id` et `statut` sont vides tant que rien
+    n'est enregistré."""
     projet = get_object_or_404(Projet, pk=request.query_params.get("projet"))
-    try:
-        annee = int(request.query_params.get("annee", ""))
-        trimestre = int(request.query_params.get("trimestre", ""))
-    except ValueError:
-        raise serializers.ValidationError({"annee": ["Année et trimestre obligatoires."]}) from None
-    valeurs = avant(projet.id, annee, trimestre)
-    return Response({"avancement_global": valeurs["avancement_global"],
-                     "activites": [{"cle_activite": cle, "realise": realise}
-                                   for cle, realise in valeurs["activites"].items()]})
+    periode = Periode(data=request.query_params)
+    periode.is_valid(raise_exception=True)
+    annee, trimestre = periode.validated_data["annee"], periode.validated_data["trimestre"]
+    _refuser_a_venir(annee, trimestre)
+    courant = Rapport.objects.filter(projet_id=projet.id, annee=annee, trimestre=trimestre).first()
+    precedent, valeurs = dernier_valide(projet.id, annee, trimestre), avant(projet.id, annee, trimestre)
+    lignes, approuve = _lignes(projet, annee, courant, valeurs["activites"])
+    vierge = Rapport(id=None, projet_id=projet.id, annee=annee, trimestre=trimestre, statut=None, cree_par=None,
+                     avancement_global=Decimal(valeurs["avancement_global"]))
+    return Response(dict(RapportLecture(courant or vierge).data) | {
+        "cree_par_nom": "", "decide_par_nom": "", **(_noms(courant) if courant else {}),
+        "projet_code": projet.code, "projet_intitule": projet.intitule, "projet_statut": projet.statut,
+        "entite_id": projet.entite_id, "entite_nom": Entite.objects.get(pk=projet.entite_id).nom,
+        "ptba_approuve": approuve, "activites": lignes,
+        "avant": {"avancement_global": valeurs["avancement_global"], "annee": precedent.annee,
+                  "trimestre": precedent.trimestre} if precedent else None})
 
 
 def _enregistrer_activites(courant, lignes):
     """Met à jour les lignes du rapport ; une baisse de pourcentage exige un commentaire."""
     precedents = avant(courant.projet_id, courant.annee, courant.trimestre)["activites"]
+    connues = set(PtbaActivite.objects.filter(projet_id=courant.projet_id).values_list("cle", flat=True))
+    if any(ligne["cle_activite"] not in connues for ligne in lignes):
+        raise serializers.ValidationError({"activites": ["Activité inconnue de ce projet."]})
     for ligne in lignes:
         cle, realise = str(ligne["cle_activite"]), ligne["realise"]
         commentaire = ligne.get("commentaire", "")
         if realise < Decimal(precedents.get(cle, "0")) and not commentaire.strip():
-            raise serializers.ValidationError(
-                {"activites": ["Un pourcentage qui baisse demande un commentaire."]})
+            raise serializers.ValidationError({"activites": [BAISSE]})
         existante = RapportActivite.objects.filter(rapport_id=courant.id, cle_activite=cle).first()
         if existante is None:
             RapportActivite(org_id=courant.org_id, entite_id=courant.entite_id, projet_id=courant.projet_id,
@@ -173,6 +271,15 @@ def rapport_soumission(request, id):
     courant = get_object_or_404(Rapport, pk=id)
     if not _saisit(request, courant):
         return erreur(403, "ACCES_REFUSE")
+    precedent = dernier_valide(courant.projet_id, courant.annee, courant.trimestre)
+    if (precedent is not None and courant.avancement_global < precedent.avancement_global
+            and not courant.difficultes.strip()):
+        return erreur(422, "BAISSE_A_EXPLIQUER", "difficultes")
+    # Un trimestre plus ancien a pu être validé depuis la saisie : on compare de nouveau.
+    precedents = avant(courant.projet_id, courant.annee, courant.trimestre)["activites"]
+    if any(ligne.realise < Decimal(precedents.get(str(ligne.cle_activite), "0")) and not ligne.commentaire.strip()
+           for ligne in RapportActivite.objects.filter(rapport_id=courant.id)):
+        return erreur(422, "BAISSE_A_EXPLIQUER", "activites", BAISSE)
     courant.statut = "soumis"
     courant.save(update_fields=["statut"])
     return Response(RapportLecture(Rapport.objects.get(pk=id)).data)

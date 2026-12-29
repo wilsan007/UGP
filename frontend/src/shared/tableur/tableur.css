@@ -1,0 +1,5 @@
+/* Le rapport d'import : les refus, sous le message qui les annonce. */
+.import__rapport {
+  display: grid;
+  gap: var(--s3);
+}

@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from .models import DonVue, Jalon, ProjetDon, Rapport
 
 ROUGE, ORANGE, VERT = "rouge", "orange", "vert"
+TERMINES = {"clos": "Clos", "annule": "Annulé"}  # plus rien à surveiller : le mot dit l'état du projet
 MOTS = {ROUGE: "Critique", ORANGE: "À surveiller", VERT: "Sous contrôle"}
 RETARD_JALON_ROUGE_JOURS = 14
 SEUIL_DEPENSE_ANORMAL = 100  # % dépensé au-delà duquel le projet est en rouge
@@ -65,6 +66,8 @@ def charger(projets, aujourdhui=None, dons=None, rapports=None):
 
 def feu(projet, aujourdhui=None, donnees=None):
     """`projet` : une ligne de `v_projet` (la RLS a déjà borné ce qui est lisible). Rend couleur et raisons."""
+    if projet.statut in TERMINES:
+        return Feu(VERT, TERMINES[projet.statut], ())
     donnees = donnees or charger([projet], aujourdhui)
     jour = donnees["jour"]
     rouge, orange = [], []

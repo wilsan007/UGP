@@ -11,6 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from ..acces import roles, selon_methode
+from ..dates import aujourdhui
 from ..liste import lister
 from ..models import Besoin, Devise, Domaine, DomaineVue, DonVue, Entite, Organisation, TauxChange
 from ..montants import verifier_montant
@@ -18,6 +19,12 @@ from ..montants import verifier_montant
 REFERENTIEL = roles("administrateur", "gestionnaire", centrale=True)
 BESOINS = roles("administrateur", "gestionnaire", "decideur", centrale=True)
 TYPES_ENTITE = ["centrale", "ministere", "agence"]
+
+
+def _actifs(request, modele):
+    """`?actif=1` : seulement ce qu'un formulaire peut encore proposer."""
+    requete = modele.objects.all()
+    return requete.filter(actif=True) if request.query_params.get("actif") == "1" else requete
 
 
 class DomaineLecture(serializers.ModelSerializer):
@@ -50,7 +57,7 @@ class DomaineModification(serializers.ModelSerializer):
 def domaines(request):
     if request.method == "GET":
         tris = {"code": "code", "nom": "nom"}
-        return Response(lister(request, Domaine.objects.all(), DomaineLecture, tris, ("code", "nom")))
+        return Response(lister(request, _actifs(request, Domaine), DomaineLecture, tris, ("code", "nom")))
     saisie = DomaineSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     Domaine(org_id=request.user.org_id, **saisie.validated_data).save(force_insert=True)
@@ -102,7 +109,7 @@ class EntiteModification(serializers.ModelSerializer):
 def entites(request):
     if request.method == "GET":
         tris = {"code": "code", "nom": "nom", "type": "type"}
-        return Response(lister(request, Entite.objects.all(), EntiteLecture, tris, ("code", "nom")))
+        return Response(lister(request, _actifs(request, Entite), EntiteLecture, tris, ("code", "nom")))
     saisie = EntiteSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     Entite(org_id=request.user.org_id, **saisie.validated_data).save(force_insert=True)
@@ -157,7 +164,7 @@ def taux(request):
     """`/taux` n'a pas de PATCH : un taux faux se corrige par un taux plus récent, daté et sourcé."""
     if request.method == "GET":
         tris = {"recent": ["-date_taux", "devise"], "devise": ["devise", "-date_taux"]}
-        return Response(lister(request, TauxChange.objects.all(), TauxLecture, tris))
+        return Response(lister(request, TauxChange.objects.all(), TauxLecture, tris, ("devise", "source")))
     saisie = TauxSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     TauxChange(org_id=request.user.org_id, **saisie.validated_data).save(force_insert=True)
@@ -209,7 +216,10 @@ class BesoinModification(serializers.ModelSerializer):
 def besoins(request):
     if request.method == "GET":
         tris = {"domaine": ["domaine_id", "-annee_debut"], "montant": "-montant"}
-        return Response(lister(request, Besoin.objects.all(), BesoinLecture, tris, ("intitule", "source")))
+        requete = Besoin.objects.all()
+        if request.query_params.get("domaine"):
+            requete = requete.filter(domaine_id=request.query_params["domaine"])
+        return Response(lister(request, requete, BesoinLecture, tris, ("intitule", "source")))
     saisie = BesoinSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     Besoin(org_id=request.user.org_id, **saisie.validated_data).save(force_insert=True)
@@ -253,7 +263,8 @@ def besoins_par_domaine(request):
     domaines_vus = list(DomaineVue.objects.all())
     domaines_vus.sort(key=lambda d: (d.a_financer is None, -(d.a_financer or Decimal(0))))
     lignes = DomaineBesoinLecture(domaines_vus, many=True).data
-    connues = set(TauxChange.objects.values_list("devise", flat=True))
+    # un taux daté de demain ne convertit rien aujourd'hui : la vue l'ignore, la liste aussi
+    connues = set(TauxChange.objects.filter(date_taux__lte=aujourdhui()).values_list("devise", flat=True))
     utilisees = set(DonVue.objects.values_list("devise", flat=True)) - {
         Organisation.objects.first().devise_reference}
     manquantes = sorted(utilisees - connues)

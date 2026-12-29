@@ -2,7 +2,8 @@
 import logging
 
 from django.core.exceptions import PermissionDenied
-from django.db import DatabaseError
+from django.core.exceptions import ValidationError as ErreurDjango
+from django.db import DatabaseError, DataError
 from django.http import Http404
 from rest_framework import exceptions
 from rest_framework.response import Response
@@ -17,10 +18,18 @@ SQLSTATE = {"42501": (403, "ACCES_REFUSE"), "23505": (409, "DEJA_EXISTANT"), "23
             "55P03": (503, "REESSAYER"), "40P01": (503, "REESSAYER"), "57014": (503, "REESSAYER")}
 
 
-def reponse(statut, code, champ=None):
+def reponse(statut, code, champ=None, message=None):
     from .messages import MESSAGES
 
-    return Response({"code": code, "message": MESSAGES.get(code, "Opération refusée."), "champ": champ}, statut)
+    message = message or MESSAGES.get(code, "Opération refusée.")
+    return Response({"code": code, "message": message, "champ": champ}, statut)
+
+
+def _premier_motif(detail):
+    """La première phrase d'une saisie refusée : « La fin précède le début du don. », à afficher sous le champ."""
+    while isinstance(detail, dict | list) and detail:
+        detail = next(iter(detail.values())) if isinstance(detail, dict) else detail[0]
+    return str(detail) if isinstance(detail, str) else None
 
 
 def gestionnaire(exc, contexte):
@@ -35,12 +44,16 @@ def gestionnaire(exc, contexte):
         if etat in SQLSTATE:
             journal.warning("refus base %s %s", etat, getattr(cause.diag, "constraint_name", None))
             return reponse(*SQLSTATE[etat])
+        if isinstance(exc, DataError):  # nombre trop grand, octet nul : une saisie, pas une panne
+            return reponse(422, "SAISIE_INVALIDE")
         return None  # vraie panne : 500, tracée par Django
     if isinstance(exc, Http404):
         return reponse(404, "INTROUVABLE")
+    if isinstance(exc, ErreurDjango):  # un identifiant qui n'est pas un UUID, dans une adresse ou un filtre
+        return reponse(422, "SAISIE_INVALIDE")
     if isinstance(exc, exceptions.ValidationError):
         champ = next(iter(exc.detail), None) if isinstance(exc.detail, dict) else None
-        return reponse(422, "SAISIE_INVALIDE", champ)
+        return reponse(422, "SAISIE_INVALIDE", champ, _premier_motif(exc.detail))
     if isinstance(exc, exceptions.Throttled):
         return reponse(429, "TROP_DE_TENTATIVES")
     if isinstance(exc, exceptions.NotAuthenticated):

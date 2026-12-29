@@ -1,21 +1,25 @@
 """PTBA : version annuelle du plan, ses activités, ses totaux et ses révisions (plan, §7.1, lot 6)."""
 import uuid
 
-from django.db.models import Max
+from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from ..acces import SessionComplete, roles
+from ..dates import aujourdhui
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import ActiviteVue, DonVue, Projet, Ptba, PtbaActivite
+from ..models import ActiviteVue, DonVue, Entite, Projet, Ptba, PtbaActivite
 from ..montants import verifier_montant
-from ..totaux import totaux
+from ..totaux import total_reference, totaux
 
 SAISIE_ENTITE = ("gestionnaire", "responsable_entite", "point_focal")
 DECIDEUR = roles("decideur", centrale=True)
+# ce qui attend une décision d'abord, puis ce qui se prépare
+ATTENTE = Case(When(statut="soumis", then=Value(0)), When(statut="brouillon", then=Value(1)), default=Value(2),
+               output_field=IntegerField())
 
 
 def _saisit(request, ptba):
@@ -23,10 +27,34 @@ def _saisit(request, ptba):
 
 
 class PtbaLecture(serializers.ModelSerializer):
+    projet_code = serializers.SerializerMethodField()
+    projet_intitule = serializers.SerializerMethodField()
+    entite_nom = serializers.SerializerMethodField()
+
     class Meta:
         model = Ptba
-        fields = ["id", "projet_id", "annee", "version", "statut", "motif", "cree_par", "soumis_par",
-                  "soumis_le", "decide_par", "decide_le"]
+        fields = ["id", "projet_id", "projet_code", "projet_intitule", "entite_nom", "annee", "version", "statut",
+                  "motif", "cree_par", "soumis_par", "soumis_le", "decide_par", "decide_le"]
+
+    def get_projet_code(self, ptba):
+        return self.context["projets"][ptba.projet_id].code
+
+    def get_projet_intitule(self, ptba):
+        return self.context["projets"][ptba.projet_id].intitule
+
+    def get_entite_nom(self, ptba):
+        return self.context["entites"].get(ptba.entite_id, "")
+
+
+def _contexte(ptbas):
+    """Les noms de la page, lus en une fois."""
+    return {"projets": Projet.objects.in_bulk({p.projet_id for p in ptbas}),
+            "entites": dict(Entite.objects.values_list("id", "nom"))}
+
+
+def _lire(id):
+    courant = get_object_or_404(Ptba, pk=id)
+    return PtbaLecture(courant, context=_contexte([courant])).data
 
 
 class PtbaSaisie(serializers.Serializer):
@@ -78,9 +106,58 @@ class ActiviteModification(serializers.ModelSerializer):
         fields = ["intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget"]
 
 
-def _activites_et_totaux(ptba_id):
-    activites = list(ActiviteVue.objects.filter(ptba_id=ptba_id).order_by("numero"))
-    return {"activites": ActiviteLecture(activites, many=True).data, "totaux": totaux(activites)}
+def etat_activite(activite, jour):
+    """Non commencé (0 %), en cours, terminé (100 %), en retard (trimestre de fin passé et < 100 %)."""
+    if activite.realise >= 100:
+        return "termine"
+    if (activite.annee, activite.trimestre_fin) < (jour.year, (jour.month + 2) // 3):
+        return "en_retard"
+    return "en_cours" if activite.realise > 0 else "non_commence"
+
+
+COMPARES = ("intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget")
+
+
+def _comparee(ptba):
+    """La version que celle-ci révise : la dernière approuvée avant elle, sinon la précédente (rejetée)."""
+    avant = Ptba.objects.filter(projet_id=ptba.projet_id, annee=ptba.annee, version__lt=ptba.version)
+    return (avant.filter(statut__in=("approuve", "remplace")).order_by("-version").first()
+            or avant.order_by("-version").first())
+
+
+def _lignes(activites, dons, jour):
+    return [dict(ActiviteLecture(a).data) | {
+        "don_code": dons[a.don_id].code, "don_intitule": dons[a.don_id].intitule, "etat": etat_activite(a, jour)}
+        for a in activites]
+
+
+def _detail(ptba):
+    """Le tableau d'une version : ses lignes, ses totaux, et ce qu'elle change à la version qu'elle révise."""
+    jour = aujourdhui()
+    activites = list(ActiviteVue.objects.filter(ptba_id=ptba.id).order_by("numero"))
+    comparee = _comparee(ptba)
+    anciennes = list(ActiviteVue.objects.filter(ptba_id=comparee.id).order_by("numero")) if comparee else []
+    dons = DonVue.objects.in_bulk({a.don_id for a in activites + anciennes})
+    lignes = _lignes(activites, dons, jour)
+    par_cle = {a.cle: a for a in anciennes}
+    for activite, ligne in zip(activites, lignes, strict=True):
+        ligne["changement"], ligne["avant"] = None, {}
+        if comparee is None:
+            continue
+        ancienne = par_cle.pop(activite.cle, None)
+        if ancienne is None:
+            ligne["changement"] = "ajoutee"
+        elif any(getattr(activite, champ) != getattr(ancienne, champ) for champ in COMPARES):
+            ligne["changement"] = "modifiee"
+            avant = _lignes([ancienne], dons, jour)[0]
+            ligne["avant"] = {champ: avant[champ] for champ in COMPARES
+                              if getattr(activite, champ) != getattr(ancienne, champ)}
+            if {"budget", "don_id"} & set(ligne["avant"]):  # un montant se lit avec sa devise
+                ligne["avant"] |= {"devise": ancienne.devise, "don_code": avant["don_code"]}
+    total, manquant = total_reference(activites, jour)
+    return {"activites": lignes, "totaux": totaux(activites), "total_reference": total, "taux_manquant": manquant,
+            "comparee_a": comparee.version if comparee else None,
+            "retirees": _lignes([a for a in anciennes if a.cle in par_cle], dons, jour)}
 
 
 @api_view(["GET", "POST"])
@@ -90,13 +167,21 @@ def ptba(request):
         requete = Ptba.objects.all()
         if request.query_params.get("projet"):
             requete = requete.filter(projet_id=request.query_params["projet"])
+        if request.query_params.get("payables"):  # les plans sur lesquels ce compte peut demander un paiement
+            saisit = request.user.role in SAISIE_ENTITE
+            requete = requete.filter(statut="approuve", entite_id=request.user.entite_id) if saisit else requete.none()
         if request.query_params.get("annee"):
             try:
                 requete = requete.filter(annee=int(request.query_params["annee"]))
             except ValueError:
                 raise serializers.ValidationError({"annee": ["Année invalide."]}) from None
-        tris = {"version": ["-annee", "-version"], "annee": ["-annee", "version"]}
-        return Response(lister(request, requete, PtbaLecture, tris))
+        q = (request.query_params.get("q") or "").strip()[:100]
+        if q:
+            requete = requete.filter(projet_id__in=Projet.objects.filter(
+                Q(code__icontains=q) | Q(intitule__icontains=q)).values("pk"))
+        tris = {"attente": [ATTENTE, "-annee", "-version"], "version": ["-annee", "-version"],
+                "annee": ["-annee", "version"]}
+        return Response(lister(request, requete, PtbaLecture, tris, contexte=_contexte))
     saisie = PtbaSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     projet = get_object_or_404(Projet, pk=saisie.validated_data["projet_id"])
@@ -107,14 +192,14 @@ def ptba(request):
     nouveau = Ptba(id=saisie.validated_data["id"], org_id=projet.org_id, entite_id=projet.entite_id,
                    projet_id=projet.id, annee=annee, version=version, cree_par=request.user.pk)
     nouveau.save(force_insert=True)  # un seul brouillon ou soumis par projet et par an (index unique)
-    return Response(PtbaLecture(Ptba.objects.get(pk=nouveau.id)).data, 201)
+    return Response(_lire(nouveau.id), 201)
 
 
 @api_view(["GET"])
 @permission_classes([SessionComplete])
 def ptba_detail(request, id):
     courant = get_object_or_404(Ptba, pk=id)
-    return Response(dict(PtbaLecture(courant).data) | _activites_et_totaux(courant.id))
+    return Response(dict(_lire(id)) | _detail(courant))
 
 
 @api_view(["POST"])
@@ -166,7 +251,7 @@ def ptba_soumission(request, id):
         return erreur(403, "ACCES_REFUSE")
     courant.statut = "soumis"
     courant.save(update_fields=["statut"])  # PTBA_SANS_ACTIVITE, PTBA_DEPASSE_ALLOCATION : la base tranche
-    return Response(PtbaLecture(Ptba.objects.get(pk=id)).data)
+    return Response(_lire(id))
 
 
 @api_view(["POST"])
@@ -181,7 +266,7 @@ def ptba_decision(request, id):
         return erreur(422, "MOTIF_OBLIGATOIRE", "motif")
     courant.statut, courant.motif = decision, motif
     courant.save(update_fields=["statut", "motif"])  # PTBA_SOUS_ENGAGE, SEPARATION : la base tranche
-    return Response(PtbaLecture(Ptba.objects.get(pk=id)).data)
+    return Response(_lire(id))
 
 
 @api_view(["POST"])
@@ -193,8 +278,10 @@ def ptba_revision(request, id):
         return erreur(403, "ACCES_REFUSE")
     if ancien.statut in ("brouillon", "soumis"):
         return erreur(422, "TRANSITION_INTERDITE", "statut")
+    # à la suite de la DERNIÈRE version : la suivante de celle-ci a pu être rejetée
+    derniere = Ptba.objects.filter(projet_id=ancien.projet_id, annee=ancien.annee).aggregate(m=Max("version"))["m"]
     nouveau = Ptba(id=uuid.uuid4(), org_id=ancien.org_id, entite_id=ancien.entite_id,
-                   projet_id=ancien.projet_id, annee=ancien.annee, version=ancien.version + 1,
+                   projet_id=ancien.projet_id, annee=ancien.annee, version=derniere + 1,
                    cree_par=request.user.pk)
     nouveau.save(force_insert=True)
     for activite in PtbaActivite.objects.filter(ptba_id=ancien.id).order_by("numero"):
@@ -203,5 +290,5 @@ def ptba_revision(request, id):
                      intitule=activite.intitule, responsable=activite.responsable, don_id=activite.don_id,
                      trimestre_debut=activite.trimestre_debut, trimestre_fin=activite.trimestre_fin,
                      budget=activite.budget).save(force_insert=True)
-    return Response(PtbaLecture(Ptba.objects.get(pk=nouveau.id)).data, 201)
+    return Response(_lire(nouveau.id), 201)
 

@@ -79,7 +79,8 @@ def deconnexion(request):
 def moi(request):
     u = request.user
     return Response({"id": u.pk, "nom": u.nom_complet, "fonction": u.fonction, "role": u.role,
-                     "langue": u.langue, "centrale": u.est_centrale, "etape": etape_manquante(u)})
+                     "langue": u.langue, "centrale": u.est_centrale, "entite_id": u.entite_id,
+                     "etape": etape_manquante(u)})
 
 
 @api_view(["POST"])
@@ -88,6 +89,8 @@ def changer_mot_de_passe(request):
     u, nouveau = request.user, str(request.data.get("nouveau", ""))
     if not u.check_password(str(request.data.get("actuel", ""))):
         return reponse(422, "SAISIE_INVALIDE", "actuel")
+    if u.check_password(nouveau):  # sinon le mot de passe provisoire, connu d'un autre, resterait en place
+        return reponse(422, "SAISIE_INVALIDE", "nouveau")
     try:
         validate_password(nouveau, u)
     except ErreurDjango:
@@ -123,7 +126,13 @@ def double_facteur(request):
 @api_view(["POST"])
 @permission_classes([SessionComplete])
 def codes_secours(request):
-    """Rend 10 codes à usage unique, montrés une seule fois ; les précédents cessent de marcher."""
+    """Rend 10 codes à usage unique, montrés une seule fois ; les précédents cessent de marcher.
+
+    Ils remplacent une application perdue : sans application, ils deviendraient un second facteur qui
+    s'épuise, et le compte se fermerait tout seul.
+    """
+    if not TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
+        return reponse(403, "DOUBLE_FACTEUR_REQUIS")
     StaticDevice.objects.filter(user=request.user).delete()
     appareil = StaticDevice.objects.create(user=request.user, name="secours", confirmed=True)
     codes = [StaticToken.random_token() for _ in range(NB_CODES_SECOURS)]

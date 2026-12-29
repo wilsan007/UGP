@@ -12,8 +12,11 @@ from rest_framework.response import Response
 
 from ..acces import SessionComplete
 from ..feu import charger, feu
-from ..models import ActiviteVue, DonVue, ProjetVue, Ptba, Rapport, TauxChange
+from ..models import ActiviteVue, Decaissement, Derogation, DonVue, ProjetVue, Ptba, Rapport, TauxChange
+from ..signataires import demandes_a_signer
+from .decaissements import SAISIE_ENTITE
 
+NON_ACCORDES = ("brouillon", "annule")  # un don pas encore signé, ou qui ne le sera pas, n'est pas « accordé »
 ORDRE_FEU = {"rouge": 0, "orange": 1, "vert": 2}
 
 
@@ -91,21 +94,75 @@ def _repartition(entrees, noms, reference, taux):
     return lignes
 
 
-def _a_signer(request):
-    """Les demandes dont l'étape en cours attend ce compte, avec leur numéro : une seule requête."""
-    with connection.cursor() as c:
-        c.execute("""SELECT d.id, d.numero, d.objet, d.montant, d.date_operation FROM decaissement d
-                     WHERE d.statut = 'en_signature' AND EXISTS (
-                       SELECT 1 FROM decaissement_etape e
-                        WHERE e.decaissement_id = d.id
-                          AND e.rang = 1 + (SELECT COALESCE(max(s.rang), 0) FROM signature s
-                                             WHERE s.decaissement_id = d.id)
-                          AND e.role = %s
-                          AND ((e.cote = 'entite' AND d.entite_id = %s) OR (e.cote = 'centrale' AND %s)))
-                     ORDER BY d.date_operation""",
-                  [request.user.role, request.user.entite_id, request.user.est_centrale])
-        return [{"id": identifiant, "numero": numero, "objet": objet, "montant": str(montant),
-                 "date_operation": jour} for identifiant, numero, objet, montant, jour in c.fetchall()]
+def _demande(d, devises):
+    return {"id": d.id, "numero": d.numero, "objet": d.objet, "montant": str(d.montant),
+            "devise": devises.get(d.don_id), "date_operation": d.date_operation}
+
+
+def _a_faire(request, projets, rapports, dernieres, donnees, devises):
+    """Ce qui attend CE compte : les signatures, les validations qu'il peut donner (jamais sur ce qu'il a
+    préparé, la base le refuserait), puis les saisies de son ministère."""
+    moi, role = request.user, request.user.role
+    central = moi.est_centrale
+    valideur = central and role in ("gestionnaire", "decideur")
+    decideur = central and role == "decideur"
+    saisit = role in SAISIE_ENTITE
+
+    statuts = set()
+    if central and role == "gestionnaire":
+        statuts.add("signe")
+    if saisit or decideur:
+        statuts.add("brouillon")
+    lues = Decaissement.objects.filter(statut__in=statuts).order_by("date_operation", "numero")
+    demandes = list(lues) if statuts else []
+    derogations = []
+    if decideur:
+        brouillons = {d.id: d for d in demandes if d.statut == "brouillon" and d.cree_par != moi.pk}
+        vues = set()
+        en_attente = Derogation.objects.filter(statut="demandee", decaissement_id__in=brouillons)
+        for d in en_attente.exclude(demande_par=moi.pk):
+            demande = brouillons[d.decaissement_id]
+            # la demande a pu changer depuis
+            if d.montant_vise == demande.montant and d.porte_sur(demande) and demande.id not in vues:
+                vues.add(demande.id)
+                derogations.append(_demande(demande, devises))
+
+    mises_a_jour, ptba_a_finir = [], []
+    if saisit:
+        miens = [p for p in projets if p.entite_id == moi.entite_id and p.statut not in ("clos", "annule")]
+        identifiants = {p.id for p in miens}
+        connues = {(r.projet_id, r.annee, r.trimestre) for r in rapports}
+        attendu = (donnees["annee"], donnees["trimestre"])
+        mises_a_jour = [{"projet_id": p.id, "annee": attendu[0], "trimestre": attendu[1], "statut": None}
+                        for p in miens if p.statut == "actif" and donnees["fin"] >= p.date_debut
+                        and (p.id, *attendu) not in connues]
+        mises_a_jour += [{"projet_id": r.projet_id, "annee": r.annee, "trimestre": r.trimestre, "statut": r.statut}
+                         for r in rapports if r.projet_id in identifiants and r.statut in ("brouillon", "rejete")]
+        mises_a_jour.sort(key=lambda m: (m["annee"], m["trimestre"], str(m["projet_id"])))
+        ptba_a_finir = [{"id": p.id, "projet_id": p.projet_id, "annee": p.annee, "version": p.version,
+                         "statut": p.statut}
+                        for p in dernieres.values()
+                        if p.projet_id in identifiants and p.statut in ("brouillon", "rejete")]
+
+    return {
+        "signatures": [_a_signer_ligne(d, devises) for d in demandes_a_signer(moi)],
+        "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe"],
+        "derogations": derogations,
+        "rapports_a_valider": [{"id": r.id, "projet_id": r.projet_id, "annee": r.annee, "trimestre": r.trimestre}
+                               for r in rapports if valideur and r.statut == "soumis" and r.cree_par != moi.pk],
+        "ptba_a_approuver": [{"id": p.id, "projet_id": p.projet_id, "annee": p.annee, "version": p.version}
+                             for p in dernieres.values()
+                             if decideur and p.statut == "soumis" and moi.pk not in (p.cree_par, p.soumis_par)],
+        "mises_a_jour": mises_a_jour,
+        "ptba_a_finir": ptba_a_finir,
+        "demandes_a_finir": [_demande(d, devises) for d in demandes
+                             if saisit and d.statut == "brouillon" and d.entite_id == moi.entite_id],
+    }
+
+
+def _a_signer_ligne(d, devises):
+    return {"id": d["id"], "numero": d["numero"], "objet": d["objet"], "montant": str(d["montant"]),
+            "devise": devises.get(d["don_id"]), "date_operation": d["date_operation"]}
 
 
 @api_view(["GET"])
@@ -114,19 +171,22 @@ def tableau_de_bord(request):
     jour = date.today()
     central = request.user.est_centrale
     dons = list(DonVue.objects.all())
+    accordes = [don for don in dons if don.statut not in NON_ACCORDES]
     projets = list(ProjetVue.objects.all())
-    rapports = list(Rapport.objects.filter(statut__in=["valide", "soumis"]))
+    rapports = list(Rapport.objects.all())
     donnees = charger(projets, jour, dons={don.id: don for don in dons}, rapports=rapports)
     noms, reference = _noms()
-    taux, date_taux = {}, None
+    taux, dates_taux, date_taux = {}, {}, None
     for ligne in TauxChange.objects.order_by("date_taux"):
         if ligne.date_taux <= jour:
             taux[ligne.devise] = ligne.taux
+            dates_taux[ligne.devise] = ligne.date_taux
             date_taux = ligne.date_taux
     ptbas = list(Ptba.objects.all())
     activites = list(ActiviteVue.objects.filter(statut_ptba="approuve", annee=jour.year))
     par_projet = {projet.id: projet for projet in projets}
 
+    finances = {allocation.projet_id for allocation in donnees["allocations"]}
     lignes_projets = []
     for projet in projets:
         resultat = feu(projet, donnees=donnees)
@@ -135,6 +195,7 @@ def tableau_de_bord(request):
             "entite": noms["entite"].get(str(projet.entite_id)), "etape": projet.etape,
             "statut": projet.statut, "taux_physique": str(projet.taux_physique),
             "taux_financier": None if projet.taux_financier is None else str(projet.taux_financier),
+            "taux_manquant": projet.alloue is None and projet.id in finances,
             "feu": resultat.en_json()})
     lignes_projets.sort(key=lambda ligne: (ORDRE_FEU[ligne["feu"]["couleur"]], ligne["code"]))
 
@@ -154,17 +215,26 @@ def tableau_de_bord(request):
         ligne["budget"] += activite.budget
         ligne["paye"] += activite.paye
         ligne["realise_pondere"] += activite.realise * activite.budget
-    valideur = central and request.user.role in ("gestionnaire", "decideur")
+    dernieres = {}
+    for courant in ptbas:  # seule la dernière version d'un PTBA attend quelque chose
+        cle = (courant.projet_id, courant.annee)
+        if cle not in dernieres or courant.version > dernieres[cle].version:
+            dernieres[cle] = courant
     return Response({
         "date": jour,
         "date_taux": date_taux,
         "perimetre": "Tous les ministères" if central else noms["entite"].get(str(request.user.entite_id)),
         "devise_reference": reference,
-        "chiffres": _chiffres(dons),
-        "total_converti": _total_converti(dons, reference, taux),
+        "chiffres": _chiffres(accordes),
+        "total_converti": _total_converti(accordes, reference, taux),
+        # D'où vient le total converti : les taux employés, et les devises qui n'en ont pas.
+        "taux": [{"devise": devise, "taux": format(valeur.normalize(), "f"), "date_taux": dates_taux[devise]}
+                 for devise, valeur in sorted(taux.items()) if devise != reference],
+        "devises_sans_taux": sorted({don.devise for don in accordes
+                                     if don.devise != reference and don.devise not in taux}),
         "projets": lignes_projets,
         "repartitions": {
-            "donateurs": _repartition([(don.donateur_id, don.montant, don.devise) for don in dons],
+            "donateurs": _repartition([(don.donateur_id, don.montant, don.devise) for don in accordes],
                                       noms["donateur"], reference, taux),
             "ministeres": _repartition(allocations_entite, noms["entite"], reference, taux),
             "domaines": _repartition(allocations_domaine, noms["domaine"], reference, taux)},
@@ -177,14 +247,7 @@ def tableau_de_bord(request):
                           for devise, ligne in execution.items()],
             "non_approuves": [{"id": courant.id, "projet_id": courant.projet_id, "annee": courant.annee,
                                "version": courant.version, "statut": courant.statut}
-                              for courant in ptbas if courant.statut != "approuve"]},
-        "a_faire": {
-            "signatures": _a_signer(request),
-            "rapports_a_valider": [{"id": r.id, "projet_id": r.projet_id, "annee": r.annee,
-                                    "trimestre": r.trimestre}
-                                   for r in rapports if valideur and r.statut == "soumis"],
-            "ptba_a_approuver": [{"id": p.id, "projet_id": p.projet_id, "annee": p.annee,
-                                  "version": p.version}
-                                 for p in ptbas if valideur and p.statut == "soumis"]},
+                              for courant in dernieres.values() if courant.statut != "approuve"]},
+        "a_faire": _a_faire(request, projets, rapports, dernieres, donnees, {d.id: d.devise for d in dons}),
     })
 

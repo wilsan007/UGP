@@ -11,6 +11,8 @@ import uuid
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.db import models
 
+from .audit import SansFlottant
+
 
 def uuid4():
     return uuid.uuid4()
@@ -416,6 +418,8 @@ class Derogation(models.Model):
     motif = models.TextField()
     demande_par = models.UUIDField()  # imposé par le déclencheur
     montant_vise = models.DecimalField(max_digits=20, decimal_places=2, default=0)
+    beneficiaire_vise = models.TextField(default="")  # posés par le déclencheur
+    objet_vise = models.TextField(default="")
     statut = models.TextField(default="demandee")
     decide_par = models.UUIDField(null=True)
     decide_le = models.DateTimeField(null=True)
@@ -424,6 +428,10 @@ class Derogation(models.Model):
     class Meta:
         managed = False
         db_table = "derogation"
+
+    def porte_sur(self, demande):
+        """Le même bénéficiaire et le même objet : sans cela l'accord ne dit rien de la demande."""
+        return (self.beneficiaire_vise, self.objet_vise) == (demande.beneficiaire, demande.objet)
 
 
 class Document(models.Model):
@@ -473,8 +481,8 @@ class JournalAudit(models.Model):
     action = models.TextField()
     table_nom = models.TextField()
     objet_id = models.UUIDField(null=True)
-    avant = models.JSONField(null=True)
-    apres = models.JSONField(null=True)
+    avant = models.JSONField(null=True, decoder=SansFlottant)
+    apres = models.JSONField(null=True, decoder=SansFlottant)
     precedent = models.BinaryField()
     empreinte = models.BinaryField()
 

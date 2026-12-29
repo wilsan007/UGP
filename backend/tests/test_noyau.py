@@ -104,7 +104,7 @@ def test_compte_desactive_perd_l_acces_tout_de_suite(connecter):
 
 
 def test_chaque_code_du_sql_a_un_message():
-    regles = Path("ugp/migrations/sql/03_regles.sql").read_text()
+    regles = "\n".join(f.read_text() for f in sorted(Path("ugp/migrations/sql").glob("*.sql")))
     codes = set(re.findall(r"refuser\('([A-Z_]+)'\)", regles))
     codes |= {"CONTROLE_" + x for x in re.findall(r"RETURN QUERY SELECT '([A-Z_]+)'", regles)}
     assert codes - set(MESSAGES) == set()

@@ -18,8 +18,8 @@ def verifier_montant(valeur, devise, champ, strict=True):
     if decimales is None:
         raise serializers.ValidationError({"devise": ["Devise inconnue."]})
     if valeur.quantize(Decimal(1).scaleb(-decimales)) != valeur:
-        raise serializers.ValidationError(
-            {champ: [f"Pas plus de {decimales} décimale(s) pour cette devise."]})
+        motif = f"Pas plus de {decimales} décimales" if decimales else "Pas de décimale"
+        raise serializers.ValidationError({champ: [f"{motif} pour cette devise."]})
     return valeur
 
 

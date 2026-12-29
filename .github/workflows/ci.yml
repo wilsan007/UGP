@@ -26,26 +26,32 @@ jobs:
       - name: Vérifier le noyau Django
         run: ./backend/verifier.sh
 
-  # L'interface : n'existe qu'à partir du lot 3 ; ce travail s'active d'elle-même.
+  # L'interface : n'existe qu'à partir du lot 3 ; ses étapes s'activent d'elles-mêmes. La condition est
+  # sur chaque étape : GitHub refuse `hashFiles` dans le `if` d'un job, et rejette alors tout le fichier.
   frontend:
-    if: hashFiles('frontend/package.json') != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        if: hashFiles('frontend/package.json') != ''
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npx tsc --noEmit
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npx eslint .
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npx vitest run
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
       - run: npm run build
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
 
   # Aucun secret dans le dépôt (plan, §2 règle 8).

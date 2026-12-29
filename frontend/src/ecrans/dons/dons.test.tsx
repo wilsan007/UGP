@@ -67,6 +67,37 @@ describe("la liste des dons", () => {
     });
   });
 
+  it("filtre la liste par état, et emporte le filtre dans le classeur", async () => {
+    const noms = capterTelechargements();
+    const listes = listesDons(DON, { "/exports/dons.xlsx": () => ({ corps: {} }) });
+    const m = await ouvrir("/dons", "gestion", { listes });
+    await screen.findByTestId("ligne");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "État" }), "actif");
+    await waitFor(() => {
+      const appels = m.serveur.appels.filter((appel) => appel.url.startsWith("/api/dons"));
+      expect(appels.at(-1)?.url).toContain("filtre.statut=actif");
+    });
+    await userEvent.click(bouton("Exporter Excel : Dons"));
+    await waitFor(() => expect(noms).toHaveLength(1));
+    expect(m.serveur.appels.some((appel) => appel.url === "/api/exports/dons.xlsx?filtre.statut=actif")).toBe(true);
+  });
+
+  it("un filtre sans résultat le dit, et s'efface d'un clic", async () => {
+    const listes = listesDons(DON, {
+      "/dons": (recherche) => ({ corps: recherche.get("filtre.statut") === "clos" ? { lignes: [], total: 0 } : { lignes: [DON], total: 1 } }),
+    });
+    const m = await ouvrir("/dons", "gestion", { listes });
+    await screen.findByTestId("ligne");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "État" }), "clos");
+    expect(await screen.findByText("Aucun résultat avec ces filtres.")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Effacer les filtres" })[0]!);
+    expect(await screen.findByTestId("ligne")).toBeInTheDocument();
+    await waitFor(() => {
+      const appels = m.serveur.appels.filter((appel) => appel.url.startsWith("/api/dons"));
+      expect(appels.at(-1)?.url).not.toContain("filtre.statut");
+    });
+  });
+
   it("dit à un ministère que les chiffres ne sont que sa part, et ne lui offre aucune saisie", async () => {
     await ouvrir("/dons", "focal");
     expect(await screen.findByRole("columnheader", { name: "Réparti (votre part)" })).toBeInTheDocument();

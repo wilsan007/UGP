@@ -1,4 +1,5 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { afficherDate } from "../../shared/dates";
@@ -9,6 +10,7 @@ import type { ColonneGrille } from "../../shared/liste/Grille";
 import type { RechercheListe } from "../../shared/liste/recherche";
 import { useChangerRecherche } from "../../shared/liste/useRechercheListe";
 import { useVue } from "../../shared/liste/vue";
+import { ImportTableur } from "../../shared/tableur/ImportTableur";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Onglets } from "../../shared/ui/Onglets";
 import { PageEntete } from "../../shared/ui/PageEntete";
@@ -21,6 +23,8 @@ import { SaisieProjet } from "./SaisieProjet";
 import "./projets.css";
 
 const VUES = ["liste", "frise", "mises_a_jour"] as const;
+const ETAPES = ["identification", "financement", "passation", "execution", "reception", "cloture"] as const;
+const STATUTS_PROJET = ["actif", "suspendu", "clos", "annule"] as const;
 
 /** L'écran Projets (plan, §10.2) : la liste avec le feu, la frise des dates, ou les mises à jour trimestrielles. */
 export function Projets() {
@@ -32,6 +36,7 @@ export function Projets() {
   const { pourcent, depense } = usePourcent();
   const [vue, choisirVue] = useVue(VUES, "liste");
   const saisie = useSaisie<true>();
+  const [importe, definirImporte] = useState(false);
   const colonnes: ColonneGrille<Projet>[] = [
     {
       cle: "code",
@@ -57,12 +62,16 @@ export function Projets() {
       <PageEntete titre={t("ecran.projets")}>
         {ecrit && (
           <div className="page-tools">
+            <Bouton variante="secondaire" aria-expanded={importe} onClick={() => definirImporte(true)}>
+              {t("import.bouton")}
+            </Bouton>
             <Bouton aria-expanded={saisie.ouverte !== null} onClick={() => saisie.ouvrir(true)}>
               {t("projet.nouveau")}
             </Bouton>
           </div>
         )}
       </PageEntete>
+      {importe && <ImportTableur genre="projets" onFermer={() => definirImporte(false)} />}
       {saisie.ouverte && (
         <SaisieProjet
           onFermer={saisie.fermer}
@@ -89,6 +98,10 @@ export function Projets() {
               recherche={recherche}
               onRecherche={changer}
               chercher={t("projet.chercher")}
+              filtres={[
+                { cle: "etape", titre: t("projet.etape"), options: ETAPES.map((valeur) => ({ valeur, libelle: t(`projet.etape_${valeur}`) })) },
+                { cle: "statut", titre: t("projet.etat"), options: STATUTS_PROJET.map((valeur) => ({ valeur, libelle: t(`projet.etat.${valeur}`) })) },
+              ]}
               vide={ecrit ? t("projet.vide_gestion") : centrale ? t("projet.vide") : t("projet.vide_ministere")}
               rendu={vue === "frise" ? (projets) => <Frise projets={projets} /> : undefined}
             />

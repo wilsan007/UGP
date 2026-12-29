@@ -9,10 +9,11 @@ import { telechargerFichier } from "../api/telecharger";
 import { Bouton } from "../ui/Bouton";
 import { Message } from "../ui/Message";
 import { Selecteur } from "../ui/Selecteur";
+import type { OptionSelecteur } from "../ui/Selecteur";
 import { Squelette } from "../ui/Squelette";
 import { useLargeurs } from "./largeurs";
 import { Poignee } from "./Poignee";
-import { adresseExport, PAR_PAGE, parametresListe, Q_MAX } from "./recherche";
+import { adresseExport, avecFiltre, FILTRE_PREFIXE, filtresActifs, PAR_PAGE, parametresListe, Q_MAX, sansFiltres } from "./recherche";
 import type { PageListe, RechercheListe } from "./recherche";
 import "./liste.css";
 
@@ -28,6 +29,13 @@ export interface ColonneGrille<T> {
 
 export type ChangerRecherche = (changer: (ancienne: RechercheListe) => RechercheListe) => void;
 
+/** Un filtre de colonne : une liste fermée, choisie par l'écran ; le serveur la valide aussi. */
+export interface FiltreGrille {
+  cle: string;
+  titre: string;
+  options: OptionSelecteur[];
+}
+
 interface Props<T> {
   /** Le nom de la liste, lu par les lecteurs d'écran. */
   legende: string;
@@ -39,6 +47,8 @@ interface Props<T> {
   onRecherche: ChangerRecherche;
   /** Ce que la recherche parcourt (« Code ou intitulé »). */
   chercher?: string | undefined;
+  /** Les filtres de colonne : `filtre.<cle>=valeur` dans l'adresse, la demande et le classeur. */
+  filtres?: FiltreGrille[] | undefined;
   /** Une phrase et l'action suivante, quand la liste est vide sans qu'on ait rien cherché. */
   vide: string;
   /** Le chemin du classeur Excel ; absent : cette liste ne s'exporte pas. */
@@ -102,7 +112,7 @@ function Boite({ largeur, entier = false, children }: { largeur: number | undefi
  * La liste de l’UGP : pages de 50, recherche et tri faits par le serveur (plan, §8.1) ; largeur des
  * colonnes réglable et mémorisée ; une carte par ligne sur un téléphone.
  */
-export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, onRecherche, chercher, vide, exportation, actions, rendu }: Props<T>) {
+export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, onRecherche, chercher, filtres = [], vide, exportation, actions, rendu }: Props<T>) {
   const { t } = useTranslation();
   const { largeurs, regler, retablir } = useLargeurs(chemin.split("?")[0] ?? chemin);
   const reglee = colonnes.some((c) => largeurs[c.cle] !== undefined);
@@ -147,6 +157,20 @@ export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, o
     <div className="liste">
       <div className="liste__outils">
         {chercher !== undefined && <Chercher etiquette={chercher} valeur={recherche.q ?? ""} onChange={poserQ} />}
+        {filtres.map((filtre) => (
+          <Selecteur
+            key={filtre.cle}
+            etiquette={filtre.titre}
+            valeur={recherche[`${FILTRE_PREFIXE}${filtre.cle}`] ?? ""}
+            options={[{ valeur: "", libelle: t("liste.tous") }, ...filtre.options]}
+            onChange={(valeur) => onRecherche((r) => avecFiltre(r, filtre.cle, valeur))}
+          />
+        ))}
+        {filtres.length > 0 && filtresActifs(recherche).length > 0 && (
+          <Bouton variante="discret" onClick={() => onRecherche(sansFiltres)}>
+            {t("liste.effacer_filtres")}
+          </Bouton>
+        )}
         {triables.length > 0 && (
           // Sur un téléphone les en-têtes disparaissent : c'est le seul moyen de trier.
           <div className={rendu ? undefined : "liste__tri-telephone"}>
@@ -189,10 +213,17 @@ export function Grille<T>({ legende, chemin, colonnes, identifiant, recherche, o
         <Squelette />
       ) : data.total === 0 ? (
         <div className="empty">
-          <p role="status">{recherche.q ? t("liste.rien_trouve", { q: recherche.q }) : vide}</p>
+          <p role="status">
+            {recherche.q ? t("liste.rien_trouve", { q: recherche.q }) : filtresActifs(recherche).length > 0 ? t("liste.rien_filtre") : vide}
+          </p>
           {recherche.q && (
             <Bouton variante="secondaire" onClick={() => poserQ("")}>
               {t("liste.effacer_recherche")}
+            </Bouton>
+          )}
+          {filtresActifs(recherche).length > 0 && (
+            <Bouton variante="secondaire" onClick={() => onRecherche(sansFiltres)}>
+              {t("liste.effacer_filtres")}
             </Bouton>
           )}
         </div>

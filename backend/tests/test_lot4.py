@@ -119,10 +119,10 @@ def test_la_creation_rejouee_ne_fait_pas_de_doublon(connecter):
 
 def test_versement_prevu_puis_recu_une_seule_fois(connecter):
     c = connecter("gestion")
-    corps = {"id": str(uuid.uuid4()), "date_prevue": "2027-02-01", "montant_prevu": "400.00"}
+    corps = {"id": str(uuid.uuid4()), "date_prevue": "2026-02-01", "montant_prevu": "400.00"}
     versement = c.post(f"/api/dons/{DON_A}/versements", corps, format="json").data
     assert versement["numero"] == 2  # le jeu de test a déjà un versement reçu
-    reception = {"date_recue": "2027-02-03", "montant_recu": "400.00", "reference": "VIR-1"}
+    reception = {"date_recue": "2026-02-03", "montant_recu": "400.00", "reference": "VIR-1"}
     r = c.post(f"/api/versements/{versement['id']}/reception", reception, format="json")
     assert (r.status_code, r.data["montant_recu"]) == (200, "400.00")
     r = c.post(f"/api/versements/{versement['id']}/reception", reception, format="json")
@@ -160,3 +160,75 @@ def test_donateur_cree_et_modifie_par_le_gestionnaire(connecter):
     assert connecter("focal.sante").post("/api/donateurs", corps | {"id": str(uuid.uuid4()), "code": "X"},
                                         format="json").status_code == 403
 
+
+
+def test_devises_et_leurs_decimales(connecter):
+    lignes = connecter("focal.sante").get("/api/devises").data["lignes"]
+    assert {d["code"]: d["decimales"] for d in lignes}["DJF"] == 0
+
+
+def test_un_don_porte_le_nom_de_son_donateur(connecter):
+    c = connecter("gestion")
+    nom = c.get("/api/donateurs").data["lignes"][0]["nom"]
+    assert c.get("/api/dons").data["lignes"][0]["donateur_nom"] == nom
+    assert c.get(f"/api/dons/{DON_A}").data["donateur_nom"] == nom
+
+
+def test_les_donateurs_inactifs_ne_se_proposent_plus(connecter):
+    c = connecter("gestion")
+    assert c.get("/api/donateurs", {"actif": "1"}).data["total"] == 1
+    c.patch(f"/api/donateurs/{DONATEUR}", {"actif": False}, format="json")
+    assert c.get("/api/donateurs", {"actif": "1"}).data["total"] == 0
+    assert c.get("/api/donateurs").data["total"] == 1
+
+
+def test_repartition_complete_pour_la_centrale_et_sa_part_pour_un_ministere(connecter):
+    gestion = connecter("gestion")
+    centrale = gestion.get(f"/api/dons/{DON_A}/allocations").data
+    vue = gestion.get(f"/api/dons/{DON_A}").data
+    assert sum(float(x["montant_alloue"]) for x in centrale["lignes"]) == float(vue["alloue"]) > 0
+    sante = connecter("focal.sante")
+    part = sante.get(f"/api/dons/{DON_A}/allocations").data
+    assert part["total"] >= 1
+    assert len({x["entite_nom"] for x in part["lignes"]}) == 1
+    alloue = sante.get(f"/api/dons/{DON_A}").data["alloue"]
+    assert sum(float(x["montant_alloue"]) for x in part["lignes"]) == float(alloue)
+    assert sante.get(f"/api/dons/{DON_B}/allocations").status_code == 404
+    assert connecter("gestion.b").get(f"/api/dons/{DON_A}/allocations").status_code == 404
+
+
+def test_un_double_envoi_ne_corrige_pas_deux_fois(connecter):
+    c = connecter("gestion")
+    versement = c.get(f"/api/dons/{DON_A}/versements").data[0]
+    corps = {"id": str(uuid.uuid4()), "montant": "100.00", "motif": "Erreur de saisie"}
+    adresse = f"/api/versements/{versement['id']}/regularisation"
+    assert c.post(adresse, corps, format="json").status_code == 201
+    r = c.post(adresse, corps, format="json")
+    assert (r.status_code, r.data["code"]) == (409, "DEJA_EXISTANT")
+    assert len(c.get(f"/api/dons/{DON_A}/versements").data) == 2
+
+
+def test_les_ex_aequo_ne_se_perdent_pas_entre_deux_pages(connecter):
+    c = connecter("gestion")
+    en_proprietaire("""INSERT INTO donateur(org_id, code, nom, type)
+        SELECT %s, 'T' || n, 'Même nom', 'ong' FROM generate_series(1, 60) n""", [ORG_A])
+    pages = [c.get("/api/donateurs", {"tri": "type", "page": n}).data["lignes"] for n in (1, 2)]
+    assert len({d["id"] for page in pages for d in page}) == 61
+
+
+def test_une_fin_avant_le_debut_se_dit_sur_le_champ(connecter):
+    c = connecter("gestion")
+    r = c.post("/api/dons", corps_don(date_fin="2026-01-01"), format="json")
+    assert (r.status_code, r.data["champ"]) == (422, "date_fin")
+    assert r.data["message"] == "La fin précède le début du don."
+    don = c.post("/api/dons", corps_don(), format="json").data
+    r = c.patch(f"/api/dons/{don['id']}", {"date_fin": "2026-01-01"}, format="json")
+    assert (r.status_code, r.data["champ"]) == (422, "date_fin")
+
+
+def test_un_champ_refuse_dit_pourquoi_en_francais(connecter):
+    c = connecter("gestion")
+    r = c.post("/api/dons", corps_don(devise="DJF", montant_initial="1000.50"), format="json")
+    assert r.data["message"] == "Pas de décimale pour cette devise."
+    r = c.post("/api/dons", corps_don(intitule=""), format="json")
+    assert (r.data["champ"], "vide" in r.data["message"]) == ("intitule", True), r.data

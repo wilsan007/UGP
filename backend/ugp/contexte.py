@@ -15,6 +15,21 @@ def ouvrir(utilisateur_id, ip=""):
         return c.fetchone()[0]
 
 
+def verrouiller_ecriture():
+    """Une écriture à la fois par organisation, jusqu'à la fin de la transaction (plan, §6.4)."""
+    with connection.cursor() as c:
+        c.execute("SELECT verrou_ecriture()")
+
+
+def verrou_differe(vue):
+    """Marque une vue qui a un travail long à faire AVANT d'écrire : elle appelle `verrouiller_ecriture` elle-même.
+
+    À poser au-dessus de `@api_view` : le middleware lit la marque sur la vue déclarée dans urls.py.
+    """
+    vue.verrou_differe = True
+    return vue
+
+
 class ContexteMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -25,10 +40,13 @@ class ContexteMiddleware:
             return self.get_response(request)  # connexion, santé : aucune donnée métier accessible
         with transaction.atomic():
             request.contexte_ouvert = ouvrir(request.user.pk, adresse_ip(request))
-            if request.contexte_ouvert and request.method not in ("GET", "HEAD", "OPTIONS"):
-                with connection.cursor() as c:
-                    c.execute("SELECT verrou_ecriture()")  # une écriture à la fois par organisation
             reponse = self.get_response(request)
             if reponse.status_code >= 400:
                 transaction.set_rollback(True)  # une requête refusée n'écrit rien, même à moitié
             return reponse
+
+    def process_view(self, request, vue, args, kwargs):
+        """Appelé juste avant la vue, dans la transaction ouverte par `__call__`."""
+        if (request.contexte_ouvert and request.method not in ("GET", "HEAD", "OPTIONS")
+                and not getattr(vue, "verrou_differe", False)):
+            verrouiller_ecriture()

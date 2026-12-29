@@ -6,6 +6,7 @@ Un mot de passe provisoire est affiché une seule fois ; aucune trace n'en est j
 import logging
 import secrets
 
+from django.core.cache import cache
 from django.db import connection
 from django.shortcuts import get_object_or_404
 from django_otp.plugins.otp_static.models import StaticDevice
@@ -14,7 +15,8 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from ..acces import roles
+from .. import audit as journal_lisible
+from ..acces import ParCompte, roles
 from ..liste import lister
 from ..models import CircuitEtape, Entite, JournalAudit, Utilisateur, UtilisateurVue
 
@@ -33,9 +35,21 @@ def entite_valide(valeur):
 
 
 class UtilisateurLecture(serializers.ModelSerializer):
+    entite_nom = serializers.SerializerMethodField()
+
     class Meta:
         model = UtilisateurVue
-        fields = ["id", "courriel", "nom_complet", "fonction", "entite_id", "role", "is_active", "last_login"]
+        fields = ["id", "courriel", "nom_complet", "fonction", "entite_id", "entite_nom", "role", "is_active",
+                  "last_login"]
+
+    def get_entite_nom(self, u):
+        noms = self.context.get("entites") or _entites([u])
+        return noms.get(u.entite_id, "")
+
+
+def _entites(comptes):
+    """{entité: nom}, lu en une fois pour toute la page."""
+    return dict(Entite.objects.filter(pk__in={u.entite_id for u in comptes}).values_list("pk", "nom"))
 
 
 class UtilisateurSaisie(serializers.ModelSerializer):
@@ -43,7 +57,7 @@ class UtilisateurSaisie(serializers.ModelSerializer):
     courriel = serializers.CharField(max_length=254)  # pas de validateur d'unicité : 409 vient de la base
     role = serializers.ChoiceField(choices=ROLES)
     nom_complet = serializers.CharField(max_length=200)
-    fonction = serializers.CharField(max_length=200, allow_blank=True)
+    fonction = serializers.CharField(max_length=200, allow_blank=True, default="")
 
     class Meta:
         model = Utilisateur
@@ -81,7 +95,8 @@ def utilisateurs(request):
     if request.method == "GET":
         tris = {"courriel": "courriel", "nom": "nom_complet", "role": "role", "entite": "entite_id"}
         return Response(lister(request, UtilisateurVue.objects.all(), UtilisateurLecture, tris,
-                               ("courriel", "nom_complet", "fonction")))
+                               ("courriel", "nom_complet", "fonction"),
+                               contexte=lambda lignes: {"entites": _entites(lignes)}))
     saisie = UtilisateurSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     donnees = saisie.validated_data
@@ -127,6 +142,16 @@ def reinitialisation(request, id):
     return Response({"mot_de_passe_provisoire": mdp})
 
 
+@api_view(["POST"])
+@permission_classes([ADMIN])
+def deblocage(request, id):
+    """Vide le compteur des tentatives de connexion d'un compte (plan, lot 2). Le mot de passe ne change pas."""
+    cible = get_object_or_404(UtilisateurVue, pk=id)
+    cache.delete(ParCompte.cle(cible.courriel))
+    journal.info("compte %s débloqué par %s", cible.pk, request.user.pk)
+    return Response(status=204)
+
+
 class CircuitLecture(serializers.ModelSerializer):
     class Meta:
         model = CircuitEtape
@@ -167,10 +192,13 @@ def circuit(request):
     return Response(CircuitLecture(CircuitEtape.objects.get(pk=saisie.validated_data["id"])).data, 201)
 
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "DELETE"])
 @permission_classes([ADMIN])
 def circuit_etape(request, id):
     etape = get_object_or_404(CircuitEtape, pk=id)  # RLS : seule son organisation est visible
+    if request.method == "DELETE":
+        etape.delete()  # les demandes en cours gardent leur copie ; DERNIERE_ETAPE : la base tranche
+        return Response(status=204)
     saisie = CircuitModification(data=request.data, partial=True)
     saisie.is_valid(raise_exception=True)
     champs = list(saisie.validated_data)
@@ -182,16 +210,39 @@ def circuit_etape(request, id):
 
 
 class AuditLecture(serializers.ModelSerializer):
+    acteur = serializers.SerializerMethodField()  # vide : écrit par une commande, sans compte connecté
+    objet = serializers.SerializerMethodField()
+    changements = serializers.SerializerMethodField()
+
     class Meta:
         model = JournalAudit
-        fields = ["id", "survenu_le", "acteur_id", "adresse_ip", "action", "table_nom", "objet_id"]
+        fields = ["id", "survenu_le", "acteur_id", "acteur", "adresse_ip", "action", "table_nom", "objet_id",
+                  "objet", "changements"]
+
+    def get_acteur(self, ligne):
+        return self.context["noms"].get(str(ligne.acteur_id))
+
+    def get_objet(self, ligne):
+        return journal_lisible.objet(ligne)
+
+    def get_changements(self, ligne):
+        noms = self.context["noms"]
+        return [{"champ": champ, "avant": avant, "apres": apres, "avant_nom": noms.get(str(avant)),
+                 "apres_nom": noms.get(str(apres))}
+                for champ, avant, apres in journal_lisible.changements(ligne)]
 
 
 @api_view(["GET"])
 @permission_classes([AUDIT])
 def audit(request):
+    """Filtres : ?table=projet, ?objet=<uuid> (l'histoire d'un objet), ?acteur=<uuid>."""
+    requete = JournalAudit.objects.all()
+    for parametre, champ in (("table", "table_nom"), ("objet", "objet_id"), ("acteur", "acteur_id")):
+        if request.query_params.get(parametre):
+            requete = requete.filter(**{champ: request.query_params[parametre]})
     tris = {"recent": "-id", "ancien": "id"}
-    return Response(lister(request, JournalAudit.objects.all(), AuditLecture, tris))
+    return Response(lister(request, requete, AuditLecture, tris,
+                           contexte=lambda lignes: {"noms": journal_lisible.noms(lignes)}))
 
 
 @api_view(["GET"])

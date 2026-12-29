@@ -1,4 +1,5 @@
 import { Link, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Formulaire } from "../../shared/formulaire/Formulaire";
@@ -10,6 +11,7 @@ import type { RechercheListe } from "../../shared/liste/recherche";
 import { useChangerRecherche } from "../../shared/liste/useRechercheListe";
 import { aRole } from "../../shared/session/droits";
 import { useMoi } from "../../shared/session/moi";
+import { ImportTableur } from "../../shared/tableur/ImportTableur";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import { PageEntete } from "../../shared/ui/PageEntete";
@@ -28,6 +30,7 @@ export function Donateurs() {
   const ecrit = !!moi && moi.centrale && aRole(moi, "administrateur", "gestionnaire");
   const { zone, ...saisie } = useSaisie<{ donateur?: Donateur }>();
   const donateur = saisie.ouverte?.donateur;
+  const [importe, definirImporte] = useState(false);
   const type = (valeur: string) => t(`donateur.type_${valeur}`);
   const champs: ChampSaisie[] = [
     { nom: "code", etiquette: t("donateur.code"), genre: "texte", obligatoire: true, maximum: 30 },
@@ -57,8 +60,16 @@ export function Donateurs() {
         {t("don.retour")}
       </Link>
       <PageEntete titre={t("donateur.titre")}>
-        {ecrit && <Bouton onClick={() => saisie.ouvrir({})}>{t("donateur.nouveau")}</Bouton>}
+        {ecrit && (
+          <div className="page-tools">
+            <Bouton variante="secondaire" aria-expanded={importe} onClick={() => definirImporte(true)}>
+              {t("import.bouton")}
+            </Bouton>
+            <Bouton onClick={() => saisie.ouvrir({})}>{t("donateur.nouveau")}</Bouton>
+          </div>
+        )}
       </PageEntete>
+      {importe && <ImportTableur genre="donateurs" onFermer={() => definirImporte(false)} />}
       <div ref={zone} tabIndex={-1} className="detail__zone">
         {saisie.fait && <Message variante="succes">{saisie.fait}</Message>}
         {saisie.ouverte && (
@@ -84,6 +95,17 @@ export function Donateurs() {
           recherche={recherche}
           onRecherche={useChangerRecherche()}
           chercher={t("donateur.chercher")}
+          filtres={[
+            { cle: "type", titre: t("donateur.type"), options: TYPES.map((valeur) => ({ valeur, libelle: type(valeur) })) },
+            {
+              cle: "actif",
+              titre: t("donateur.actif"),
+              options: [
+                { valeur: "true", libelle: t("liste.oui") },
+                { valeur: "false", libelle: t("liste.non") },
+              ],
+            },
+          ]}
           vide={ecrit ? t("donateur.vide_gestion") : t("donateur.vide")}
           actions={
             ecrit

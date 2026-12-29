@@ -5,13 +5,30 @@ from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 
 from ..acces import SessionComplete
+from ..dates import aujourdhui
 from ..erreurs import reponse
 from ..export import classeur
-from ..models import ActiviteVue, Decaissement, DonVue, ProjetVue, Ptba
-from ..totaux import totaux
+from ..liste import filtrer_colonnes, rechercher
+from ..models import ActiviteVue, Decaissement, DonVue, Organisation, ProjetVue, Ptba
+from ..totaux import total_reference, totaux
+from .decaissements import RECHERCHE as RECHERCHE_DECAISSEMENTS
+from .decaissements import filtrer
+from .dons import FILTRES_DONS
+from .dons import RECHERCHE as RECHERCHE_DONS
+from .projets import FILTRES_PROJETS
+from .projets import RECHERCHE as RECHERCHE_PROJETS
+from .ptba import etat_activite
 
 ENTETES_PTBA = ["N°", "Activité", "Responsable", "Don", "Devise", "Trimestre début", "Trimestre fin",
-                "Budget prévu", "Engagé", "Décaissé", "Reste", "% dépensé", "% réalisé"]
+                "Budget prévu", "Engagé", "Décaissé", "Reste", "% dépensé", "% réalisé", "État"]
+ETATS_ACTIVITE = {"non_commence": "Non commencé", "en_cours": "En cours", "termine": "Terminé",
+                  "en_retard": "En retard"}
+# Les mêmes mots que l'écran (fr.json) : un fichier ne montre jamais un code de la base.
+ETATS = {"brouillon": "Brouillon", "actif": "Actif", "suspendu": "Suspendu", "clos": "Clos", "annule": "Annulé"}
+ETATS_DEC = {"brouillon": "Brouillon", "en_signature": "En signature", "signe": "Signée, à payer",
+             "paye": "Payée", "rejete": "Rejetée", "annule": "Annulée"}
+ETAPES = {"identification": "Identification", "financement": "Financement", "passation": "Passation des marchés",
+          "execution": "Exécution", "reception": "Réception", "cloture": "Clôture"}
 
 
 @api_view(["GET"])
@@ -20,43 +37,45 @@ def exports(request, liste):
     if liste == "ptba":
         return _ptba(request)
     if liste == "dons":
-        return _dons()
+        return _dons(request)
     if liste == "projets":
-        return _projets()
+        return _projets(request)
     if liste == "decaissements":
         return _decaissements(request)
     return reponse(404, "INTROUVABLE")
 
 
 ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "Engagé", "Payé", "Fin", "État"]
-ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué", "Payé", "Avancement (%)",
+ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
                    "Dépensé (%)"]
 ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date", "État"]
 
 
-def _dons():
+def _dons(request):
+    requete = rechercher(request, DonVue.objects.all(), RECHERCHE_DONS)
+    requete = filtrer_colonnes(request, requete, FILTRES_DONS)
     lignes = [[don.code, don.intitule, don.devise, don.montant, don.recu, don.alloue, don.engage, don.paye,
-               don.date_fin_courante, don.statut] for don in DonVue.objects.order_by("code")]
+               don.date_fin_courante, ETATS[don.statut]] for don in requete.order_by("code")]
     return classeur("Dons", ENTETES_DONS, lignes, "dons.xlsx")
 
 
-def _projets():
-    lignes = [[projet.code, projet.intitule, projet.etape, projet.statut, projet.alloue, projet.paye,
-               projet.taux_physique, projet.taux_financier] for projet in ProjetVue.objects.order_by("code")]
-    return classeur("Projets", ENTETES_PROJETS, lignes, "projets.xlsx")
+def _projets(request):
+    requete = rechercher(request, ProjetVue.objects.all(), RECHERCHE_PROJETS)
+    requete = filtrer_colonnes(request, requete, FILTRES_PROJETS)
+    devise = Organisation.objects.values_list("devise_reference", flat=True).first()  # les montants sont convertis
+    lignes = [[projet.code, projet.intitule, ETAPES[projet.etape], ETATS[projet.statut], projet.alloue, projet.paye,
+               projet.taux_physique, projet.taux_financier] for projet in requete.order_by("code")]
+    entetes = [entete.format(devise=devise) for entete in ENTETES_PROJETS]
+    return classeur("Projets", entetes, lignes, "projets.xlsx")
 
 
 def _decaissements(request):
-    """Mêmes filtres que l'écran : ?statut= et ?projet=."""
-    requete = Decaissement.objects.all()
-    if request.query_params.get("statut"):
-        requete = requete.filter(statut=request.query_params["statut"])
-    if request.query_params.get("projet"):
-        requete = requete.filter(projet_id=request.query_params["projet"])
+    """Mêmes filtres que l'écran : ?q=, ?statut=, ?projet= et ?a_signer=."""
+    requete = filtrer(request, rechercher(request, Decaissement.objects.all(), RECHERCHE_DECAISSEMENTS))
     dons = {don.id: don for don in DonVue.objects.all()}
     lignes = [[ligne.numero, ligne.objet, ligne.beneficiaire,
                dons[ligne.don_id].devise if ligne.don_id in dons else "", ligne.montant,
-               ligne.date_operation, ligne.statut]
+               ligne.date_operation, ETATS_DEC[ligne.statut]]
               for ligne in requete.order_by("-date_operation", "numero")]
     return classeur("Décaissements", ENTETES_DEC, lignes, "decaissements.xlsx")
 
@@ -64,12 +83,16 @@ def _decaissements(request):
 def _ptba(request):
     courant = get_object_or_404(Ptba, pk=request.query_params.get("ptba"))
     activites = list(ActiviteVue.objects.filter(ptba_id=courant.id).order_by("numero"))
-    lignes = [[a.numero, a.intitule, a.responsable, str(a.don_id), a.devise, a.trimestre_debut,
-               a.trimestre_fin, a.budget, a.engage, a.paye, a.reste, a.taux_depense, a.realise]
-              for a in activites]
-    for total in totaux(activites):  # une ligne de total par devise, jamais une somme de devises
-        lignes.append(["", "TOTAL", "", "", total["devise"], "", "", Decimal(total["budget"]),
+    codes, jour = dict(DonVue.objects.values_list("id", "code")), aujourdhui()
+    lignes = [[a.numero, a.intitule, a.responsable, codes.get(a.don_id, ""), a.devise, a.trimestre_debut,
+               a.trimestre_fin, a.budget, a.engage, a.paye, a.reste, a.taux_depense, a.realise,
+               ETATS_ACTIVITE[etat_activite(a, jour)]] for a in activites]
+    converti, _ = total_reference(activites, jour)
+    # une ligne de total par devise, jamais une somme de devises ; puis le total converti si les taux existent
+    for total in totaux(activites) + ([converti] if converti else []):
+        nom = "TOTAL CONVERTI" if total is converti else "TOTAL"
+        lignes.append(["", nom, "", "", total["devise"], "", "", Decimal(total["budget"]),
                        Decimal(total["engage"]), Decimal(total["paye"]), Decimal(total["reste"]),
                        Decimal(total["taux_execution"]) if total["taux_execution"] else None,
-                       Decimal(total["realise"]) if total["realise"] else None])
+                       Decimal(total["realise"]) if total["realise"] else None, ""])
     return classeur("PTBA", ENTETES_PTBA, lignes, f"ptba-{courant.annee}-v{courant.version}.xlsx")

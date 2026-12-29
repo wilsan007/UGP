@@ -143,8 +143,7 @@ def test_depense_de_la_version_1_visible_en_version_2_et_baisse_sous_l_engage_re
     assert activites[0]["engage"] == "100.00"  # la dépense suit la clé de l'activité
     assert sante.patch(f"/api/activites/{activites[0]['id']}", {"budget": "50.00"},
                        format="json").status_code == 200
-    assert sante.post(f"/api/ptba/{version_2}/soumission", {}, format="json").status_code == 200
-    r = decideur.post(f"/api/ptba/{version_2}/decision", {"statut": "approuve"}, format="json")
+    r = sante.post(f"/api/ptba/{version_2}/soumission", {}, format="json")
     assert (r.status_code, r.data["code"]) == (422, "PTBA_SOUS_ENGAGE")
 
 

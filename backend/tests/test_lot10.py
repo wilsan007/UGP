@@ -6,6 +6,8 @@ from io import BytesIO
 
 from openpyxl import load_workbook
 
+from .test_lot4 import ORG_A, corps_don, en_proprietaire
+
 DONATEUR = "00000000-0000-0000-0000-0000000000d0"
 
 
@@ -53,6 +55,34 @@ def test_le_rapport_imprime_porte_la_date_le_perimetre_et_la_date_des_taux(conne
     assert tableau["date_taux"] == date(2020, 1, 1)  # le dernier taux connu du jeu de test
     assert tableau["perimetre"] == "Tous les ministères"
     assert eau.get("/api/tableau-de-bord").data["perimetre"] == "Eau"
+
+
+def test_le_tableau_dit_les_taux_appliques_et_les_devises_sans_taux(connecter):
+    """D'où vient le total converti : le taux employé, avec sa date ; une devise sans taux est nommée."""
+    gestion = connecter("gestion")
+    tableau = gestion.get("/api/tableau-de-bord").data
+    assert tableau["taux"] == [{"devise": "USD", "taux": "177.721", "date_taux": date(2020, 1, 1)}]
+    assert tableau["devises_sans_taux"] == []
+
+    # Un don accordé en euros, sans taux : le total converti disparaît, et la devise est nommée.
+    don = gestion.post("/api/dons", corps_don(code="DON-EUR", devise="EUR", date_signature="2026-01-05"), format="json")
+    assert don.status_code == 201
+    en_proprietaire("""INSERT INTO document(org_id, don_id, type, nom, mime, taille, sha256, depose_par)
+        SELECT %s, %s, 'convention', 'convention.pdf', 'application/pdf', 1000, repeat('a', 64), id
+        FROM utilisateur WHERE courriel = 'gestion@test.dj'""", [ORG_A, don.data["id"]])
+    assert gestion.post(f"/api/dons/{don.data['id']}/etat", {"etat": "actif"}, format="json").status_code == 200
+    tableau = gestion.get("/api/tableau-de-bord").data
+    assert tableau["total_converti"] is None  # jamais un zéro
+    assert tableau["devises_sans_taux"] == ["EUR"]
+
+    # Le taux manquant est saisi : la devise sort de la liste, et le total revient.
+    taux = gestion.post("/api/taux", {"id": str(uuid.uuid4()), "devise": "EUR", "date_taux": "2026-01-02",
+                                      "taux": "655.957", "source": "Banque centrale (fictif)"}, format="json")
+    assert taux.status_code == 201
+    tableau = gestion.get("/api/tableau-de-bord").data
+    assert tableau["devises_sans_taux"] == []
+    assert [(t["devise"], t["taux"]) for t in tableau["taux"]] == [("EUR", "655.957"), ("USD", "177.721")]
+    assert tableau["total_converti"] is not None
 
 
 def test_export_des_dons_neutralise_les_formules(connecter):

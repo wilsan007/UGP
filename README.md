@@ -53,6 +53,29 @@ contournerait la RLS.
 
 `amorcer`, `donnees_demo` et `purger_fichiers` se lancent avec `UGP_ROLE=proprietaire`.
 
+## Import de listes (Excel/CSV)
+
+Les **dons**, les **projets** et les **donateurs** s'importent depuis un tableur (`.xlsx` ou `.csv`) par le
+bouton « Importer » de leur écran (gestionnaire ; administrateur aussi pour les donateurs). Le modèle à
+remplir se télécharge depuis l'écran : il donne les colonnes, un exemple, et une feuille « Notice » avec
+les valeurs acceptées. Le donateur, l'entité et le domaine se désignent par leur **code**.
+
+Deux temps, comme la reprise de TOMOTO :
+
+1. **Contrôler** lit le fichier et dit chaque refus (ligne, colonne, motif) **sans rien écrire** ;
+2. **Importer** n'est proposé que si aucune ligne n'est refusée ; le serveur refait le même contrôle.
+
+Une ligne refusée et **rien n'est importé**. Chaque ligne passe par le sérialiseur de la saisie
+(`DonSaisie`, `ProjetSaisie`, `DonateurSaisie`) puis par les déclencheurs : aucune règle n'est
+contournée. Un don importé est un **brouillon** : son activation suit le chemin habituel (convention
+jointe). 2 000 lignes au plus, 10 Mo au plus.
+
+| Adresse | Rôle |
+|---|---|
+| `GET /api/imports/<donateurs\|dons\|projets>/modele.xlsx` | le modèle à remplir |
+| `POST /api/imports/<genre>?controler=1` | le rapport de contrôle, sans écriture |
+| `POST /api/imports/<genre>` | l'import, tout ou rien (422 avec le rapport en cas de refus) |
+
 ## Base Supabase (distante)
 
 Le site peut tourner sur une base Supabase (PostgreSQL managé). Trois différences avec la base locale :

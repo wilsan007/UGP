@@ -130,7 +130,7 @@ def test_double_clic_sur_paye(dossier, connecter):
     corps = {"reference_paiement": "VIR-2026-009"}
     assert gestion.post(f"/api/decaissements/{identifiant}/paiement", corps, format="json").status_code == 200
     r = gestion.post(f"/api/decaissements/{identifiant}/paiement", corps, format="json")
-    assert r.status_code == 422
+    assert r.status_code == 409
     assert gestion.get(f"/api/decaissements/{identifiant}").data["statut"] == "paye"
 
 

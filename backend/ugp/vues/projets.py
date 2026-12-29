@@ -3,6 +3,9 @@
 Changer le ministère d'un projet demande une confirmation : la clé étrangère composite propage
 ensuite le nouveau ministère à tout ce qui dépend du projet (jalons, PTBA, décaissements, pièces).
 """
+from collections import defaultdict
+
+from django.db.models import F, Q, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
@@ -10,9 +13,10 @@ from rest_framework.response import Response
 
 from ..acces import SessionComplete, roles, selon_methode
 from ..erreurs import reponse as erreur
+from ..feu import charger
 from ..feu import feu as calculer_feu
 from ..liste import lister
-from ..models import Domaine, DonVue, Entite, Jalon, Projet, ProjetDon, ProjetVue
+from ..models import Decaissement, Domaine, DonVue, Entite, Jalon, Projet, ProjetDon, ProjetVue
 from ..montants import verifier_montant
 
 GESTION = roles("gestionnaire", centrale=True)
@@ -20,8 +24,12 @@ SAISIE = roles("gestionnaire", "responsable_entite", "point_focal")
 ROLES_SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 ETAPES = ["identification", "financement", "passation", "execution", "reception", "cloture"]
 STATUTS = ["actif", "suspendu", "clos", "annule"]
+FILTRES_PROJETS = {"etape": ("choix", "etape", ETAPES), "statut": ("choix", "statut", STATUTS)}
 TRIS = {"code": "code", "intitule": "intitule", "fin": "date_fin", "etape": "etape", "statut": "statut",
-        "avancement": "-taux_physique", "depense": "-taux_financier"}
+        "avancement": "-taux_physique",
+        # un projet sans financement connu passe après les autres, pas en tête
+        "depense": [F("taux_financier").desc(nulls_last=True)]}
+RECHERCHE = ("code", "intitule", "responsable")
 
 
 def entite_valide(valeur):
@@ -31,16 +39,58 @@ def entite_valide(valeur):
 
 
 class ProjetLecture(serializers.ModelSerializer):
+    entite_nom = serializers.SerializerMethodField()
+    domaine_nom = serializers.SerializerMethodField()
+    taux_manquant = serializers.SerializerMethodField()
     feu = serializers.SerializerMethodField()
 
     class Meta:
         model = ProjetVue
-        fields = ["id", "entite_id", "code", "intitule", "description", "domaine_id", "responsable",
-                  "date_debut", "date_fin", "etape", "statut", "alloue", "paye", "taux_financier",
-                  "taux_physique", "feu"]
+        fields = ["id", "entite_id", "entite_nom", "code", "intitule", "description", "domaine_id", "domaine_nom",
+                  "responsable", "date_debut", "date_fin", "etape", "statut", "alloue", "paye",
+                  "taux_financier", "taux_physique", "taux_manquant", "feu"]
+
+    def get_entite_nom(self, projet):
+        return self.context["entites"].get(projet.entite_id, "")
+
+    def get_domaine_nom(self, projet):
+        return self.context["domaines"].get(projet.domaine_id, "")
+
+    def get_taux_manquant(self, projet):
+        """`alloue` est vide dans deux cas : rien n'est réparti, ou un taux de change manque."""
+        return projet.alloue is None and projet.id in self.context["finances"]
 
     def get_feu(self, projet):
-        return calculer_feu(projet).en_json()
+        return calculer_feu(projet, donnees=self.context["donnees_feu"]).en_json()
+
+    def to_representation(self, projet):
+        rendu = super().to_representation(projet)
+        if "jalons" in self.context:
+            rendu["jalons"] = self.context["jalons"].get(projet.id, [])
+        return rendu
+
+
+def _contexte(projets, avec_jalons=False):
+    """Ce que chaque ligne lirait seule, lu en une fois pour la page."""
+    donnees = charger(projets)
+    contexte = {"donnees_feu": donnees, "finances": {a.projet_id for a in donnees["allocations"]},
+                "entites": dict(Entite.objects.values_list("id", "nom")),
+                "domaines": dict(Domaine.objects.values_list("id", "nom"))}
+    if avec_jalons:
+        contexte["jalons"] = defaultdict(list)
+        for jalon in Jalon.objects.filter(projet_id__in=[p.id for p in projets]).order_by("date_prevue", "id"):
+            contexte["jalons"][jalon.projet_id].append(JalonLecture(jalon).data)
+    return contexte
+
+
+def _lire(id):
+    vue = get_object_or_404(ProjetVue, pk=id)
+    return ProjetLecture(vue, context=_contexte([vue])).data
+
+
+def _verifier_dates(debut, fin):
+    if fin < debut:
+        raise serializers.ValidationError({"date_fin": ["La fin précède le début du projet."]})
 
 
 class ProjetSaisie(serializers.ModelSerializer):
@@ -99,24 +149,29 @@ class ProjetModification(serializers.ModelSerializer):
 @permission_classes([selon_methode(GESTION)])
 def projets(request):
     if request.method == "GET":
-        return Response(lister(request, ProjetVue.objects.all(), ProjetLecture, TRIS,
-                               ("code", "intitule", "responsable")))
+        requete = ProjetVue.objects.all()
+        if request.query_params.get("domaine"):
+            requete = requete.filter(domaine_id=request.query_params["domaine"])
+        return Response(lister(request, requete, ProjetLecture, TRIS, RECHERCHE,
+                               contexte=lambda lignes: _contexte(
+                                   lignes, request.query_params.get("jalons") == "1"),  # la frise
+                               filtres=FILTRES_PROJETS))
     saisie = ProjetSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
+    _verifier_dates(saisie.validated_data["date_debut"], saisie.validated_data["date_fin"])
     Projet(org_id=request.user.org_id, cree_par=request.user.pk, **saisie.validated_data).save(force_insert=True)
-    return Response(ProjetLecture(get_object_or_404(ProjetVue, pk=saisie.validated_data["id"])).data, 201)
+    return Response(_lire(saisie.validated_data["id"]), 201)
 
 
 @api_view(["GET", "PATCH"])
 @permission_classes([selon_methode(GESTION)])
 def projet(request, id):
-    vue = get_object_or_404(ProjetVue, pk=id)
     if request.method == "GET":
-        return Response(ProjetLecture(vue).data)
+        return Response(_lire(id))
+    cible = get_object_or_404(Projet, pk=id)
     saisie = ProjetModification(data=request.data, partial=True)
     saisie.is_valid(raise_exception=True)
     donnees = dict(saisie.validated_data)
-    cible = Projet.objects.get(pk=vue.pk)
     if "entite_id" in donnees and donnees["entite_id"] != cible.entite_id and not request.data.get("confirmer"):
         ancienne, nouvelle = Entite.objects.get(pk=cible.entite_id), Entite.objects.get(pk=donnees["entite_id"])
         return Response({"code": "CONFIRMATION_REQUISE", "champ": "entite_id",
@@ -124,9 +179,10 @@ def projet(request, id):
     champs = list(donnees)
     for champ in champs:
         setattr(cible, champ, donnees[champ])
+    _verifier_dates(cible.date_debut, cible.date_fin)
     if champs:
         cible.save(update_fields=champs)  # la clé étrangère composite propage le ministère à tout le projet
-    return Response(ProjetLecture(ProjetVue.objects.get(pk=id)).data)
+    return Response(_lire(id))
 
 
 class AllocationLecture(serializers.ModelSerializer):
@@ -149,9 +205,21 @@ class AllocationModification(serializers.Serializer):
     montant_alloue = serializers.DecimalField(max_digits=20, decimal_places=2, coerce_to_string=True)
 
 
-def _ligne_allocation(allocation, don):
-    return dict(AllocationLecture(allocation).data) | {"don_code": don.code if don else None,
-                                                       "devise": don.devise if don else None}
+def _lignes_allocations(allocations):
+    """Chaque financement avec son don et ce qui en est déjà dépensé sur ce projet, dans la devise du don."""
+    dons = DonVue.objects.in_bulk([a.don_id for a in allocations])
+    sommes = Decaissement.objects.filter(projet_id__in={a.projet_id for a in allocations}).values(
+        "projet_id", "don_id").annotate(
+        engage=Sum("montant", filter=Q(statut__in=["en_signature", "signe"])),
+        paye=Sum("montant", filter=Q(statut="paye")))
+    depenses = {(ligne["projet_id"], ligne["don_id"]): ligne for ligne in sommes}
+    lignes = []
+    for a in allocations:
+        don, depense = dons[a.don_id], depenses.get((a.projet_id, a.don_id), {})
+        lignes.append(dict(AllocationLecture(a).data) | {
+            "don_code": don.code, "don_intitule": don.intitule, "don_statut": don.statut, "devise": don.devise,
+            "engage": f"{depense.get('engage') or 0:.2f}", "paye": f"{depense.get('paye') or 0:.2f}"})
+    return sorted(lignes, key=lambda ligne: ligne["don_code"])
 
 
 @api_view(["GET", "POST"])
@@ -159,11 +227,7 @@ def _ligne_allocation(allocation, don):
 def projet_allocations(request, id):
     projet = get_object_or_404(Projet, pk=id)
     if request.method == "GET":
-        cache, lignes = {}, []
-        for allocation in ProjetDon.objects.filter(projet_id=projet.id).order_by("id"):
-            if allocation.don_id not in cache:
-                cache[allocation.don_id] = DonVue.objects.filter(pk=allocation.don_id).first()
-            lignes.append(_ligne_allocation(allocation, cache[allocation.don_id]))
+        lignes = _lignes_allocations(list(ProjetDon.objects.filter(projet_id=projet.id)))
         return Response({"lignes": lignes, "total": len(lignes)})
     saisie = AllocationSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
@@ -171,10 +235,12 @@ def projet_allocations(request, id):
     if vue is None:
         raise serializers.ValidationError({"don_id": ["Don inconnu."]})
     verifier_montant(saisie.validated_data["montant_alloue"], vue.devise, "montant_alloue", strict=False)
+    if ProjetDon.objects.filter(projet_id=projet.id, don_id=vue.id).exclude(pk=saisie.validated_data["id"]).exists():
+        raise serializers.ValidationError({"don_id": ["Ce don finance déjà le projet : modifiez sa part."]})
     allocation = ProjetDon(org_id=projet.org_id, entite_id=projet.entite_id, projet_id=projet.id,
                            **saisie.validated_data)
     allocation.save(force_insert=True)
-    return Response(_ligne_allocation(allocation, vue), 201)
+    return Response(_lignes_allocations([allocation])[0], 201)
 
 
 @api_view(["PATCH"])
@@ -187,7 +253,7 @@ def allocation(request, id):
     verifier_montant(saisie.validated_data["montant_alloue"], vue.devise, "montant_alloue", strict=False)
     cible.montant_alloue = saisie.validated_data["montant_alloue"]  # 0 = allocation retirée
     cible.save(update_fields=["montant_alloue"])
-    return Response(_ligne_allocation(cible, vue))
+    return Response(_lignes_allocations([cible])[0])
 
 
 class JalonLecture(serializers.ModelSerializer):

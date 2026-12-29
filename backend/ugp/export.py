@@ -3,6 +3,7 @@ from io import BytesIO
 
 from django.http import HttpResponse
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 MAX_LIGNES = 5000
 DANGEREUX = ("=", "+", "-", "@", "\t", "\r")
@@ -13,9 +14,10 @@ def neutraliser(valeur):
 
     Sinon Excel exécuterait une formule saisie par quelqu'un d'autre. Un nombre reste un nombre.
     """
-    if isinstance(valeur, str) and valeur.startswith(DANGEREUX):
-        return "'" + valeur
-    return valeur
+    if not isinstance(valeur, str):
+        return valeur
+    valeur = ILLEGAL_CHARACTERS_RE.sub("", valeur)  # un fichier Excel ne peut pas les contenir
+    return "'" + valeur if valeur.startswith(DANGEREUX) else valeur
 
 
 def classeur(nom_feuille, entetes, lignes, nom_fichier):
@@ -26,6 +28,9 @@ def classeur(nom_feuille, entetes, lignes, nom_fichier):
     feuille.append([neutraliser(valeur) for valeur in entetes])
     for ligne in lignes[:MAX_LIGNES]:
         feuille.append([neutraliser(valeur) for valeur in ligne])
+    if len(lignes) > MAX_LIGNES:  # une liste coupée sans le dire ferait croire à un total complet
+        feuille.append([f"Export limité à {MAX_LIGNES} ligne{'s' if MAX_LIGNES > 1 else ''} sur {len(lignes)} : "
+                        "affinez la recherche."])
     flux = BytesIO()
     classeur_xlsx.save(flux)
     reponse = HttpResponse(flux.getvalue(),

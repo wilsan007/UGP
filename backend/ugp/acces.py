@@ -68,6 +68,9 @@ class ParIP(AnonRateThrottle):
 class ParCompte(SimpleRateThrottle):
     scope = "connexion_compte"
 
+    @staticmethod
+    def cle(courriel):
+        return f"connexion:{courriel.strip().lower()[:254].encode().hex()}"[:240]
+
     def get_cache_key(self, request, view):
-        courriel = str(request.data.get("courriel", "")).strip().lower()[:254]
-        return f"connexion:{courriel.encode().hex()}"[:240]
+        return self.cle(str(request.data.get("courriel", "")))

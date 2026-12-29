@@ -2,12 +2,19 @@
 import uuid
 from datetime import date, timedelta
 
+import pytest
 from django.core.management import call_command
 
 from tests.test_lot6 import AN, P_SANTE, ptba_approuve
 from ugp.feu import trimestre_attendu
 
 DON_A = "00000000-0000-0000-0000-0000000000d1"
+
+
+@pytest.fixture(autouse=True)
+def fin_d_annee(monkeypatch):
+    """Ces tests saisissent les 2ᵉ et 3ᵉ trimestres : en janvier, ils n'ont pas encore commencé."""
+    monkeypatch.setattr("ugp.vues.rapports.aujourdhui", lambda: date(AN, 12, 31))
 
 
 def activites(sante, decideur):

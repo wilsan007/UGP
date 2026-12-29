@@ -49,3 +49,19 @@ describe("le contrôle d'un fichier joint avant l'envoi", () => {
     expect(await controler(fichier(PDF, "sans-extension"))).toBe("type");
   });
 });
+
+describe("le contrôle d'un tableur d'import", () => {
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  it("accepte un XLSX et un CSV, refuse le reste", async () => {
+    expect(await controler(fichier(ZIP, "liste.xlsx", XLSX), "tableur")).toBeNull();
+    expect(await controler(fichier("Code;Nom\nBM;Banque", "liste.csv", "text/csv"), "tableur")).toBeNull();
+    expect(await controler(fichier(PDF, "liste.pdf", "application/pdf"), "tableur")).toBe("type");
+    expect(await controler(fichier(PDF, "liste.xlsx", XLSX), "tableur")).toBe("contenu");
+    expect(await controler(fichier("", "liste.csv", "text/csv"), "tableur")).toBe("vide");
+  });
+
+  it("reconnaît le CSV sur son extension quand le navigateur ne donne pas de type", async () => {
+    expect(await controler(fichier("a;b", "liste.csv"), "tableur")).toBeNull();
+  });
+});

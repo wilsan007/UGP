@@ -303,7 +303,14 @@ La fonction `controler_decaissement(id)` rend cette liste. L'écran l'affiche ; 
 | `PIECES` | Y a-t-il une facture, une preuve ou un procès-verbal ? | non |
 | `RAPPORT_EN_RETARD` | La mise à jour du dernier trimestre est-elle validée (30 jours de délai) ? | **oui** |
 
-Une activité non prévue au PTBA n'a **pas** de dérogation : il faut réviser le PTBA. Une dérogation vaut pour un contrôle, un décaissement et un montant : augmenter le montant l'annule.
+Une activité non prévue au PTBA n'a **pas** de dérogation : il faut réviser le PTBA. Une dérogation vaut pour un contrôle, un décaissement, un montant, un bénéficiaire et un objet : augmenter le montant, ou changer le bénéficiaire ou l'objet, exige un nouvel accord.
+
+Règles tranchées après les écrans (migration `0006_regles_decidees`) :
+- **PTBA** : un budget sous l'engagé est refusé dès la soumission, et de nouveau à l'approbation.
+- **Projet clos ou annulé** : plus aucune répartition (ni hausse), jalon, PTBA ou mise à jour trimestrielle. Restent possibles la baisse d'une part, qui rend l'argent au don, et le rejet de ce qui attendait une décision.
+- **Double paiement** : 409, comme tout état dépassé.
+- **Date d'opération d'un décaissement** : jamais après aujourd'hui (heure de Djibouti), à la création comme à la correction.
+- **Écran Administration** : l'administrateur a tout, le décideur lit l'audit.
 
 ### 7.3 Signature
 
