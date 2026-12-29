@@ -1,0 +1,89 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { appeler } from "../../shared/api/client";
+import type { EtatProjet, Etape, Projet } from "../projets/donnees";
+
+/** Ce que rend `GET /api/tableau-de-bord` (backend/ugp/vues/tableau.py). Les montants sont des chaînes exactes. */
+export interface Chiffres {
+  devise: string;
+  accorde: string;
+  recu: string;
+  depense: string;
+  reste_a_recevoir: string;
+}
+
+export interface LigneProjet {
+  id: string;
+  code: string;
+  intitule: string;
+  entite: string;
+  etape: Etape;
+  statut: EtatProjet;
+  taux_physique: string;
+  taux_financier: string | null;
+  taux_manquant: boolean;
+  feu: Projet["feu"];
+}
+
+export interface Part {
+  id: string;
+  nom: string;
+  devise: string;
+  /** Vide quand un taux manque. */
+  montant: string | null;
+}
+
+export interface Demande {
+  id: string;
+  numero: string;
+  objet: string;
+  montant: string;
+  devise: string;
+  date_operation: string;
+}
+
+export interface Saisie {
+  projet_id: string;
+  annee: number;
+  trimestre: number;
+}
+
+export interface Plan {
+  id: string;
+  projet_id: string;
+  annee: number;
+  version: number;
+  statut?: "brouillon" | "soumis" | "rejete";
+}
+
+export interface Tableau {
+  date: string;
+  date_taux: string | null;
+  perimetre: string;
+  devise_reference: string;
+  chiffres: Chiffres[];
+  total_converti: Chiffres | null;
+  projets: LigneProjet[];
+  repartitions: { donateurs: Part[]; ministeres: Part[]; domaines: Part[] };
+  ptba: {
+    execution: { devise: string; budget: string; paye: string; taux_execution: string | null; realise: string | null }[];
+    non_approuves: Required<Plan>[];
+  };
+  a_faire: {
+    signatures: Demande[];
+    paiements: Demande[];
+    derogations: Demande[];
+    demandes_a_finir: Demande[];
+    rapports_a_valider: Saisie[];
+    mises_a_jour: (Saisie & { statut: "brouillon" | "rejete" | null })[];
+    ptba_a_approuver: Plan[];
+    ptba_a_finir: Required<Plan>[];
+  };
+}
+
+/** La clé commence par « liste » : toute écriture réussie ailleurs périme ces chiffres. */
+export const useTableau = () =>
+  useQuery({
+    queryKey: ["liste", "/tableau-de-bord"],
+    queryFn: ({ signal }) => appeler<Tableau>("/tableau-de-bord", { signal }),
+  });

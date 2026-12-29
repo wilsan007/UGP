@@ -1,0 +1,107 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { afficherDate } from "../../shared/dates";
+import { Bouton } from "../../shared/ui/Bouton";
+import { Montant } from "../../shared/ui/Montant";
+import { useDevises } from "../dons/donnees";
+import type { Demande, Plan, Saisie, Tableau } from "./donnees";
+
+/** Au-delà, un groupe se déplie à la demande. */
+const VISIBLES = 5;
+
+/** Ce qui attend CE compte : chaque ligne mène à la page où le faire. */
+export function AFaire({ tableau }: { tableau: Tableau }) {
+  const { t, i18n } = useTranslation();
+  const { decimales } = useDevises();
+  const a = tableau.a_faire;
+  const projets = new Map(tableau.projets.map((p) => [p.id, p]));
+  const nomDuProjet = (id: string) => {
+    const p = projets.get(id);
+    return p ? `${p.code} — ${p.intitule}` : t("tableau.un_projet");
+  };
+
+  const demande = (d: Demande) => (
+    <li key={d.id}>
+      <Link to="/decaissements/$id" params={{ id: d.id }} className="detail__lien detail__lien--long">
+        {d.numero} — {d.objet}
+      </Link>
+      <span className="muted">
+        <Montant valeur={d.montant} decimales={decimales(d.devise)} devise={d.devise} /> · {afficherDate(d.date_operation, i18n.language)}
+      </span>
+    </li>
+  );
+  const saisie = (s: Saisie & { statut?: string | null }) => (
+    <li key={`${s.projet_id}-${s.annee}-${s.trimestre}`}>
+      <Link
+        to="/projets/$id/mise-a-jour"
+        params={{ id: s.projet_id }}
+        search={{ annee: s.annee, trimestre: s.trimestre }}
+        className="detail__lien detail__lien--long"
+      >
+        {nomDuProjet(s.projet_id)}
+      </Link>
+      <span className="muted">
+        {[t("maj.periode", { trimestre: s.trimestre, annee: s.annee }), s.statut ? t(`maj.etat_${s.statut}`) : ""].filter(Boolean).join(" · ")}
+      </span>
+    </li>
+  );
+  const plan = (p: Plan) => (
+    <li key={p.id}>
+      <Link to="/ptba" search={{ projet: p.projet_id, annee: p.annee, version: p.version }} className="detail__lien detail__lien--long">
+        {nomDuProjet(p.projet_id)}
+      </Link>
+      <span className="muted">
+        {[t("tableau.plan", { annee: p.annee, version: p.version }), p.statut ? t(`ptba.etat_${p.statut}`) : ""].filter(Boolean).join(" · ")}
+      </span>
+    </li>
+  );
+
+  const groupes: { cle: string; lignes: ReactNode[] }[] = [
+    { cle: "signatures", lignes: a.signatures.map(demande) },
+    { cle: "derogations", lignes: a.derogations.map(demande) },
+    { cle: "paiements", lignes: a.paiements.map(demande) },
+    { cle: "rapports_a_valider", lignes: a.rapports_a_valider.map(saisie) },
+    { cle: "ptba_a_approuver", lignes: a.ptba_a_approuver.map(plan) },
+    { cle: "mises_a_jour", lignes: a.mises_a_jour.map(saisie) },
+    { cle: "ptba_a_finir", lignes: a.ptba_a_finir.map(plan) },
+    { cle: "demandes_a_finir", lignes: a.demandes_a_finir.map(demande) },
+  ].filter((g) => g.lignes.length > 0);
+
+  return (
+    <section className="card detail__zone" aria-labelledby="a-faire">
+      <h2 id="a-faire" className="detail__titre">
+        {t("tableau.a_faire")}
+      </h2>
+      {groupes.length === 0 ? (
+        <p className="muted">{t("tableau.rien_a_faire")}</p>
+      ) : (
+        <div className="detail__cartes">
+          {groupes.map((g) => (
+            <Groupe key={g.cle} titre={t(`tableau.faire_${g.cle}`)} lignes={g.lignes} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Groupe({ titre, lignes }: { titre: string; lignes: ReactNode[] }) {
+  const { t } = useTranslation();
+  const [tout, definirTout] = useState(false);
+  return (
+    <div>
+      <h3 className="titre-section">
+        {titre} ({lignes.length})
+      </h3>
+      <ul className="tableau__liste">{tout ? lignes : lignes.slice(0, VISIBLES)}</ul>
+      {!tout && lignes.length > VISIBLES && (
+        <Bouton variante="discret" onClick={() => definirTout(true)}>
+          {t("tableau.tout_afficher", { nombre: lignes.length })}
+        </Bouton>
+      )}
+    </div>
+  );
+}

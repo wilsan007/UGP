@@ -1,0 +1,77 @@
+/* La grille des listes. Propriétés logiques uniquement. */
+.table-defilante {
+  overflow-x: auto;
+  /* Les textes « visually-hidden » sont en position absolue : sans ce repère, ils se placent par
+     rapport à la page et, hors du défilement du tableau, la font défiler sur un téléphone. */
+  position: relative;
+}
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-inline-size: 0;
+}
+.liste__outils,
+.liste__pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+.liste__tri {
+  min-inline-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Colonnes réglées : la table ne s'étire plus, chaque colonne a la largeur demandée. */
+.liste__table--reglee {
+  inline-size: auto;
+}
+.liste__table--reglee thead th {
+  white-space: normal;
+}
+.liste__boite {
+  overflow-wrap: anywhere;
+}
+.liste__poignee {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 0.5rem;
+  border-inline-end: 2px solid var(--line);
+  cursor: col-resize;
+  touch-action: none;
+}
+.liste__poignee:hover,
+.liste__poignee:focus-visible {
+  border-inline-end-color: var(--brand-fill);
+}
+.liste__outils {
+  align-items: end;
+}
+.liste__chercher {
+  flex: 1 1 14rem;
+  max-inline-size: 26rem;
+}
+.liste__tri-telephone {
+  display: none;
+}
+@container page (max-width: 760px) {
+  .liste__tri-telephone {
+    display: block;
+  }
+  /* La largeur réglée d'une colonne n'a plus de sens dans une carte. */
+  .liste__boite {
+    inline-size: auto !important;
+    min-inline-size: 0 !important;
+  }
+}
+/* Quand la devise passe sous le chiffre, les deux restent alignés à droite. */
+.table .num .montant {
+  justify-content: flex-end;
+}

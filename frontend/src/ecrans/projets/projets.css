@@ -1,0 +1,176 @@
+/* L'écran Projets : barres de la fiche et frise. Propriétés logiques uniquement. */
+.projet__barre .projet__jauge {
+  flex-basis: 100%;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--chart-soft);
+  overflow: hidden;
+}
+.projet__jauge > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--chart);
+}
+.projet__suivi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0;
+}
+.projet__suivi dt {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.projet__suivi dd {
+  margin: 0;
+}
+.projet__raisons {
+  margin-block: var(--s2) 0;
+  padding-inline-start: var(--s5);
+}
+.projet__texte {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+p.projet__texte {
+  margin-block: var(--s4) 0;
+  max-inline-size: 75ch;
+}
+
+.frise__legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin-block: var(--s4);
+  font-size: var(--t-sm);
+}
+.frise__legende > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.frise__projets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.frise__rang {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  gap: var(--s2) var(--s5);
+  align-items: center;
+}
+.frise__projets > .frise__rang {
+  padding-block: var(--s3);
+  border-block-start: 1px solid var(--line);
+}
+.frise__texte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  font-size: var(--t-sm);
+}
+.frise__piste {
+  position: relative;
+  min-block-size: var(--tap);
+}
+.frise__annees .frise__piste {
+  min-block-size: 1.5rem;
+}
+.frise__annee,
+.frise__graduation,
+.frise__aujourdhui,
+.frise__barre {
+  position: absolute;
+}
+.frise__annee {
+  color: var(--muted);
+  font-family: var(--font-data);
+  font-size: var(--t-xs);
+}
+.frise__graduation {
+  inset-block: 0;
+  border-inline-start: 1px solid var(--line);
+}
+.frise__barre {
+  inset-block: calc(50% - 7px) auto;
+  block-size: 14px;
+  min-inline-size: 4px;
+  border-radius: 999px;
+  background: var(--chart);
+}
+.frise__aujourdhui {
+  inset-block: 0;
+  border-inline-start: 2px dashed var(--ink);
+}
+.frise__trait {
+  display: inline-block;
+  block-size: 1em;
+  border-inline-start: 2px dashed var(--ink);
+  vertical-align: middle;
+}
+/* Trois formes, pas seulement trois couleurs. */
+.frise__jalon {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+  vertical-align: middle;
+}
+.frise__piste .frise__jalon {
+  position: absolute;
+  inset-block-start: calc(50% - 7px);
+  margin-inline-start: -7px;
+}
+.frise__jalon--fait {
+  border-radius: 999px;
+  background: var(--ink);
+}
+.frise__jalon--retard {
+  border-color: var(--card);
+  background: var(--crit);
+  transform: rotate(45deg);
+}
+.frise__jalon--a_venir {
+  border-radius: 999px;
+}
+@container page (max-width: 760px) {
+  .frise__rang {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* La mise à jour trimestrielle. */
+.maj__choix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s3);
+}
+.maj__cellule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  inline-size: 100%;
+}
+.maj__pourcent {
+  inline-size: 6.5rem;
+  min-block-size: var(--tap);
+  font-family: var(--font-data);
+  text-align: end;
+}
+.maj__commentaire {
+  min-inline-size: min(16rem, 100%);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  resize: vertical;
+  field-sizing: content;
+}
+@container page (max-width: 760px) {
+  .maj__table td[data-label] > .maj__cellule {
+    flex: 1 1 10rem;
+  }
+}

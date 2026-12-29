@@ -1,0 +1,104 @@
+/* Les gabarits de parité. Propriétés logiques uniquement. */
+
+/* --- États des champs (CHARTE_PARITE.md) --- */
+.gabarit__champ {
+  min-inline-size: 0;
+}
+.gabarit__champ[data-etat="grise"] .champ__saisie {
+  background: var(--sunken);
+  color: var(--muted);
+  border-style: dashed;
+}
+.gabarit__champ[data-etat="propose"] .champ__saisie {
+  border-inline-start-width: 3px;
+  border-inline-start-color: var(--brand);
+}
+.gabarit__champ[data-obligatoire] .champ__etiquette::after {
+  content: " *";
+}
+/* Le champ en cours de saisie se voit sans chercher. */
+.gabarit__champ:focus-within:not([data-etat="grise"]) .champ__saisie:focus {
+  background: var(--warn-bg);
+}
+.gabarit__options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* --- Fiche --- */
+.fiche__mode {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* --- Confirmation --- */
+.confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 2px solid var(--crit);
+  border-radius: var(--r2);
+  background: var(--card);
+}
+.confirmation__titre {
+  font-weight: 650;
+}
+
+/* --- Édition en deux temps --- */
+.edition__criteres {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+/* Le résultat n'est pas un contenant de plus : il prend toute la largeur. */
+.edition__plages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.edition__apercu {
+  overflow: auto;
+  max-block-size: 70vh;
+  padding: 0;
+}
+
+/* --- Assistant en étapes --- */
+.assistant__etapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assistant__etape {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.assistant__etape[aria-current="step"] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 650;
+}
+.assistant__etape[aria-disabled="true"] {
+  background: var(--sunken);
+  color: var(--muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.assistant__etat {
+  font-size: var(--t-xs);
+}

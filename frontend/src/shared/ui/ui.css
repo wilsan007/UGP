@@ -1,0 +1,244 @@
+/* Briques d'interface. Propriétés logiques uniquement (inline = sens de lecture, block = hauteur). */
+
+/* --- Bouton --- */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-block-size: var(--tap);
+  padding-inline: var(--s4);
+  border: 1px solid transparent;
+  border-radius: var(--r2);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--fast),
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+.bouton:disabled {
+  cursor: not-allowed;
+}
+.bouton--primaire {
+  background: var(--brand-fill);
+  color: var(--brand-ink);
+}
+.bouton--primaire:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+.bouton--secondaire {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.bouton--secondaire:hover:not(:disabled) {
+  background: var(--sunken);
+}
+.bouton--discret {
+  background: transparent;
+  color: var(--brand);
+}
+.bouton--discret:hover:not(:disabled) {
+  background: var(--brand-soft);
+}
+.bouton--danger {
+  background: var(--crit-soft);
+  color: var(--crit);
+  border-color: var(--crit);
+}
+.bouton--danger:hover:not(:disabled) {
+  background: var(--card);
+}
+.bouton__rotation,
+.chargement {
+  inline-size: 1em;
+  block-size: 1em;
+  border: 2px solid currentcolor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: rotation 700ms linear infinite;
+}
+.chargement {
+  display: inline-block;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  color: var(--brand-fill);
+}
+@keyframes rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Champ --- */
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.champ__etiquette {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.champ__saisie {
+  min-block-size: var(--tap);
+  padding-inline: var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.champ__saisie::placeholder {
+  color: var(--muted);
+}
+.champ__saisie:hover {
+  border-color: var(--muted);
+}
+.champ__saisie[aria-invalid="true"] {
+  border-color: var(--crit);
+}
+.champ__aide {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.champ__erreur {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--crit);
+}
+
+/* --- Message --- */
+.message {
+  scroll-margin-block: var(--s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border-inline-start: 4px solid var(--message-couleur);
+  border-radius: var(--r2);
+  background: var(--message-fond);
+  color: var(--ink);
+}
+.message__type {
+  color: var(--message-couleur);
+}
+.message--info {
+  --message-couleur: var(--brand);
+  --message-fond: var(--brand-soft);
+}
+.message--succes {
+  --message-couleur: var(--ok);
+  --message-fond: var(--ok-soft);
+}
+.message--attention {
+  --message-couleur: var(--warn);
+  --message-fond: var(--warn-bg);
+}
+.message--danger {
+  --message-couleur: var(--crit);
+  --message-fond: var(--crit-soft);
+}
+
+/* --- Pastille --- */
+.pastille {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem var(--s2);
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  font-weight: 650;
+  background: var(--sunken);
+  color: var(--muted);
+}
+.pastille--accent {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.pastille--succes {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.pastille--attention {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.pastille--alerte {
+  background: var(--crit-soft);
+  color: var(--crit);
+}
+
+/* --- Carte --- */
+.carte {
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--card);
+  box-shadow: var(--e1);
+}
+.carte__titre {
+  margin-block-end: var(--s4);
+}
+
+/* --- Montant --- */
+.montant {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  align-items: baseline;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-weight: 560;
+}
+/* Dans un tableau, un montant ne se coupe jamais : c'est le tableau qui défile. */
+td .montant__valeur {
+  white-space: nowrap;
+}
+.montant__devise {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.montant--negatif .montant__valeur {
+  color: var(--crit);
+}
+
+/* Le détail ouvert (Volet) : il garde l'empilement de la page et ne colle pas au bord en s'y plaçant. */
+.volet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  scroll-margin-block-start: var(--s4);
+}
+
+/* --- Sélecteur --- */
+.reglage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-inline-size: 0; /* un libellé long ne doit jamais élargir la page */
+  max-inline-size: 100%;
+}
+.reglage__choix {
+  text-overflow: ellipsis;
+}
+
+/* --- QR code : toujours noir sur blanc, même en thème sombre, sinon un téléphone ne le lit pas --- */
+.qr {
+  display: block;
+  inline-size: min(100%, 15rem);
+  block-size: auto;
+  border-radius: var(--r1);
+  background: #fff;
+  color: #000;
+}
+
+/* --- Onglets : tous visibles, sur toute la largeur --- */
+.onglets {
+  inline-size: 100%;
+}

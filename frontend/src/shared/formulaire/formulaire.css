@@ -1,0 +1,114 @@
+/* La saisie. Propriétés logiques uniquement. */
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+}
+.formulaire__champs {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  align-items: start;
+}
+/* `display: grid` l'emporte sur l'attribut `hidden` : sans cette règle, un onglet masqué reste affiché. */
+.formulaire__champs[hidden] {
+  display: none;
+}
+.formulaire__case {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-block-size: var(--tap);
+}
+.formulaire__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+.formulaire__serie {
+  font-weight: 600;
+  color: var(--ok);
+}
+.combo {
+  position: relative;
+}
+.combo__liste {
+  position: absolute;
+  inset-block-start: calc(100% + var(--s1));
+  inset-inline: 0;
+  z-index: 2;
+  max-block-size: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--s1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--card);
+  list-style: none;
+}
+.combo__option {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r1);
+  cursor: pointer;
+}
+.combo__option {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.combo__option--total {
+  font-weight: 600;
+}
+.combo__pli {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.combo__reste {
+  padding-block: var(--s1);
+}
+.combo__reste-bouton[data-actif] {
+  background: var(--brand-soft);
+}
+.combo__reste-bouton {
+  padding: var(--s1) var(--s2);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r1);
+  background: none;
+  color: var(--brand);
+  cursor: pointer;
+}
+.combo__option[aria-selected="true"] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+/* Un champ à plusieurs cases (choix_multiples) : le cadre du fieldset ne se dessine pas. */
+.formulaire__choix {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Un texte long prend toute la ligne. */
+.formulaire__large {
+  grid-column: 1 / -1;
+}
+.formulaire__paragraphe {
+  inline-size: 100%;
+  padding-block: var(--s2);
+  resize: vertical;
+}

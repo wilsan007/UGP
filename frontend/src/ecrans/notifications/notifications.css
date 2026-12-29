@@ -1,0 +1,46 @@
+.cloche {
+  position: relative;
+}
+.cloche__nombre {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 0;
+  min-inline-size: 1.25rem;
+  padding-inline: var(--s1);
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  text-align: center;
+}
+.notifications {
+  margin: 0;
+  padding-block: var(--s2);
+  list-style: none;
+}
+.notifications > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding-block: var(--s3);
+  border-block-end: 1px solid var(--line);
+}
+.notifications > li + li {
+  margin: 0;
+}
+.notifications > li:last-child {
+  border-block-end: 0;
+}
+.notifications > li[data-lue="false"] .notifications__texte {
+  font-weight: 650;
+}
+.notifications__texte {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+}

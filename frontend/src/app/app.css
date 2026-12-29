@@ -1,0 +1,228 @@
+/* L'enveloppe : en-tête, contenu, pages spéciales et pages du compte. Propriétés logiques uniquement. */
+.coque {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+a {
+  color: var(--brand);
+  text-underline-offset: 0.18em;
+}
+.evitement {
+  position: absolute;
+  inset-block-start: var(--s2);
+  inset-inline-start: var(--s2);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding-inline: var(--s4);
+  border-radius: var(--r2);
+  background: var(--brand-fill);
+  color: var(--brand-ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.evitement:focus {
+  transform: none;
+}
+
+.entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--s5);
+  border-block-end: 1px solid var(--line);
+  background: var(--card);
+}
+.entete__marque {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  border-radius: var(--r2);
+  color: var(--navy);
+  font-size: var(--t-lg);
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--r1);
+  background: var(--bloom);
+  color: #fff;
+}
+.mark svg {
+  inline-size: 70%;
+  block-size: 70%;
+}
+.entete__outils {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-inline-size: 0;
+}
+.entete__recherche {
+  color: var(--muted);
+}
+.entete__compte {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding-inline: var(--s2);
+  border-radius: var(--r2);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.entete__compte:hover {
+  background: var(--brand-soft);
+}
+.entete .reglage__nom {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .entete {
+    padding-inline: var(--s3);
+  }
+  /* Les mots restent lus par un lecteur d'écran ; l'icône suffit à l'œil. */
+  .entete__texte {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    min-inline-size: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .entete__outils > button {
+    inline-size: var(--tap);
+    padding: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .entete {
+    gap: var(--s2);
+  }
+  .entete__outils {
+    gap: var(--s1);
+  }
+  .entete .reglage {
+    flex: 0 1 6.75rem;
+    inline-size: 6.75rem;
+  }
+  .entete .reglage__choix {
+    inline-size: 100%;
+  }
+}
+/* Les téléphones les plus étroits : la cloche ne doit pas passer sur le choix du thème. */
+@media (max-width: 360px) {
+  .entete {
+    padding-inline: var(--s2);
+    gap: var(--s1);
+  }
+  .entete__outils {
+    gap: 0;
+  }
+  .entete .reglage {
+    min-inline-size: var(--tap);
+    flex-basis: var(--tap);
+  }
+  .entete .reglage__choix {
+    min-inline-size: 0;
+    padding-inline-start: var(--s2);
+  }
+}
+
+.reseau:not(:empty) {
+  padding: var(--s3) var(--s5) 0;
+}
+
+.contenu {
+  flex: 1;
+  inline-size: min(100% - 2 * var(--s4), 80rem);
+  margin-inline: auto;
+  padding-block: var(--s5) var(--s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  /* Le repère des règles `@container page` de components.css. */
+  container: page / inline-size;
+}
+.contenu > * {
+  min-inline-size: 0;
+}
+
+/* Une page à une seule colonne : connexion, étapes du compte. */
+.etroite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  inline-size: min(100%, 28rem);
+  margin-inline: auto;
+}
+.etroite .formulaire {
+  border-radius: var(--r3);
+  padding: var(--s5);
+  box-shadow: var(--e1);
+}
+/* Dans une carte, le formulaire n'a pas besoin de son propre cadre. */
+:is(.card, .carte) .formulaire {
+  border: 0;
+  padding: 0;
+}
+.mot-de-passe {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.mot-de-passe > .champ {
+  align-self: stretch;
+}
+.cle {
+  font-size: var(--t-lg);
+  letter-spacing: 0.04em;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  padding: var(--s4);
+  border-radius: var(--r2);
+  background: var(--sunken);
+  list-style: none;
+  font-size: var(--t-lg);
+}
+.page__attente {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--s6);
+}
+@media print {
+  .entete,
+  .evitement {
+    display: none;
+  }
+}
+/* Réduits à leur icône sur un téléphone, ces boutons gardent une zone de 44 px. */
+.entete__recherche,
+header .ghost {
+  min-inline-size: var(--tap);
+  flex-shrink: 0;
+}

@@ -1,0 +1,167 @@
+/* L'écran PTBA. Propriétés logiques uniquement. */
+.ptba__choix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s4);
+}
+.ptba__choix > :first-child {
+  flex: 1 1 18rem;
+  max-inline-size: 32rem;
+}
+.ptba__bandeau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+.ptba__bandeau > p {
+  flex: 1 1 16rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ptba__intitule {
+  min-inline-size: 11rem;
+}
+.ptba__responsable {
+  min-inline-size: 7rem;
+}
+.ptba__trimestre,
+.ptba__table .pastille {
+  white-space: nowrap;
+}
+.ptba__ecart {
+  margin-block: var(--s1) 0;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.ptba__motif {
+  display: block;
+  white-space: pre-line;
+}
+.ptba__cellule {
+  inline-size: 100%;
+}
+.ptba__saisie {
+  inline-size: 100%;
+  min-block-size: var(--tap);
+}
+textarea.ptba__saisie {
+  display: block;
+  resize: none;
+  field-sizing: content;
+}
+.ptba__saisie--choix {
+  min-inline-size: 5rem;
+  field-sizing: content;
+}
+.ptba__saisie--montant {
+  min-inline-size: 8rem;
+  font-family: var(--font-data);
+  text-align: end;
+}
+.ptba__montant {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.ptba__retirees {
+  margin: 0;
+  padding-inline-start: var(--s5);
+}
+.ptba__table tfoot :is(th, td) {
+  border-block-start: 1px solid var(--line);
+  font-weight: 650;
+  text-align: start;
+}
+.ptba__table tfoot .num {
+  text-align: end;
+}
+
+/* L'engagé : à côté du reste, jamais dessous (le tableau qui défile le couperait). */
+.ptba__reste {
+  position: relative;
+  display: inline-block;
+}
+.ptba__repere {
+  min-block-size: var(--tap);
+  min-inline-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  cursor: help;
+}
+.ptba__bulle {
+  position: absolute;
+  inset-inline-end: calc(100% + var(--s2));
+  inset-block-start: 50%;
+  z-index: 3;
+  padding: var(--s2) var(--s3);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--card);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  visibility: hidden;
+}
+.ptba__bulle .montant,
+.ptba__bulle .montant__devise {
+  display: inline;
+  color: inherit;
+}
+.ptba__bulle .montant__devise {
+  margin-inline-start: var(--s1);
+}
+.ptba__reste:hover .ptba__bulle,
+.ptba__repere:focus + .ptba__bulle {
+  visibility: visible;
+}
+@container page (max-width: 760px) {
+  .ptba__table tfoot,
+  .ptba__table tfoot th {
+    display: block;
+  }
+  .ptba__table tfoot td:empty {
+    display: none;
+  }
+  .ptba__table tfoot :is(th, td) {
+    border: 0;
+  }
+  .ptba__table td[data-label] > .ptba__cellule {
+    flex: 1 1 10rem;
+  }
+  .ptba__ecart {
+    flex-basis: 100%;
+  }
+  /* Pas de survol au doigt : l'engagé s'écrit sous le reste. */
+  .ptba__table tfoot .num {
+    text-align: start;
+  }
+  .ptba__reste {
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+  }
+  .ptba__table .num .ptba__repere .montant {
+    justify-content: flex-start;
+  }
+  .ptba__repere {
+    text-align: start;
+    text-decoration: none;
+  }
+  .ptba__bulle {
+    position: static;
+    padding: 0;
+    background: none;
+    color: var(--muted);
+    white-space: normal;
+    transform: none;
+    visibility: visible;
+  }
+}

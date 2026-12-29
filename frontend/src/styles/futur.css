@@ -34,7 +34,9 @@ html {
 }
 
 /* ---------- 2. En-tête en verre, collant ---------- */
-.entete {
+/* Préfixe `body` : app.css et dock.css sont chargés après ce fichier par le composant qui les importe ;
+   à spécificité égale, ils gagneraient. Un cran au-dessus, la finition s'applique toujours. */
+body .entete {
   position: sticky;
   inset-block-start: 0;
   z-index: 25;
@@ -93,14 +95,14 @@ button.primary:disabled {
   background: var(--brand-soft);
 }
 
-/* ---------- 7. Barre du bas : pilule de verre flottante ---------- */
-.dock {
+/* ---------- 7. Barre du bas : pilule de verre flottante, centrée ---------- */
+body .dock {
   border-block-start: 0;
   background: transparent;
   backdrop-filter: none;
   padding-block: var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
 }
-.dock__tuiles {
+body .dock__tuiles {
   width: fit-content;
   max-inline-size: calc(100% - 2 * var(--s3));
   margin-inline: auto;
@@ -111,11 +113,11 @@ button.primary:disabled {
   backdrop-filter: blur(18px) saturate(1.6);
   box-shadow: var(--e2);
 }
-.dock__tuile {
+body .dock__tuile {
   border-radius: 999px;
   padding-block: var(--s1);
 }
-.dock__tuile[aria-current="page"] {
+body .dock__tuile[aria-current="page"] {
   border-radius: 999px;
   box-shadow: var(--glow-tint);
 }
@@ -177,13 +179,48 @@ button.primary:disabled {
   }
 }
 
-/* ---------- 10. Impression : ni halo ni en-tête collant ---------- */
+/* ---------- 10. Bascule du thème (soleil / lune) et carte de connexion ---------- */
+.bascule {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--sunken);
+}
+.bascule__bouton {
+  inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+}
+.bascule__bouton:hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.bascule__bouton[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--brand);
+  box-shadow:
+    var(--e1),
+    0 0 0 1px var(--brand-soft);
+}
+body .etroite .formulaire {
+  box-shadow:
+    inset 0 1px 0 var(--card-shine),
+    var(--e2);
+}
+
+/* ---------- 11. Impression : ni halo ni en-tête collant ---------- */
 @media print {
   body::before,
   body::after {
     display: none;
   }
-  .entete {
+  body .entete {
     position: static;
     background: transparent;
     backdrop-filter: none;

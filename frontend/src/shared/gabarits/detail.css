@@ -1,0 +1,71 @@
+/* La fiche d'un don ou d'un projet, et ses listes. Propriétés logiques uniquement. */
+.detail__lien,
+.detail__retour {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  color: var(--brand);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.detail__zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.detail__zone:empty {
+  display: none;
+}
+.detail__zone:focus {
+  outline: none;
+}
+.detail__titre {
+  margin-block-end: var(--s3);
+  font-size: var(--t-lg);
+}
+.detail__chiffres > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+  padding-block: var(--s2);
+  border-block-end: 1px solid var(--line);
+}
+.detail__chiffres > div:last-child {
+  border-block-end: 0;
+}
+.detail__chiffres dt,
+.detail__infos dt {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.detail__chiffres dd,
+.detail__infos dd {
+  margin: 0;
+}
+.detail__chiffres dd {
+  font-family: var(--font-data);
+  font-weight: 650;
+}
+.detail__infos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: var(--s4);
+}
+.detail__chiffres,
+.detail__infos {
+  margin: 0;
+}
+.detail__cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+.detail__cartes > .card {
+  margin: 0;
+}
+.detail__lien--long {
+  white-space: normal;
+}
