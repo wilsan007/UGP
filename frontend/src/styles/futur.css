@@ -1,0 +1,186 @@
+/*
+ * Couche de finition : halo d'ambiance, verre, profondeur, mouvement.
+ * Uniquement des jetons de tokens.css, propriétés logiques, rien qui change le sens d'un écran.
+ * Le thème sombre hérite des mêmes règles : seuls les jetons changent.
+ */
+
+/* ---------- 1. Fond : halo d'ambiance et trame de points, fixes ---------- */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  background:
+    radial-gradient(60rem 40rem at 10% -12%, var(--aura-1), transparent 62%),
+    radial-gradient(52rem 34rem at 92% -6%, var(--aura-2), transparent 64%),
+    radial-gradient(48rem 34rem at 50% 112%, var(--aura-3), transparent 62%);
+}
+body::after {
+  background-image: radial-gradient(var(--dots) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, black, transparent 72%);
+}
+::selection {
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+html {
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ---------- 2. En-tête en verre, collant ---------- */
+.entete {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 25;
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(1.6);
+  border-block-end: 1px solid var(--glass-line);
+  box-shadow:
+    inset 0 1px 0 var(--card-shine),
+    0 6px 24px -18px var(--edge);
+}
+.mark {
+  box-shadow: var(--brand-glow);
+}
+
+/* ---------- 3. Titres : un peu plus fermes ---------- */
+h1 {
+  font-weight: 780;
+}
+:root:not(:lang(ar)) h1 {
+  letter-spacing: -0.03em;
+}
+
+/* ---------- 4. Cartes : reflet intérieur au bord haut ---------- */
+.card,
+.pane {
+  box-shadow:
+    inset 0 1px 0 var(--card-shine),
+    var(--e1);
+}
+
+/* ---------- 5. Bouton principal : action en dégradé, halo au survol ---------- */
+button.primary {
+  background-image: var(--action);
+}
+button.primary:not(:disabled):hover {
+  background-image: var(--action-hover);
+}
+button.primary:disabled {
+  background-image: none;
+}
+
+/* ---------- 6. Tableaux : en-tête marqué, lignes qui répondent ---------- */
+.table th {
+  letter-spacing: 0.01em;
+  border-block-end: 1px solid var(--line-strong);
+}
+.table tbody tr {
+  transition: background-color var(--fast) var(--ease);
+}
+.table tbody tr:hover {
+  background: var(--brand-soft);
+}
+
+/* ---------- 7. Barre du bas : pilule de verre flottante ---------- */
+.dock {
+  border-block-start: 0;
+  background: transparent;
+  backdrop-filter: none;
+  padding-block: var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
+}
+.dock__tuiles {
+  width: fit-content;
+  max-inline-size: calc(100% - 2 * var(--s3));
+  margin-inline: auto;
+  padding: var(--s2);
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: var(--e2);
+}
+.dock__tuile {
+  border-radius: 999px;
+  padding-block: var(--s1);
+}
+.dock__tuile[aria-current="page"] {
+  border-radius: 999px;
+  box-shadow: var(--glow-tint);
+}
+
+/* ---------- 8. Chiffres clés : filet de marque et chiffres alignés ---------- */
+.tableau__chiffres > .card {
+  position: relative;
+  overflow: clip;
+}
+.tableau__chiffres > .card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  background: var(--bloom);
+}
+.tableau__montants {
+  font-family: var(--font-data);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- 9. Mouvement : entrée douce des blocs, brillance des squelettes ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .contenu > * {
+    animation: monter var(--slow) var(--ease) both;
+  }
+  .contenu > *:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .contenu > *:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .contenu > *:nth-child(n + 4) {
+    animation-delay: 120ms;
+  }
+  .skeleton span {
+    background-image: linear-gradient(100deg, transparent 20%, var(--card-shine) 40%, transparent 60%);
+    background-size: 220% 100%;
+    animation: brillance 1.3s linear infinite;
+  }
+}
+@keyframes monter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes brillance {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* ---------- 10. Impression : ni halo ni en-tête collant ---------- */
+@media print {
+  body::before,
+  body::after {
+    display: none;
+  }
+  .entete {
+    position: static;
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}

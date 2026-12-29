@@ -1,0 +1,963 @@
+/* Composants partagés : panneaux, listes, messages, tableaux, dialogues. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s5);
+}
+.page-head .muted {
+  margin-block-start: 4px;
+  max-width: 75ch;
+}
+.page-tools .search {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+}
+.page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.muted {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+.card,
+.pane {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  box-shadow: var(--e1);
+}
+.card {
+  padding: 18px;
+  min-width: 0;
+}
+.card > * + *,
+.stack > * + * {
+  margin-block-start: var(--s3);
+}
+/* Cartes posées l'une sous l'autre dans un écran : toujours la même respiration. */
+section + .card,
+.card + div:has(> .card),
+section > .card + .card,
+section > :is(.search, .inline) + :is(.split, .grid, .cols, .card) {
+  margin-block-start: var(--s4);
+}
+/* Volet replié seul dans sa carte : une ligne, pas un pavé vide. */
+.card:has(> details:only-child:not([open])) {
+  padding-block: 6px;
+}
+.card.flush {
+  padding: 0;
+  overflow: clip;
+}
+
+/* Liste | détail */
+.split {
+  display: grid;
+  grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.list-pane {
+  position: sticky;
+  top: calc(var(--bar) + 12px);
+  max-height: calc(var(--view) - var(--bar) - 24px);
+  overflow-y: auto;
+  padding: var(--s3);
+  overscroll-behavior: contain;
+}
+.list-pane > * + * {
+  margin-block-start: var(--s3);
+}
+.list-pane > button:not(.ghost, .row) {
+  width: 100%;
+}
+.list-pane > button + button {
+  margin-block-start: var(--s2);
+}
+.detail-pane {
+  min-height: min(460px, 60dvh);
+  padding: 18px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.back-to-list,
+.open-detail {
+  display: none;
+}
+/* Formulaire | données */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.cols.wide-first {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+/* Tablette paysage, petit portable : le tableau garde toutes ses colonnes et ses actions, le reste passe dessous. */
+@container page (max-width: 1080px) {
+  .cols.wide-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container page (max-width: 900px) {
+  .split,
+  .cols,
+  .cols.wide-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list-pane {
+    position: static;
+    max-height: none;
+  }
+  .detail-pane {
+    min-height: 0;
+    padding: 14px;
+  }
+  .detail-pane:not(:has(.back-to-list)) .empty.big {
+    min-height: 160px;
+  }
+  .split[data-view="detail"] .list-pane,
+  .split[data-view="list"] .detail-pane {
+    display: none;
+  }
+  .back-to-list,
+  .open-detail {
+    /* Lu par `Split` : liste et détail se remplacent. */
+    --single: 1;
+  }
+  .open-detail {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    border-color: var(--brand);
+    color: var(--brand);
+  }
+  .open-detail .icon {
+    scale: -1 1;
+  }
+  :dir(rtl) .open-detail .icon {
+    scale: 1 1;
+  }
+  .back-to-list {
+    display: inline-flex;
+    justify-self: start;
+    margin-block-end: var(--s2);
+    padding-inline: 4px 10px;
+  }
+}
+
+/* Listes de choix */
+:where(.list, .checks, .plain) {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.list {
+  display: grid;
+  gap: 6px;
+}
+.row {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border-color: var(--line);
+  text-align: start;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.row strong {
+  font-weight: 650;
+}
+.row .muted {
+  display: block;
+}
+/* Le survol ne ressemble jamais à la sélection : on ne doit pas se tromper de ligne. */
+.row:not(.active):not(:disabled):hover {
+  background: var(--sunken);
+  border-color: var(--control);
+}
+.row.active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  box-shadow:
+    inset 0 0 0 1px var(--brand),
+    0 4px 16px hsl(198 65% 46% / 0.14);
+}
+.row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.checks {
+  display: grid;
+  gap: 2px;
+}
+.checks label,
+label.checks {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border-radius: var(--r2);
+  color: var(--ink);
+  font-weight: 400;
+  font-size: var(--t-md);
+  cursor: pointer;
+}
+.checks label:hover {
+  background: var(--sunken);
+}
+.checks label:has(:checked) {
+  background: var(--brand-soft);
+}
+.plain {
+  display: grid;
+  gap: 0;
+}
+.plain > li {
+  padding-block: 9px;
+  border-block-end: 1px solid var(--line);
+}
+.plain > li:last-child {
+  border-block-end: 0;
+}
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.item > .grow {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* Formulaires */
+.form > * + *,
+.stack-form > * + * {
+  margin-block-start: var(--s3);
+}
+.form > * + h3 {
+  margin-block-start: var(--s5);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: var(--s3) var(--s4);
+  align-items: start;
+}
+.fields > .full {
+  grid-column: 1 / -1;
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.inline > input:not([type="checkbox"]),
+.inline > select,
+.inline > .search {
+  flex: 1 1 150px;
+}
+label.inline > select {
+  max-width: 420px;
+}
+.inline > .why {
+  flex-basis: 100%;
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.actions.end {
+  justify-content: flex-end;
+}
+.search {
+  position: relative;
+  display: block;
+}
+.search .icon {
+  position: absolute;
+  inset-inline-start: 13px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  padding-inline-start: 40px;
+}
+.why {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  margin-block-start: 6px;
+}
+.actions > .why {
+  flex-basis: 100%;
+  margin: 0;
+}
+.field-error {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--crit);
+  font-weight: 600;
+}
+/* Choix unique parmi peu d'options : un seul geste. */
+.segmented {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--sunken);
+  padding: 3px;
+  gap: 3px;
+  margin: 0;
+  min-width: 0;
+}
+.segmented label {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-content: center;
+  min-height: var(--tap);
+  padding: 2px 10px;
+  border-radius: var(--r1);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+}
+.segmented label:hover {
+  background: var(--sunken);
+}
+.segmented label:has(:checked) {
+  background: var(--brand-soft);
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.segmented label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Action principale toujours atteignable en bas d'un long formulaire. */
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-inline: -18px;
+  margin-block-end: -18px;
+  padding: 12px 18px;
+  background: var(--card);
+  border-block-start: 1px solid var(--line);
+  border-end-start-radius: var(--r3);
+  border-end-end-radius: var(--r3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+.sticky-actions .why {
+  margin: 0;
+}
+
+/* Messages */
+.error,
+.notice,
+.warn,
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid;
+  border-radius: var(--r2);
+  scroll-margin-block: 90px;
+  overflow-wrap: anywhere;
+}
+.error > .icon,
+.notice > .icon,
+.callout > .icon {
+  margin-block-start: 2px;
+}
+.error {
+  background: var(--crit-soft);
+  border-color: var(--crit-line);
+  color: var(--crit);
+  font-weight: 600;
+}
+.notice {
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+  color: var(--ok);
+  font-weight: 600;
+}
+.warn,
+.callout.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+.callout.warn > .icon {
+  color: var(--warn);
+}
+div.warn:not(.item, .callout) {
+  display: block;
+}
+.warn:not(.callout) > * + * {
+  margin-block-start: 8px;
+}
+.callout.info {
+  background: var(--sunken);
+  border-color: var(--line);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.callout > div {
+  flex: 1;
+}
+.toasts {
+  position: fixed;
+  inset-block-end: 20px;
+  inset-inline-end: 20px;
+  z-index: 45;
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100vw - 24px));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 16px;
+  padding-block: 6px;
+  padding-inline: 16px 6px;
+  border: 1px solid var(--ok-line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--e2);
+  animation: toast var(--slow) var(--ease);
+}
+.toast p {
+  flex: 1;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.toast p .icon {
+  color: var(--ok);
+  margin-block-start: 2px;
+}
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (max-width: 760px) {
+  .toasts {
+    inset-inline: 12px;
+    inset-block-end: calc(var(--nav) + 12px + env(safe-area-inset-bottom));
+    width: auto;
+  }
+  .sticky-actions {
+    bottom: calc(var(--nav) + env(safe-area-inset-bottom));
+    margin-inline: -14px;
+    margin-block-end: -14px;
+    padding-inline: 14px;
+  }
+}
+
+/* Écran bas : l'action suit le contenu au lieu de le recouvrir. */
+@media (max-height: 620px) {
+  .sticky-actions {
+    position: static;
+  }
+}
+
+/* États : couleur + mot, jamais la couleur seule */
+.badge,
+.flag {
+  vertical-align: middle;
+  font-family: var(--font);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--sunken);
+  color: var(--ink);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+/* Compteur collé à son titre. */
+:is(h1, h2, h3) > :is(.badge, .flag),
+:is(h1, h2, h3) + .badge {
+  margin-inline-start: 6px;
+}
+.flag.ok {
+  background: var(--ok-soft);
+  border-color: transparent;
+  color: var(--ok);
+}
+.flag.abnormal,
+.badge.late {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn);
+}
+.flag.critical {
+  background: var(--crit-fill);
+  border-color: var(--crit-fill);
+  color: #fff;
+  font-weight: 700;
+}
+.badge.go {
+  background: var(--brand-soft);
+  border-color: transparent;
+  color: var(--brand);
+}
+/* Sur une ligne sélectionnée, de même couleur, la pastille se détache. */
+.row.active .badge.go {
+  background: var(--card);
+}
+
+/* Onglets */
+.subtabs {
+  display: flex;
+  gap: 2px;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  margin-block-end: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Une ombre au bord indique qu'il reste des onglets à voir. */
+  background:
+    linear-gradient(to right, var(--sunken) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--sunken) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll,
+    var(--sunken);
+}
+.subtabs::before {
+  background: var(--card);
+  border-radius: var(--r2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--brand),
+    var(--e1);
+}
+.subtabs .tab {
+  position: relative;
+  flex: none;
+  border: 0;
+  border-radius: var(--r2);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  padding-inline: 16px;
+}
+.subtabs .tab:not(:disabled):hover {
+  background: transparent;
+  color: var(--ink);
+}
+.subtabs .tab.active,
+.subtabs .tab.active:not(:disabled):hover {
+  color: var(--brand);
+}
+.subtabs .tab:focus-visible {
+  outline-offset: -3px;
+}
+/* Tous les onglets visibles à la fois : aucun ne se cache derrière un défilement. */
+.subtabs.all {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7em, 100%), 1fr));
+  gap: 6px;
+  padding: 6px;
+  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--sunken);
+}
+.subtabs.all .tab {
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--r1);
+  color: var(--ink);
+  white-space: normal;
+  line-height: 1.2;
+  text-align: center;
+  justify-content: center;
+}
+.subtabs.all .tab.active {
+  background: var(--card);
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+@media (min-width: 901px) {
+  .subtabs.all:has(:nth-child(5)) {
+    grid-template-columns: repeat(auto-fit, minmax(min(8em, 100%), 1fr));
+  }
+}
+.detail-pane .subtabs:not(.all) {
+  background: none;
+}
+
+/* Tableaux */
+/* Longue liste : elle défile dans son cadre, les en-têtes restent visibles et la page garde ses actions à portée. */
+.scroll {
+  overflow: auto;
+  /* Une ombre au bord indique qu'il reste des colonnes à voir. */
+  background:
+    linear-gradient(to right, var(--card) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll;
+  max-height: 70dvh;
+  overscroll-behavior: contain;
+  max-width: 100%;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 9px 12px;
+  text-align: start;
+  vertical-align: middle;
+  border-block-end: 1px solid var(--line);
+}
+.table th {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  background: var(--sunken);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.table tbody tr:last-child td {
+  border-block-end: 0;
+}
+.table tbody tr:hover {
+  background: var(--sunken);
+}
+/* Case à cocher seule dans un tableau : toute la zone se touche au doigt. */
+.table .tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.table .tick input {
+  width: auto;
+}
+.table .code {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.table .num {
+  text-align: end;
+  white-space: nowrap;
+}
+/* La devise passe à la ligne plutôt que de pousser le montant hors du cadre. */
+.table.stacked :is(.num, .code, .flag) {
+  white-space: normal;
+}
+.table.stacked :is(th, td) {
+  padding-inline: 8px;
+}
+.table button {
+  white-space: nowrap;
+}
+
+/* Téléphone : chaque ligne devient une fiche, pour que le montant ne soit jamais cachée hors de l'écran. */
+@container page (max-width: 760px) {
+  /* Autres tableaux : la colonne qui identifie la ligne reste en place quand on défile. */
+  .table:not(.stacked) :is(th, td):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    max-width: 38vw;
+    background: var(--card);
+    box-shadow: inset -1px 0 0 var(--line);
+  }
+  .table:not(.stacked) th:first-child {
+    z-index: 2;
+    background: var(--sunken);
+  }
+  .table:not(.stacked) td:first-child .code,
+  .table:not(.stacked) td.code:first-child {
+    white-space: normal;
+  }
+  .table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .table.stacked thead {
+    display: none;
+  }
+  .table.stacked,
+  .table.stacked tbody,
+  .table.stacked tr,
+  .table.stacked td {
+    display: block;
+  }
+  .table.stacked tr {
+    padding: 8px 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .table.stacked tr:last-child {
+    border-block-end: 0;
+  }
+  .table.stacked td {
+    padding: 3px 4px;
+    border: 0;
+    text-align: start;
+  }
+  .table.stacked td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .table.stacked td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 42%;
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+}
+
+/* Vide et attente */
+.empty {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: var(--s5) var(--s4);
+  color: var(--muted);
+  text-align: center;
+  overflow: hidden;
+}
+.empty > p {
+  max-width: 46ch;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid hsl(198 65% 46% / 0.2);
+  border-radius: 18px;
+  background: var(--bloom-soft);
+  margin-block-end: 8px;
+  color: var(--brand);
+}
+.empty.big {
+  min-height: min(420px, 54dvh);
+}
+.empty.big .empty-icon {
+  width: 88px;
+  height: 88px;
+  border-radius: 28px;
+  box-shadow:
+    0 8px 32px hsl(198 65% 46% / 0.1),
+    0 0 24px hsl(258 58% 58% / 0.08);
+}
+.detail-pane > .empty.big {
+  margin: -18px;
+  border-radius: var(--r3);
+}
+.skeleton {
+  display: grid;
+  gap: 10px;
+  padding-block: 4px;
+}
+.skeleton span {
+  height: 46px;
+  border-radius: var(--r2);
+  background: var(--line);
+  opacity: 0.6;
+  animation: breathe 1s ease-in-out infinite alternate;
+}
+.skeleton span:nth-child(2n) {
+  width: 82%;
+}
+
+/* Dialogues */
+.modal {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--e3);
+}
+.modal::backdrop {
+  background: hsl(222 40% 14% / 0.45);
+  backdrop-filter: blur(6px);
+  animation: veil var(--slow) var(--ease);
+}
+.modal[open] {
+  animation: toast var(--slow) var(--ease);
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+.modal-body {
+  padding: 22px;
+}
+.modal-body > * + * {
+  margin-block-start: var(--s3);
+}
+.modal .actions {
+  margin-block-start: 20px;
+}
+.confirm {
+  border-block-start: 5px solid var(--crit-line);
+}
+.confirm p {
+  font-size: 1.05rem;
+}
+.palette {
+  width: min(620px, calc(100vw - 24px));
+  margin-block-start: min(14dvh, 120px);
+}
+.palette .modal-body {
+  padding: 0;
+}
+.palette h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  margin: 0;
+  border-block-end: 1px solid var(--line);
+}
+.palette-input input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-size: 1.2rem;
+  padding-inline: 0;
+  outline: none;
+  box-shadow: none !important;
+}
+.palette-input:focus-within {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+.palette [role="listbox"] {
+  margin: 0;
+  padding: 8px;
+  max-height: 56dvh;
+  overflow-y: auto;
+}
+.palette-group {
+  padding: 8px 12px 4px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 650;
+}
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 6px 12px;
+  border-radius: var(--r2);
+  cursor: pointer;
+}
+.palette-item > span {
+  flex: 1;
+}
+.palette-item .icon {
+  color: var(--muted);
+}
+.palette-item[aria-selected="true"] {
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+.palette-item[aria-selected="true"] .icon {
+  color: var(--brand);
+}
+.palette-none {
+  padding: 16px;
+}
+.shortcuts kbd + kbd {
+  margin-inline-start: 6px;
+}
+
+@media print {
+  .scroll {
+    background: none;
+    max-height: none;
+    overflow: visible;
+  }
+  .card,
+  .pane {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .list-pane {
+    display: none;
+  }
+  .split,
+  .cols {
+    display: block;
+  }
+}
