@@ -119,6 +119,20 @@ jointes, et refuse de démarrer si `manage.py check --database default` échoue 
 `ugp_app`, sans BYPASSRLS). ClamAV est installé dans l'image : sans base à jour, un dépôt de pièce
 jointe est refusé (§8.3). Les en-têtes du §11 sont posés par le nginx du conteneur.
 
+### Double facteur suspendu pendant la recette
+
+Le plan (§5) rend le code à usage unique obligatoire pour `administrateur`, `gestionnaire`, `decideur`
+et `responsable_entite`. Il est **suspendu sur Fly le temps de la recette** :
+
+```sh
+fly secrets set DOUBLE_FACTEUR=0 -a ugp      # suspend ; le défaut du code reste : obligatoire
+fly secrets unset DOUBLE_FACTEUR -a ugp      # rétablit l'obligation (redémarre la machine)
+```
+
+Tant qu'il est suspendu, un mot de passe suffit pour ces quatre rôles : ne pas laisser l'adresse
+ouverte. Preuves : `test_lot11.py::test_le_double_facteur_peut_etre_suspendu_par_reglage` (effet du
+réglage) et `test_noyau.py::test_double_facteur_exige_puis_active` (le défaut reste l'obligation).
+
 ## Vérifications
 
 ```bash
