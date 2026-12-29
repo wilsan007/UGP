@@ -94,6 +94,31 @@ Pour l'interface contre cette base : `cd frontend && UGP_API=http://127.0.0.1:80
 Le mot de passe provisoire du premier administrateur peut être gardé hors du dépôt dans
 `backend/.amorcer.txt` (`0600`, ignoré par git) ; à supprimer après la première connexion.
 
+## Mise en ligne (Fly.io)
+
+L'application tourne sur **https://ugp.fly.dev** : un seul conteneur, nginx sert l'interface et relaie
+`/api` vers gunicorn ; la base est celle de Supabase (rôle `ugp_app`).
+
+| Élément | Valeur |
+|---|---|
+| App / région | `ugp` · `fra` (Francfort, au plus près de Supabase en `eu-west-1`) |
+| Machine | 1 × shared-cpu-1x, 1 Go ; s'arrête après inactivité (`min_machines_running = 0`) |
+| Volume | `ugp_fichiers` (1 Go) monté sur `/srv/ugp/fichiers` : les pièces jointes |
+| Secrets Fly | `SECRET_KEY`, `DATABASE_URL` (rôle `ugp_app`) — jamais dans `fly.toml` |
+| Contrôle de santé | `GET /api/sante` toutes les 30 s |
+| Jeton d'API | `infra/.env.fly` (`0600`, ignoré par git) |
+
+```sh
+fly deploy -a ugp        # construit l'image (Vite + Python) et remplace la machine
+fly logs -a ugp          # journaux
+fly ssh console -a ugp   # console dans le conteneur
+```
+
+Le conteneur tourne **sans root** (utilisateur `ugp`), n'écrit que dans `/tmp` et le volume des pièces
+jointes, et refuse de démarrer si `manage.py check --database default` échoue (le rôle doit être
+`ugp_app`, sans BYPASSRLS). ClamAV est installé dans l'image : sans base à jour, un dépôt de pièce
+jointe est refusé (§8.3). Les en-têtes du §11 sont posés par le nginx du conteneur.
+
 ## Vérifications
 
 ```bash
