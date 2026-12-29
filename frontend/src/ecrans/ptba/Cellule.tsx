@@ -49,6 +49,7 @@ export function Cellule({
   maximum,
   choix,
   suffixe,
+  facultatif = false,
   verifier,
   onEnregistrer,
   onErreur,
@@ -62,6 +63,8 @@ export function Cellule({
   maximum?: number;
   choix?: { valeur: string; libelle: string }[];
   suffixe?: string;
+  /** Peut se vider. */
+  facultatif?: boolean;
   /** Le motif d'un texte qui ne peut pas partir. */
   verifier?: (texte: string) => string | null;
   onEnregistrer: (texte: string) => Promise<void>;
@@ -87,7 +90,7 @@ export function Cellule({
       signaler(null);
       return;
     }
-    const motif = propre ? (verifier?.(propre) ?? null) : t("saisie.obligatoire");
+    const motif = propre ? (verifier?.(propre) ?? null) : facultatif ? null : t("saisie.obligatoire");
     if (motif) {
       signaler(motif);
       return;
@@ -106,7 +109,7 @@ export function Cellule({
 
   const commun = {
     "aria-label": nom,
-    "aria-required": true,
+    "aria-required": !facultatif,
     "aria-invalid": erreur ? true : undefined,
     "aria-describedby": erreur ? `${id}-erreur` : undefined,
     "data-ligne": place.ligne,

@@ -5,15 +5,17 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { appeler } from "../../shared/api/client";
-import { formater, lireSaisie } from "../../shared/money/montant";
+import { estNul, formater, lireSaisie } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Montant } from "../../shared/ui/Montant";
+import { Pastille } from "../../shared/ui/Pastille";
 import { useDevises } from "../dons/donnees";
+import type { Composante } from "../projets/donnees";
 import { usePourcent } from "../projets/Etats";
 import { Cellule, deplacer } from "./Cellule";
 import type { Activite, DetailPtba, Total } from "./donnees";
 import { cleDetail } from "./donnees";
-import { EtatDeLActivite, useTrimestres } from "./Etats";
+import { EtatDeLActivite, useQuantites, useTrimestres } from "./Etats";
 import "../../shared/liste/liste.css";
 
 export interface DonDuProjet {
@@ -23,6 +25,8 @@ export interface DonDuProjet {
 }
 
 const PLAGES = [1, 2, 3, 4].flatMap((debut) => [1, 2, 3, 4].filter((fin) => fin >= debut).map((fin) => [debut, fin] as const));
+
+export const IMPORTANCES = Array.from({ length: 10 }, (_, i) => ({ valeur: String(i + 1), libelle: String(i + 1) }));
 
 /** Le reste, avec l'engagé au survol, au clavier, et toujours écrit sur un téléphone (plan, §10.2). */
 function Reste({ nom, reste, engage }: { nom: string; reste: ReactNode; engage: ReactNode }) {
@@ -45,6 +49,7 @@ export function TableauPtba({
   ptba,
   modifiable,
   dons,
+  composantes,
   suivre,
   onErreur,
   onRetirer,
@@ -52,6 +57,8 @@ export function TableauPtba({
   ptba: DetailPtba;
   modifiable: boolean;
   dons: DonDuProjet[];
+  /** Celles du projet : chaque activité se rattache à une composante de son don. */
+  composantes: Composante[];
   /** Met un enregistrement à la suite des précédents, et dit où l'on en est. */
   suivre: (envoi: () => Promise<void>) => Promise<void>;
   onErreur: (cellule: string, enErreur: boolean) => void;
@@ -62,6 +69,7 @@ export function TableauPtba({
   const { decimales } = useDevises();
   const { pourcent } = usePourcent();
   const trimestres = useTrimestres();
+  const quantites = useQuantites();
   const langue = i18n.language;
   const montant = (valeur: string, devise: string) => <Montant valeur={valeur} decimales={decimales(devise)} devise={devise} />;
   const enTexte = (valeur: string, devise: string) => `${formater(valeur, langue, decimales(devise))} ${devise}`;
@@ -81,7 +89,7 @@ export function TableauPtba({
   const ecart = (a: Activite): string | null => {
     if (a.changement === "ajoutee") return t("activite.ajoutee");
     if (a.changement !== "modifiee") return null;
-    const { intitule, responsable, don_id, don_code, trimestre_debut, trimestre_fin, budget, devise } = a.avant ?? {};
+    const { intitule, responsable, don_id, don_code, trimestre_debut, trimestre_fin, budget, devise, importance, composante_id, composante, quantite, unite } = a.avant ?? {};
     const parties = [
       intitule !== undefined && t("activite.avant_intitule", { valeur: intitule }),
       responsable !== undefined && t("activite.avant_responsable", { valeur: responsable }),
@@ -89,6 +97,12 @@ export function TableauPtba({
       (trimestre_debut !== undefined || trimestre_fin !== undefined) &&
         t("activite.avant_trimestre", { valeur: trimestres(trimestre_debut ?? a.trimestre_debut, trimestre_fin ?? a.trimestre_fin) }),
       budget !== undefined && t("activite.avant_budget", { valeur: enTexte(budget, devise ?? a.devise) }),
+      importance !== undefined && t("activite.avant_importance", { valeur: importance }),
+      (quantite !== undefined || unite !== undefined) &&
+        t("activite.avant_quantite", {
+          valeur: quantites.ecrire(quantite === undefined ? a.quantite : quantite, unite === undefined ? a.unite : unite) || t("commun.non_renseigne"),
+        }),
+      composante_id !== undefined && t("activite.avant_composante", { valeur: composante ?? t("commun.non_renseigne") }),
     ].filter((p) => p !== false);
     return t("activite.modifiee", { liste: parties.join(" ; ") });
   };
@@ -101,20 +115,22 @@ export function TableauPtba({
     trimestre: t("activite.trimestre"),
     budget: t("activite.budget"),
     paye: t("activite.decaisse"),
+    attendu: t("activite.attendu"),
     reste: t("activite.reste"),
     depense: t("activite.taux_depense"),
     realise: t("activite.taux_realise"),
     etat: t("projet.etat"),
   };
-  const montants = new Set(["budget", "paye", "reste", "depense", "realise"]);
+  const montants = new Set(["budget", "paye", "attendu", "reste", "depense", "realise"]);
 
   const rang = (a: Activite, ligne: number) => {
-    const cellule = (colonne: number, cle: "intitule" | "responsable" | "don" | "trimestre" | "budget") => ({
-      nom: t("activite.cellule", { colonne: colonnes[cle], numero: a.numero }),
+    const cellule = (colonne: number, cle: "intitule" | "responsable" | "don" | "trimestre" | "budget" | "composante" | "importance" | "quantite") => ({
+      nom: t("activite.cellule", { colonne: cle === "composante" || cle === "importance" || cle === "quantite" ? t(`activite.${cle}`) : colonnes[cle], numero: a.numero }),
       place: { ligne, colonne },
       onErreur: (enErreur: boolean) => onErreur(`${a.id}/${cle}`, enErreur),
     });
     const texte = ecart(a);
+    const siennes = composantes.filter((c) => c.don_id === a.don_id && (!estNul(c.montant) || c.id === a.composante_id));
     const options = dons.some((d) => d.id === a.don_id) ? dons : [...dons, { id: a.don_id, code: a.don_code, devise: a.devise }];
     return (
       <tr key={a.id} data-testid="activite">
@@ -124,6 +140,52 @@ export function TableauPtba({
             <Cellule {...cellule(0, "intitule")} valeur={a.intitule} maximum={300} onEnregistrer={(intitule) => enregistrer(a, { intitule })} />
           ) : (
             a.intitule
+          )}
+          {modifiable ? (
+            <div className="ptba__precisions">
+              {siennes.length > 0 && (
+                <label>
+                  <span aria-hidden="true">{t("activite.composante")}</span>
+                  <Cellule
+                    {...cellule(5, "composante")}
+                    genre="choix"
+                    valeur={a.composante_id ?? ""}
+                    choix={[
+                      ...(a.composante_id ? [] : [{ valeur: "", libelle: t("activite.composante_a_choisir") }]),
+                      ...siennes.map((c) => ({ valeur: c.id, libelle: `${c.numero}. ${c.intitule}` })),
+                    ]}
+                    onEnregistrer={(composante_id) => enregistrer(a, { composante_id })}
+                  />
+                </label>
+              )}
+              <label>
+                <span aria-hidden="true">{t("activite.importance")}</span>
+                <Cellule
+                  {...cellule(6, "importance")}
+                  genre="choix"
+                  valeur={String(a.importance)}
+                  choix={IMPORTANCES}
+                  onEnregistrer={(importance) => enregistrer(a, { importance: Number(importance) })}
+                />
+              </label>
+              <label>
+                <span aria-hidden="true">{t("activite.quantite")}</span>
+                <Cellule
+                  {...cellule(7, "quantite")}
+                  valeur={quantites.ecrire(a.quantite, a.unite)}
+                  facultatif
+                  maximum={80}
+                  verifier={(saisi) => (quantites.lire(saisi) ? null : t("activite.quantite_invalide"))}
+                  onEnregistrer={(saisi) => enregistrer(a, quantites.lire(saisi) ?? { quantite: null, unite: null })}
+                />
+              </label>
+            </div>
+          ) : (
+            <p className="ptba__ecart">
+              {a.composante
+                ? t("activite.precisions", { composante: a.composante, importance: a.importance })
+                : t("activite.precisions_sans", { importance: a.importance })}
+            </p>
           )}
           {texte && <p className="ptba__ecart">{texte}</p>}
         </td>
@@ -182,6 +244,9 @@ export function TableauPtba({
         <td data-label={colonnes.paye} className="num">
           {montant(a.paye, a.devise)}
         </td>
+        <td data-label={colonnes.attendu} className="num">
+          {montant(a.attendu, a.devise)}
+        </td>
         <td data-label={colonnes.reste} className="num">
           <Reste
             nom={t("activite.reste_de", { element: a.intitule })}
@@ -193,10 +258,20 @@ export function TableauPtba({
           {taux(a.taux_depense)}
         </td>
         <td data-label={colonnes.realise} className="num">
-          {pourcent(a.realise)}
+          <span>
+            {pourcent(a.realise)}
+            {a.quantite !== null && a.unite !== null && (
+              <span className="ptba__mesure">
+                {t("activite.fait_sur", { fait: quantites.nombre(a.quantite_realisee ?? "0"), prevu: quantites.nombre(a.quantite), unite: a.unite })}
+              </span>
+            )}
+          </span>
         </td>
         <td data-label={colonnes.etat}>
-          <EtatDeLActivite etat={a.etat} />
+          <span className="ptba__etats">
+            <EtatDeLActivite etat={a.etat} />
+            {a.paye_plus_que_realise && <Pastille variante="alerte">{t("activite.paye_plus_que_realise")}</Pastille>}
+          </span>
           {modifiable && (
             <Bouton variante="discret" aria-label={t("activite.retirer_nom", { intitule: a.intitule })} onClick={() => onRetirer(a)}>
               {t("activite.retirer")}
@@ -218,6 +293,9 @@ export function TableauPtba({
       <td data-label={colonnes.paye} className="num">
         {montant(ligne.paye, ligne.devise)}
       </td>
+      <td data-label={colonnes.attendu} className="num">
+        {montant(ligne.attendu, ligne.devise)}
+      </td>
       <td data-label={colonnes.reste} className="num">
         <Reste
           nom={t("activite.reste_de", { element: nom })}
@@ -236,26 +314,29 @@ export function TableauPtba({
   );
 
   return (
-    <div className="table-defilante">
-      <table className="table stacked ptba__table">
-        <caption className="visually-hidden">{t("ptba.legende", { annee: ptba.annee, version: ptba.version })}</caption>
-        <thead>
-          <tr>
-            {Object.entries(colonnes).map(([cle, titre]) => (
-              <th key={cle} scope="col" className={montants.has(cle) ? "num" : undefined}>
-                {titre}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody onKeyDown={modifiable ? deplacer : undefined}>
-          {ptba.activites.map(rang)}
-        </tbody>
-        <tfoot>
-          {ptba.totaux.map((x) => total(x, t("activite.total", { devise: x.devise })))}
-          {ptba.total_reference && total(ptba.total_reference, t("activite.total_converti", { devise: ptba.total_reference.devise }))}
-        </tfoot>
-      </table>
-    </div>
+    <>
+      <p className="muted">{t("ptba.attendu_aide")}</p>
+      <div className="table-defilante">
+        <table className="table stacked ptba__table">
+          <caption className="visually-hidden">{t("ptba.legende", { annee: ptba.annee, version: ptba.version })}</caption>
+          <thead>
+            <tr>
+              {Object.entries(colonnes).map(([cle, titre]) => (
+                <th key={cle} scope="col" className={montants.has(cle) ? "num" : undefined}>
+                  {titre}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody onKeyDown={modifiable ? deplacer : undefined}>
+            {ptba.activites.map(rang)}
+          </tbody>
+          <tfoot>
+            {ptba.totaux.map((x) => total(x, t("activite.total", { devise: x.devise })))}
+            {ptba.total_reference && total(ptba.total_reference, t("activite.total_converti", { devise: ptba.total_reference.devise }))}
+          </tfoot>
+        </table>
+      </div>
+    </>
   );
 }

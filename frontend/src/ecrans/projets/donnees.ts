@@ -29,7 +29,18 @@ export interface Projet {
   alloue: string | null;
   paye: string | null;
   taux_financier: string | null;
-  taux_physique: string;
+  /** L'avancement, calculé sur les activités planifiées. Vide entre deux devises sans taux de change. */
+  taux_physique: string | null;
+  /** Les activités de tous les PTBA approuvés, toutes années confondues. */
+  activites: number;
+  activites_terminees: number;
+  activites_sans_composante: number;
+  /** % de la convention déjà traduit en activités. */
+  programmation: string | null;
+  realise_plan: string | null;
+  /** Le coût prévu de ce qui est réalisé, en % de la convention : la dépense attendue. */
+  taux_acquis: string | null;
+  taux_execution: string | null;
   taux_manquant: boolean;
   feu: { couleur: "rouge" | "orange" | "vert"; mot: string; raisons: string[] };
   /** Seulement pour la frise (`?jalons=1`). */
@@ -56,12 +67,31 @@ export interface Financement {
   paye: string;
 }
 
+/** Une composante de la convention, dans la devise de son don. */
+export interface Composante {
+  id: string;
+  don_id: string;
+  don_code: string;
+  devise: string;
+  numero: number;
+  intitule: string;
+  montant: string;
+  activites: number;
+  activites_terminees: number;
+  programme: string;
+  a_programmer: string;
+  paye: string;
+  taux_physique: string | null;
+  taux_financier: string | null;
+}
+
 export interface MiseAJour {
   id: string;
   annee: number;
   trimestre: number;
   statut: "brouillon" | "soumis" | "valide" | "rejete";
-  avancement_global: string;
+  /** Calculé par le serveur, jamais saisi. */
+  avancement_global: string | null;
   realisations: string;
   difficultes: string;
 }
@@ -84,6 +114,11 @@ export interface LigneActivite {
   commentaire: string;
   /** Retirée du PTBA par une révision, après la saisie. */
   hors_plan: boolean;
+  /** Avec une quantité prévue, on saisit le cumul fait et le pourcentage se calcule. Tout est vide sinon. */
+  unite: string | null;
+  quantite_prevue: string | null;
+  quantite: string | null;
+  quantite_avant: string | null;
 }
 
 /** La page d'un trimestre. `id` et `statut` sont vides tant que rien n'est enregistré : les pourcentages sont proposés. */
@@ -100,7 +135,7 @@ export interface PageTrimestre extends Omit<MiseAJourDeProjet, "id" | "statut"> 
   decide_le: string | null;
   ptba_approuve: boolean;
   activites: LigneActivite[];
-  avant: { avancement_global: string; annee: number; trimestre: number } | null;
+  avant: { avancement_global: string | null; annee: number; trimestre: number } | null;
 }
 
 export interface Trimestre {
@@ -148,12 +183,19 @@ export function useDroitsProjets() {
 }
 
 export const cheminJalons = (projet: Projet) => `/projets/${projet.id}/jalons`;
+export const cheminComposantes = (projet: Pick<Projet, "id">) => `/projets/${projet.id}/composantes`;
 export const cheminMisesAJour = (projet: Projet) => `/rapports?projet=${projet.id}`;
 
 export const useJalons = (projet: Projet) =>
   useQuery({
     queryKey: ["liste", cheminJalons(projet)],
     queryFn: ({ signal }) => appeler<Jalon[]>(cheminJalons(projet), { signal }),
+  });
+
+export const useComposantes = (projet: Pick<Projet, "id">) =>
+  useQuery({
+    queryKey: ["liste", cheminComposantes(projet)],
+    queryFn: ({ signal }) => appeler<PageListe<Composante>>(cheminComposantes(projet), { signal }),
   });
 
 /** Des plus récentes aux plus anciennes. */

@@ -212,7 +212,10 @@ def tableau_de_bord(request):
         lignes_projets.append({
             "id": projet.id, "code": projet.code, "intitule": projet.intitule,
             "entite": noms["entite"].get(str(projet.entite_id)), "etape": projet.etape,
-            "statut": projet.statut, "taux_physique": str(projet.taux_physique),
+            "statut": projet.statut,
+            "taux_physique": None if projet.taux_physique is None else str(projet.taux_physique),
+            "taux_acquis": None if projet.taux_acquis is None else str(projet.taux_acquis),
+            "activites": projet.activites, "activites_terminees": projet.activites_terminees,
             "taux_financier": None if projet.taux_financier is None else str(projet.taux_financier),
             "taux_manquant": projet.alloue is None and projet.id in finances,
             "feu": resultat.en_json()})
@@ -229,11 +232,12 @@ def tableau_de_bord(request):
 
     execution = {}
     for activite in activites:
-        ligne = execution.setdefault(activite.devise, {"budget": Decimal(0), "paye": Decimal(0),
+        ligne = execution.setdefault(activite.devise, {"budget": Decimal(0), "paye": Decimal(0), "importance": 0,
                                                        "realise_pondere": Decimal(0)})
         ligne["budget"] += activite.budget
         ligne["paye"] += activite.paye
-        ligne["realise_pondere"] += activite.realise * activite.budget
+        ligne["importance"] += activite.importance
+        ligne["realise_pondere"] += activite.realise * activite.importance
     dernieres = {}
     for courant in ptbas:  # seule la dernière version d'un PTBA attend quelque chose
         cle = (courant.projet_id, courant.annee)
@@ -261,8 +265,8 @@ def tableau_de_bord(request):
             "execution": [{"devise": devise, "budget": str(ligne["budget"]), "paye": str(ligne["paye"]),
                            "taux_execution": str(round(100 * ligne["paye"] / ligne["budget"], 1))
                            if ligne["budget"] else None,
-                           "realise": str(round(ligne["realise_pondere"] / ligne["budget"], 1))
-                           if ligne["budget"] else None}
+                           "realise": str(round(ligne["realise_pondere"] / ligne["importance"], 1))
+                           if ligne["importance"] else None}
                           for devise, ligne in execution.items()],
             "non_approuves": [{"id": courant.id, "projet_id": courant.projet_id, "annee": courant.annee,
                                "version": courant.version, "statut": courant.statut}

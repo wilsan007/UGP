@@ -92,14 +92,21 @@ describe("l'année et la version", () => {
 });
 
 describe("le tableau", () => {
-  it("a les onze colonnes du plan, dans la devise de chaque don", async () => {
+  it("a les colonnes du plan, dans la devise de chaque don", async () => {
     await ouvrir([detail(PLAN)]);
     expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual([
-      "N°", "Activité", "Responsable", "Don", "Trimestre", "Budget prévu", "Décaissé", "Reste", "% dépensé", "% réalisé", "État",
+      "N°", "Activité", "Responsable", "Don", "Trimestre", "Budget prévu", "Décaissé", "Dépense attendue", "Reste", "% dépensé", "% réalisé", "État",
     ]);
     const [premiere] = screen.getAllByTestId("activite");
     await waitFor(() => expect(cellules(premiere!)["Budget prévu"]).toBe("1 000,00USD"));
-    expect(cellules(premiere!)).toMatchObject({ Activité: "Forer", Don: "DON-1", Trimestre: "T1 à T2", Décaissé: "100,00USD", "% dépensé": "10,0 %", "% réalisé": "40,0 %", État: "En retard" });
+    expect(cellules(premiere!)).toMatchObject({ Activité: "ForerComposante : 1. Infrastructures. Importance : 3.", Don: "DON-1", Trimestre: "T1 à T2", Décaissé: "100,00USD", "% dépensé": "10,0 %", "Dépense attendue": "400,00USD", "% réalisé": "40,0 %8 sur 20 forages", État: "En retard" });
+  });
+
+  it("signale la ligne payée plus que réalisée, et elle seule", async () => {
+    await ouvrir([detail(PLAN, { activites: [{ ...ACTIVITES[0]!, paye_plus_que_realise: true }, ACTIVITES[1]!] })]);
+    const [premiere, seconde] = screen.getAllByTestId("activite");
+    expect(within(premiere!).getByText("Payé plus que réalisé")).toBeInTheDocument();
+    expect(within(seconde!).queryByText("Payé plus que réalisé")).not.toBeInTheDocument();
   });
 
   it("dit l'engagé avec le reste, au clavier comme aux lecteurs d'écran", async () => {
@@ -214,6 +221,30 @@ describe("modifier dans le tableau", () => {
     await userEvent.tab();
     expect(await screen.findAllByRole("alert")).toHaveLength(2);
     expect(ecrits(m)).toHaveLength(0);
+  });
+
+  it("rattache une activité à une composante de son don et règle son importance", async () => {
+    const m = await ouvrir(DEUX, "focal", { modifications: { "/activites/act-1": () => ({ corps: {} }) } });
+    const composante = await screen.findByLabelText("Composante, activité 1");
+    expect(within(composante).getAllByRole("option").map((o) => o.textContent)).toEqual(["1. Infrastructures", "2. Formation"]);
+    expect(screen.queryByLabelText("Composante, activité 2")).not.toBeInTheDocument(); // son don n'est pas découpé
+    await userEvent.selectOptions(composante, "2. Formation");
+    await userEvent.selectOptions(cellule("Importance, activité 1"), "5");
+    await waitFor(() => expect(ecrits(m).map((a) => a.corps)).toEqual([{ composante_id: "c-formation" }, { importance: 5 }]));
+  });
+
+  it("donne à une activité sa quantité prévue avec son unité, ou aucune", async () => {
+    const m = await ouvrir(DEUX, "focal", { modifications: { "/activites/act-1": () => ({ corps: {} }) } });
+    expect(cellule("Quantité prévue, activité 1")).toHaveValue("20 forages");
+    await reecrire("Quantité prévue, activité 1", "vingt");
+    await userEvent.tab();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Écrivez un nombre puis une unité");
+    await reecrire("Quantité prévue, activité 1", "12,5 km de piste");
+    await userEvent.tab();
+    await waitFor(() => expect(ecrits(m)).toHaveLength(1));
+    await userEvent.clear(cellule("Quantité prévue, activité 1"));
+    await userEvent.tab();
+    await waitFor(() => expect(ecrits(m).map((a) => a.corps)).toEqual([{ quantite: "12.5", unite: "km de piste" }, { quantite: null, unite: null }]));
   });
 
   it("ajoute des activités à la suite, le don et le responsable restent", async () => {

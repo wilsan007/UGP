@@ -24,7 +24,7 @@ def activites(sante, decideur):
 
 def rapport_cree(client, projet_id, annee, trimestre, **k):
     corps = {"id": str(uuid.uuid4()), "projet_id": projet_id, "annee": annee, "trimestre": trimestre,
-             "avancement_global": "50.00", "realisations": "Travaux réalisés", "difficultes": "Aucune"} | k
+             "realisations": "Travaux réalisés", "difficultes": "Aucune"} | k
     return client.post("/api/rapports", corps, format="json")
 
 

@@ -45,6 +45,8 @@ export const TABLEAU: Tableau = {
       etape: "execution",
       statut: "actif",
       taux_physique: "35.00",
+      activites: 4,
+      activites_terminees: 1,
       taux_financier: "7.2",
       taux_manquant: false,
       feu: { couleur: "rouge", mot: "Critique", raisons: ["Jalon « Livraison » en retard de 900 jours."] },

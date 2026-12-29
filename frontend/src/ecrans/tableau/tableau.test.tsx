@@ -59,7 +59,7 @@ describe("les chiffres", () => {
     const zone = screen.getByRole("region", { name: "Montants" });
     expect(net(zone.textContent)).toContain("Accordé1 000,00USDAu total 177 721,00DJF");
     expect(net(zone.textContent)).toContain("Reste à recevoir400,00USD");
-    expect(net(screen.getByTestId("projet").textContent)).toContain("CritiqueJalon « Livraison » en retard de 900 jours.35,0 %7,2 %");
+    expect(net(screen.getByTestId("projet").textContent)).toContain("CritiqueJalon « Livraison » en retard de 900 jours.35,0 %1 sur 4 Activités terminées7,2 %");
     expect(screen.getByText("Banque fictive").closest("li")?.querySelector<HTMLElement>(".tableau__jauge > span")?.style.inlineSize).toBe("100%");
     expect(screen.getByText("Fonds fictif").closest("li")?.querySelector<HTMLElement>(".tableau__jauge > span")?.style.inlineSize).toBe("25%");
     expect(net(screen.getByText("Sans taux").closest("li")?.textContent)).toContain("Taux de change manquant");

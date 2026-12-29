@@ -443,3 +443,9 @@
     white-space: normal;
   }
 }
+
+.tableau__activites {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}

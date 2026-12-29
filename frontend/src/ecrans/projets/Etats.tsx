@@ -36,7 +36,8 @@ export function EtatDuJalon({ etat }: { etat: EtatJalon }) {
 export function usePourcent() {
   const { t, i18n } = useTranslation();
   return {
-    pourcent: (valeur: string) => t("projet.pourcent", { nombre: formater(valeur, i18n.language, 1) }),
+    pourcent: (valeur: string | null) =>
+      valeur === null ? t("projet.taux_manquant") : t("projet.pourcent", { nombre: formater(valeur, i18n.language, 1) }),
     depense: (projet: Projet) =>
       projet.taux_financier !== null
         ? t("projet.pourcent", { nombre: formater(projet.taux_financier, i18n.language, 1) })
@@ -47,7 +48,7 @@ export function usePourcent() {
 }
 
 /** Une barre : le repère visuel d'un pourcentage toujours écrit à côté. */
-export function Barre({ nom, texte, valeur }: { nom: string; texte: string; valeur: string | null }) {
+export function Barre({ nom, texte, valeur, detail }: { nom: string; texte: string; valeur: string | null; detail?: string }) {
   return (
     <div className="projet__barre">
       <dt>{nom}</dt>
@@ -57,6 +58,7 @@ export function Barre({ nom, texte, valeur }: { nom: string; texte: string; vale
           <span style={{ inlineSize: `${largeurJauge(rapportDe(valeur))}%` }} />
         </dd>
       )}
+      {detail && <dd className="projet__detail">{detail}</dd>}
     </div>
   );
 }

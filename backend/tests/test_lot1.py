@@ -18,6 +18,7 @@ MODELES = ["Devise", "Organisation", "Entite", "Utilisateur", "Domaine", "Besoin
            "PtbaActivite", "Rapport", "RapportActivite", "CircuitEtape", "Decaissement", "DecaissementEtape",
            "Signature", "Derogation", "Document", "Notification", "JournalAudit", "Dossier",
            "DossierEvenement",
+           "Composante", "ComposanteVue",
            "UtilisateurVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue"]
 
 
@@ -27,7 +28,7 @@ class SerialiseurDon(serializers.ModelSerializer):
         fields = ["id", "code"]
 
 
-def test_les_29_tables_et_les_5_vues_sont_declarees():
+def test_toutes_les_tables_et_les_vues_sont_declarees():
     declarees = {n for n, v in vars(models).items()
                  if isinstance(v, type) and issubclass(v, Model) and v.__module__ == models.__name__}
     assert declarees == set(MODELES)

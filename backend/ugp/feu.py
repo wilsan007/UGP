@@ -3,15 +3,16 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from .models import DonVue, Jalon, ProjetDon, Rapport
+from .models import ActiviteVue, DonVue, Jalon, ProjetDon, Rapport
 
 ROUGE, ORANGE, VERT = "rouge", "orange", "vert"
 TERMINES = {"clos": "Clos", "annule": "Annulé"}  # plus rien à surveiller : le mot dit l'état du projet
 MOTS = {ROUGE: "Critique", ORANGE: "À surveiller", VERT: "Sous contrôle"}
 RETARD_JALON_ROUGE_JOURS = 14
 SEUIL_DEPENSE_ANORMAL = 100  # % dépensé au-delà duquel le projet est en rouge
-SEUIL_DEPENSE_ALERTE = 30  # % dépensé à partir duquel l'écart avec l'avancement se surveille
-SEUIL_ECART_DEPENSE_AVANCEMENT = 25  # points d'écart entre dépensé et avancement
+SEUIL_DEPENSE_ALERTE = 30  # % payé d'une activité à partir duquel l'écart avec son % réalisé se surveille
+SEUIL_ECART_DEPENSE_REALISE = 25  # points d'écart entre le % payé et le % réalisé d'une même activité
+ACTIVITES_CITEES = 3  # au-delà, l'alerte donne le nombre
 SEUIL_CONVENTION_JOURS = 90  # jours avant la fin d'une convention
 DELAI_RAPPORT_JOURS = 30  # jours laissés au ministère pour rendre la mise à jour trimestrielle
 
@@ -34,6 +35,12 @@ def trimestre_attendu(jour):
     return fin, fin.year, (fin.month - 1) // 3 + 1
 
 
+def paye_plus_que_realise(activite):
+    """Ligne par ligne : une activité trop payée ne se cache pas derrière une autre qui l'est peu."""
+    return (activite.taux_depense is not None and activite.taux_depense >= SEUIL_DEPENSE_ALERTE
+            and activite.taux_depense - activite.realise >= SEUIL_ECART_DEPENSE_REALISE)
+
+
 def charger(projets, aujourdhui=None, dons=None, rapports=None):
     """Ce dont `feu` a besoin pour toute une liste de projets : une requête par table, pas par projet.
 
@@ -42,7 +49,11 @@ def charger(projets, aujourdhui=None, dons=None, rapports=None):
     jour = aujourdhui or date.today()
     identifiants = [projet.id for projet in projets]
     fin, annee, trimestre = trimestre_attendu(jour)
-    jalons, conventions = defaultdict(list), defaultdict(list)
+    jalons, conventions, trop_payees = defaultdict(list), defaultdict(list), defaultdict(list)
+    for activite in ActiviteVue.objects.filter(
+            projet_id__in=identifiants, statut_ptba="approuve", paye__gt=0).order_by("annee", "numero"):
+        if paye_plus_que_realise(activite):
+            trop_payees[activite.projet_id].append(activite)
     for jalon in Jalon.objects.filter(projet_id__in=identifiants, date_reelle__isnull=True,
                                       date_prevue__lt=jour):
         jalons[jalon.projet_id].append(jalon)
@@ -61,7 +72,11 @@ def charger(projets, aujourdhui=None, dons=None, rapports=None):
         if don is not None and don.statut in ("actif", "suspendu"):
             conventions[allocation.projet_id].append(don)
     return {"jour": jour, "fin": fin, "annee": annee, "trimestre": trimestre, "jalons": jalons,
-            "rapports": valides, "conventions": conventions, "allocations": allocations}
+            "rapports": valides, "conventions": conventions, "trop_payees": trop_payees, "allocations": allocations}
+
+
+def _pourcent(valeur):
+    return f"{valeur} %".replace(".", ",")
 
 
 def feu(projet, aujourdhui=None, donnees=None):
@@ -76,10 +91,13 @@ def feu(projet, aujourdhui=None, donnees=None):
         rouge.append(f"Date de fin dépassée le {projet.date_fin:%d/%m/%Y} et projet encore actif.")
     depense = projet.taux_financier
     if depense is not None and depense > SEUIL_DEPENSE_ANORMAL:
-        rouge.append(f"Dépensé {depense} % du financement.")
-    elif (depense is not None and depense >= SEUIL_DEPENSE_ALERTE
-          and depense - projet.taux_physique >= SEUIL_ECART_DEPENSE_AVANCEMENT):
-        orange.append(f"Dépensé {depense} % pour {projet.taux_physique} % d'avancement.")
+        rouge.append(f"Dépensé {_pourcent(depense)} du financement.")
+    trop_payees = donnees["trop_payees"].get(projet.id, ())
+    for activite in trop_payees[:ACTIVITES_CITEES]:
+        orange.append(f"Activité « {activite.intitule} » ({activite.annee}) payée à "
+                      f"{_pourcent(activite.taux_depense)}, réalisée à {_pourcent(round(activite.realise, 1))}.")
+    if len(trop_payees) > ACTIVITES_CITEES:
+        orange.append(f"Autres activités payées plus que réalisées : {len(trop_payees) - ACTIVITES_CITEES}.")
 
     for jalon in donnees["jalons"].get(projet.id, ()):
         retard = (jour - jalon.date_prevue).days

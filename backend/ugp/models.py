@@ -341,10 +341,31 @@ class PtbaActivite(models.Model):
     trimestre_debut = models.SmallIntegerField()
     trimestre_fin = models.SmallIntegerField()
     budget = models.DecimalField(max_digits=20, decimal_places=2)
+    importance = models.SmallIntegerField(default=1)  # son poids dans l'avancement, sans rapport avec le budget
+    composante_id = models.UUIDField(null=True)
+    unite = models.TextField(null=True)  # « forages » ; avec `quantite`, ou vides toutes les deux
+    quantite = models.DecimalField(max_digits=18, decimal_places=2, null=True)
 
     class Meta:
         managed = False
         db_table = "ptba_activite"
+
+
+class Composante(models.Model):
+    """Le découpage de la part d'un don dans un projet : les PTBA s'en déduisent."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    don_id = models.UUIDField()
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "composante"
 
 
 class Rapport(models.Model):
@@ -355,7 +376,8 @@ class Rapport(models.Model):
     annee = models.SmallIntegerField()
     trimestre = models.SmallIntegerField()
     statut = models.TextField(default="brouillon")
-    avancement_global = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    # posé par la base (09_avancement.sql) ; vide si un taux de change manque
+    avancement_global = models.DecimalField(max_digits=5, decimal_places=2, default=0, null=True)
     realisations = models.TextField(default="")
     difficultes = models.TextField(default="")
     motif = models.TextField(default="")
@@ -378,6 +400,8 @@ class RapportActivite(models.Model):
     cle_activite = models.UUIDField()
     realise = models.DecimalField(max_digits=5, decimal_places=2)
     commentaire = models.TextField(default="")
+    quantite = models.DecimalField(max_digits=18, decimal_places=2, null=True)  # cumul fait, dans `unite`
+    unite = models.TextField(null=True)  # posée par la base, comme `realise` quand il y a une quantité
 
     class Meta:
         managed = False
@@ -618,6 +642,12 @@ class ActiviteVue(models.Model):
     reste = models.DecimalField(max_digits=20, decimal_places=2)
     taux_depense = models.DecimalField(max_digits=8, decimal_places=1, null=True)
     realise = models.DecimalField(max_digits=5, decimal_places=2)
+    importance = models.SmallIntegerField()
+    composante_id = models.UUIDField(null=True)
+    unite = models.TextField(null=True)
+    quantite = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    quantite_realisee = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    attendu = models.DecimalField(max_digits=20, decimal_places=2)  # budget × % réalisé
 
     class Meta:
         managed = False
@@ -642,11 +672,47 @@ class ProjetVue(models.Model):
     alloue = models.DecimalField(max_digits=20, decimal_places=2, null=True)
     paye = models.DecimalField(max_digits=20, decimal_places=2, null=True)
     taux_financier = models.DecimalField(max_digits=8, decimal_places=1, null=True)
-    taux_physique = models.DecimalField(max_digits=5, decimal_places=2)
+    # calculés par `avancement_projet` (plan, §7.4) ; vides si un taux de change manque entre deux devises
+    taux_physique = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    activites = models.IntegerField()
+    activites_terminees = models.IntegerField()
+    activites_sans_composante = models.IntegerField()
+    programme = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    programmation = models.DecimalField(max_digits=5, decimal_places=1, null=True)
+    realise_plan = models.DecimalField(max_digits=5, decimal_places=1, null=True)
+    taux_acquis = models.DecimalField(max_digits=5, decimal_places=1, null=True)
+    taux_execution = models.DecimalField(max_digits=8, decimal_places=1, null=True)
 
     class Meta:
         managed = False
         db_table = "v_projet"
+
+
+class ComposanteVue(models.Model):
+    """`v_composante` : ce qui est programmé, réalisé et payé sur une composante, dans la devise de son don."""
+
+    id = models.UUIDField(primary_key=True)
+    projet_id = models.UUIDField()
+    don_id = models.UUIDField()
+    don_code = models.TextField()
+    devise = models.CharField(max_length=3)
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    activites = models.IntegerField()
+    activites_terminees = models.IntegerField()
+    programme = models.DecimalField(max_digits=20, decimal_places=2)
+    a_programmer = models.DecimalField(max_digits=20, decimal_places=2)
+    engage = models.DecimalField(max_digits=20, decimal_places=2)
+    paye = models.DecimalField(max_digits=20, decimal_places=2)
+    programmation = models.DecimalField(max_digits=5, decimal_places=1, null=True)
+    realise_plan = models.DecimalField(max_digits=5, decimal_places=1, null=True)
+    taux_physique = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    taux_financier = models.DecimalField(max_digits=8, decimal_places=1, null=True)
+
+    class Meta:
+        managed = False
+        db_table = "v_composante"
 
 
 class DomaineVue(models.Model):

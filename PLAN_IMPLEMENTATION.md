@@ -29,9 +29,11 @@ Une administration centrale (Affaires étrangères ou Finances) suit chaque **fi
 
 **Amendé le 29/12/2026** ([analyse](ANALYSE_CYCLE_FINANCEMENT.md)). Entrent dans le périmètre, dans les limites des lots 14 à 20 : le dossier de financement avant le don, l'accord du bailleur sur un décaissement, l'équipe et le compte d'un projet, ses composantes et résultats, le suivi des marchés et des conventions de partenariat, le suivi des demandes de fonds.
 
+**Amendé le 30/12/2026** ([personnel et tâches](ANALYSE_PERSONNEL_TACHES.md), [circuit de paiement](ANALYSE_CIRCUIT_DECAISSEMENT.md)). Entrent aussi : le TDR, l'appel d'offres, les offres reçues, le contrat avec ses livrables et ses tranches (lots 16 et 18), le personnel, sa charge et les vues des tâches (lots 21 et 22). Restent dehors : paie, soldes de congés, messagerie, minuteur.
+
 **Prêts : suivis jusqu'à l'entrée en vigueur seulement** (requête, étude, négociation, signature, ratification). Un prêt ne crée ni don, ni allocation, ni PTBA, ni décaissement, et n'entre dans aucun total des dons.
 
-**Hors périmètre, à refuser même si cela semble utile** : exécution et remboursement des prêts, comptabilité, journaux, rapprochement bancaire, fiscalité, décomptes et paiements de marché, gestion fine des tâches.
+**Hors périmètre, à refuser même si cela semble utile** : exécution et remboursement des prêts, comptabilité, journaux, rapprochement bancaire, fiscalité, décomptes de travaux. Une tranche de contrat se paie par un décaissement ordinaire, avec ses contrôles et ses signatures.
 
 ### Glossaire
 
@@ -42,10 +44,17 @@ Une administration centrale (Affaires étrangères ou Finances) suit chaque **fi
 | Entrée en vigueur | Date à partir de laquelle la convention produit ses effets, une fois ratifiée si la loi l'exige. |
 | Accord du bailleur | Avis de non-objection : sa réponse écrite, exigée avant de payer ou de signer un marché. |
 | DAO | Dossier d'appel d'offres. |
+| TDR | Termes de référence : ce qu'on attend d'un achat ou d'une prestation, écrit avant l'appel d'offres. |
+| Mieux-disant | Offre la mieux notée, technique et prix ensemble. Pas forcément la moins chère. |
+| Titulaire | Fournisseur, consultant ou bénéficiaire qui a signé le contrat. |
+| Tranche | Part du contrat payée quand ses livrables sont acceptés. |
 | Avenant | Document qui change le montant ou la date de fin d'un don signé. |
 | Versement | Argent envoyé par le donateur. Il peut être prévu ou reçu. |
 | Allocation | Part d'un don réservée à un projet. |
 | Entité | L'administration centrale, un ministère ou une agence. |
+| Composante | Part de la convention consacrée à un grand volet du projet. Les PTBA s'en déduisent. |
+| Importance | Poids d'une activité dans l'avancement, de 1 à 10, sans rapport avec son budget. |
+| Avancement | Travail fait, compté sur les activités. À ne pas confondre avec la dépense, comptée en argent. |
 | PTBA | Plan de travail et budget annuel : un par projet et par année. |
 | Engagé | Décaissement en cours de signature ou signé, pas encore payé. |
 | Dérogation | Autorisation motivée de passer outre un contrôle précis. |
@@ -156,7 +165,7 @@ domaine ─ besoin                                                              
 | `versement` | Prévu puis reçu | Un reçu ne se réécrit pas. Erreur : ligne `regularisation` négative et motivée. |
 | `projet_don` | Allocation | Un don vers plusieurs projets ; un projet avec plusieurs dons. 0 = retirée. |
 | `ptba` | Une version du plan annuel | Une seule version approuvée par projet et par an. |
-| `ptba_activite` | Une ligne du PTBA | `cle` reste **identique** d'une version à l'autre : c'est elle qui relie les dépenses. |
+| `ptba_activite` | Une ligne du PTBA | `cle` reste **identique** d'une version à l'autre : c'est elle qui relie les dépenses. Quantité et unité prévues facultatives (« 20 forages »). |
 | `rapport` | Mise à jour trimestrielle | Seul un rapport **validé** compte dans les chiffres. |
 | `circuit_etape` | Signataires dans l'ordre | De 1 à 6 étapes. |
 | `decaissement_etape` | Copie du circuit | Changer le circuit ne touche pas les demandes en cours. |
@@ -169,9 +178,13 @@ domaine ─ besoin                                                              
 | `dossier` | 14 | `nature` prêt ou don. Un dossier de don donne au plus **un** don. |
 | `dossier_evenement` | 14 | Étapes et allers-retours, en ajout seul. L'étape courante s'en déduit. |
 | `projet_membre`, `compte_projet` | 15 | L'équipe avec ses rôles ; le compte, numéro masqué. |
-| `avis_bailleur` | 16 | Demande et réponse. Décidé, il est figé : après un refus, on redemande. |
-| `composante`, `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
-| `marche`, `marche_etape`, `contrat`, `contrat_avenant` | 18 | Suivi seulement : aucun paiement ici. |
+| `avis_bailleur` | 16 | Demande et réponse, sur un TDR, un choix, un contrat, un avenant ou un décaissement. Décidé, il est figé : après un refus, on redemande. |
+| `composante` | 17, **avancée au 29/12/2026** | Découpe la part d'un don dans un projet (migration `0008`). Montant 0 : retirée. |
+| `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
+| `seuil_passation`, `tiers` | 18 | Seuil daté, jamais codé en dur ; liste des titulaires. |
+| `consultation`, `consultation_etape`, `offre` | 18 | Une par achat, liée à une activité du PTBA par sa `cle`. Étapes en ajout seul. |
+| `contrat`, `contrat_avenant`, `livrable`, `tranche` | 18 | Le contrat réserve le budget. `decaissement.tranche_id` : une tranche, un paiement. |
+| `agent`, `tache_agent`, `absence` | 21 | Personnel sans salaire ni numéro social ; un compte est facultatif. |
 | `convention_partenariat` | 19 | Circuit propre, distinct de celui des décaissements. |
 | `demande_fonds` | 20 | Une demande rejetée se reprend par une nouvelle, liée à l'ancienne. |
 
@@ -208,6 +221,7 @@ Trois vues donnent les totaux : `v_don`, `v_activite`, `v_projet`. `v_domaine` d
 | Voir tous les projets | ✔ | ✔ | ✔ | les siens | les siens | selon son entité |
 | Gérer comptes et circuit | ✔ | | | | | |
 | Dons, versements, avenants, projets, allocations | | ✔ | | | | |
+| Composantes d'un projet | | ✔ | | lit les siennes | lit les siennes | selon son entité |
 | Référentiels, taux, besoins | ✔ | ✔ | | | | |
 | Dossiers de financement et leurs étapes | | ✔ | | lit les siens | lit les siens | selon son entité |
 | Enregistrer la réponse du bailleur | | ✔ | | | | |
@@ -338,7 +352,7 @@ Règles tranchées après les écrans (migration `0006_regles_decidees`) :
 - **Date d'opération d'un décaissement** : jamais après aujourd'hui (heure de Djibouti), à la création comme à la correction.
 - **Écran Administration** : l'administrateur a tout, le décideur lit l'audit.
 
-**Accord du bailleur (lot 16), pour les dons seulement.** Une convention peut exiger l'accord du bailleur, à partir d'un montant donné ou toujours. La demande de décaissement est alors signée par les trois signataires nationaux, puis reste « signée » : **la base refuse le paiement** (`ACCORD_BAILLEUR_MANQUANT`) tant qu'un avis obtenu, avec sa pièce, ne porte pas sur elle. Un refus est motivé. Sans dérogation.
+**Accord du bailleur (lot 16), pour les dons seulement.** Une convention peut exiger l'accord du bailleur, à partir d'un montant donné ou toujours. L'avis porte sur la demande soumise, donc figée. Il est demandé après la signature du ministère : la centrale (financement extérieur) ne signe qu'une fois l'accord obtenu (tranché le 30/12/2026). En dernier rempart, **la base refuse aussi le paiement** (`ACCORD_BAILLEUR_MANQUANT`) tant qu'un avis obtenu, avec sa pièce, ne porte pas sur elle. Un refus est motivé. Sans dérogation.
 
 ### 7.2 bis Parcours d'un dossier
 
@@ -382,11 +396,24 @@ L'ordre des étapes 5 et 6 reste à confirmer (§15).
 | Non réparti | montant − alloué |
 | Reste d'une activité | budget − engagé − payé |
 | % dépensé d'une activité | payé ÷ budget |
-| % réalisé d'une activité | Dernier rapport **validé** de l'année |
-| Total % réalisé du PTBA | Σ(% réalisé × budget) ÷ Σ budget, **par devise** |
+| % réalisé d'une activité | Dernier rapport **validé** de l'année : quantité faite ÷ quantité prévue au PTBA (méthode de TOMOTO), 100 % seulement si tout est fait ; sans quantité prévue, le pourcentage déclaré |
+| Dépense attendue d'une activité | budget × % réalisé, comparée à son décaissé **sur la même ligne** |
+| Total % réalisé du PTBA | Σ(% réalisé × importance) ÷ Σ importance, **par devise** |
 | Taux d'exécution du PTBA | Σ payé ÷ Σ budget, **par devise** |
+| Réalisé des activités planifiées | Σ(% réalisé × importance) ÷ Σ importance, sur **toutes** les activités des PTBA approuvés du projet |
+| Convention programmée | Σ budget des PTBA approuvés ÷ part de convention allouée, 100 % au plus |
+| **Avancement du projet** | réalisé des activités planifiées × convention programmée |
+| **% dépensé du projet** | Σ payé ÷ part de convention allouée |
+| Dépense attendue du projet | somme des lignes : Σ(budget × % réalisé) ÷ part de convention allouée |
+| Avancement d'une composante | les mêmes formules, sur ses activités et son montant |
 | À financer (domaine) | max(0, besoin − dons alloués aux projets du domaine) |
 | Conversion | montant × dernier taux connu à la date ; taux absent → vide |
+
+**Avancement et dépense, deux mesures distinctes** (amendé le 29/12/2026). L'avancement compte des activités, la dépense compte de l'argent : deux activités de même importance peuvent avoir des budgets très différents. Une seule fonction SQL, `avancement_projet`, donne ces chiffres partout.
+- L'avancement ne se saisit pas : le ministère donne le % de chaque activité, la base calcule le reste à l'envoi et à la validation de la mise à jour.
+- Ce que les PTBA approuvés ne couvrent pas encore compte pour 0. Approuver le plan d'une année nouvelle peut donc faire bouger l'avancement, à la hausse ou à la baisse.
+- Si un don est découpé en composantes, chaque activité qu'il finance se rattache à l'une d'elles à la soumission, et les PTBA ne dépassent pas son montant.
+- Taux de change absent sur un projet à plusieurs devises : le chiffre reste vide, jamais estimé.
 
 Un % dépensé peut dépasser 100 après une dérogation : affichez-le tel quel.
 
@@ -397,7 +424,7 @@ Un % dépensé peut dépasser 100 après une dérogation : affichez-le tel quel.
 | Couleur | Condition |
 |---|---|
 | Rouge | Date de fin dépassée et projet encore actif, **ou** jalon en retard de plus de 14 jours, **ou** dépensé > 100 % |
-| Orange | Jalon en retard, **ou** dépensé ≥ 30 % et dépensé − avancement ≥ 25 points, **ou** mise à jour du trimestre manquante, **ou** convention qui finit dans moins de 90 jours |
+| Orange | Jalon en retard, **ou** une **activité** d'un PTBA approuvé payée à 30 % ou plus et payée − réalisée ≥ 25 points (jugée ligne par ligne, l'activité est nommée), **ou** mise à jour du trimestre manquante, **ou** convention qui finit dans moins de 90 jours |
 | Vert | Aucun de ces cas |
 
 Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des raisons**. Seuils en constantes nommées. La couleur est toujours accompagnée d'un mot.
@@ -414,7 +441,26 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | Signature en attente depuis 3 jours | Signataire de l'étape | `SIGN:<demande>:<rang>` |
 | Dossier sans événement depuis 30 jours | Gestionnaires | `DOSS:<dossier>:<événement>` |
 
+Avec les lots 16, 18 et 21 : avis du bailleur sans réponse, date limite d'un appel d'offres, livrable attendu, contrat ou garantie qui finit, livrable accepté sans demande de paiement.
+
 La commande `alertes` parcourt les comptes actifs. Pour chacun : une transaction, `ouvrir(utilisateur.pk)`, puis insertion de **ses** alertes avec `ON CONFLICT DO NOTHING`. Chacun ne peut ainsi recevoir que ce qu'il a le droit de voir. Modèle dans [test_noyau.py](plan/noyau/tests/test_noyau.py).
+
+### 7.7 De l'activité au paiement
+
+Amendé le 30/12/2026 ; détail et exemple dans l'[analyse](ANALYSE_CIRCUIT_DECAISSEMENT.md).
+
+Activité approuvée → TDR → accord du bailleur → procédure selon le montant → appel d'offres → offres → choix → contrat → livrable accepté → décaissement de la tranche.
+
+- **Seuil : 5 000 000 FDJ ou équivalent**, dans `seuil_passation`. À partir du seuil, la commission des marchés vise le dossier ; en dessous, la procédure est interne. **Il y a un appel d'offres dans les deux cas.** Conversion au taux connu à la date du TDR ; taux absent : refus.
+- Une offre retenue qui atteint le seuil après une procédure interne ne donne pas de contrat : retour à la commission. Plusieurs consultations sous le seuil pour une même activité, dont la somme l'atteint, déclenchent une alerte.
+- Toutes les offres reçues sont enregistrées. Aucun montant avant la date limite ; une offre en retard est « hors délai » et non évaluée.
+- Le mieux-disant est la meilleure note totale, avec des poids fixés avant l'ouverture. Un autre choix se motive.
+- Le contrat signé **réserve** le budget de l'activité : l'engagé compte alors le reste des contrats, sans compter deux fois une tranche déjà en décaissement.
+- La somme des tranches égale le montant du contrat, avenants compris. Une tranche se paie une fois, livrables acceptés. Une avance est une tranche sans livrable, signalée.
+- Le bénéficiaire, la devise et l'activité du décaissement viennent du contrat. Une même facture d'un même titulaire ne se paie pas deux fois.
+- **Paiement direct** par le bailleur : réception et paiement s'enregistrent ensemble, pour que `FONDS_RECUS` reste vrai.
+- Chaque étape ouvre une tâche (lot 14 bis) avec responsable, échéance et document attendu. L'étape ferme la tâche, jamais l'inverse.
+- Se passer de TDR ou d'appel d'offres exige une dispense motivée du décideur.
 
 ---
 
@@ -436,6 +482,7 @@ Tout est sous `/api`, en JSON, avec session par cookie et jeton CSRF. Tout est f
 | `/donateurs`, `/domaines`, `/entites`, `/taux`, `/besoins` | GET, POST, PATCH | selon §5 | `/taux` : pas de PATCH |
 | `/projets`, `/projets/<id>` | GET, POST, PATCH | gestionnaire pour écrire | |
 | `/projets/<id>/allocations`, `/jalons` | GET, POST, PATCH | gestionnaire ; jalons : ministère | |
+| `/projets/<id>/composantes`, `/composantes/<id>` | GET, POST, PATCH | gestionnaire pour écrire | montant 0 : retirée |
 | `/ptba?projet=&annee=` | GET, POST | saisie | |
 | `/ptba/<id>` | GET | tous | activités et totaux par devise |
 | `/ptba/<id>/activites` | POST, PATCH, DELETE | saisie | brouillon seulement |
@@ -542,7 +589,7 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 - Quatre chiffres : accordé, reçu, dépensé, reste à recevoir. Par devise, avec un total converti si les taux existent.
 - Projets : nom, ministère, étape, feu et raisons, % avancement, % dépensé.
 - Répartition par donateur, ministère, domaine : barres horizontales triées, avec valeurs. Pas de camembert.
-- PTBA : taux d'exécution, liste des PTBA non approuvés.
+- PTBA : taux d'exécution (argent) et réalisé (activités), liste des PTBA non approuvés.
 - « À faire » : ce qui attend **cet** utilisateur (signatures, validations, saisies).
 - Dossiers en cours, par étape, prêts et dons séparés (lot 14).
 - Bouton « Rapport de synthèse » : page d'impression.
@@ -559,15 +606,16 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 
 **Projets**
 - Liste avec feu, ou frise des dates (une barre par projet, ses jalons).
-- Fiche : étape, deux barres (avancement, dépensé), prochaine échéance, difficultés du dernier rapport validé, financements, jalons, mises à jour, documents.
-- Formulaire trimestriel **sur une page** : avancement global, % par activité, réalisations, difficultés, preuves.
+- Fiche : étape, deux barres (avancement, dépensé), activités terminées sur planifiées, dépense attendue, convention programmée, prochaine échéance, difficultés du dernier rapport validé, financements, composantes, jalons, mises à jour, documents.
+- Formulaire trimestriel **sur une page** : % par activité (l'avancement global est calculé), réalisations, difficultés, preuves.
 
 **PTBA**
 - Choix du projet, de l'année, de la version. Bandeau d'état.
 
-| N° | Activité | Responsable | Don | Trimestre | Budget prévu | Décaissé | Reste | % dépensé | % réalisé | État |
+| N° | Activité | Responsable | Don | Trimestre | Budget prévu | Décaissé | Dépense attendue | Reste | % dépensé | % réalisé | État |
 |---|---|---|---|---|---|---|---|---|---|---|
 
+- Sous l'intitulé : la composante et l'importance.
 - Ligne de total (§7.4). « Reste » tient compte de l'engagé : montrez l'engagé au survol et au clavier.
 - État d'une ligne : Non commencé (0 %), En cours, Terminé (100 %), En retard (trimestre de fin passé et < 100 %).
 - Brouillon : modification dans le tableau. Révision : lignes ajoutées, modifiées et retirées signalées en texte.
@@ -772,7 +820,7 @@ Voir §12. **Fini quand** une restauration complète a été faite sur une machi
 
 Voir §13, avec de vrais agents de l'administration et des données fictives.
 
-### Lots 14 à 20 — Le cycle complet d'un financement
+### Lots 14 à 22 — Le cycle complet d'un financement
 
 À faire **avant** la recette (lot 13). Sources : TOMOTO, branche `audit-corrections`, en lecture seule ; compta pour les règles seulement, car sa technique est différente. Détail des reprises dans l'[analyse](ANALYSE_CYCLE_FINANCEMENT.md). Chaque table suit le §6.5.
 
@@ -795,15 +843,21 @@ Voir §13, avec de vrais agents de l'administration et des données fictives.
 
 ### Lot 16 — Accord du bailleur
 
-`avis_bailleur`, repris de `marches/avis.py` et ouvert aux décaissements ; exigence et seuil réglés par don. **Fini quand :** un paiement sans l'accord exigé est refusé par la base, même en SQL direct.
+`avis_bailleur`, repris de `marches/avis.py` et ouvert aux TDR et aux décaissements ; exigence et seuil réglés par don. Paiement direct (§7.7). **Fini quand :** un paiement sans l'accord exigé est refusé par la base, même en SQL direct.
 
 ### Lot 17 — Composantes et résultats
 
-Composantes, indicateurs (départ, cible, mesuré), saisie dans la mise à jour trimestrielle. **Fini quand :** seule une mise à jour validée compte dans les résultats.
+Composantes : **faites le 29/12/2026** avec le calcul de l'avancement (§7.4). Reste : indicateurs (départ, cible, mesuré), saisie dans la mise à jour trimestrielle. **Fini quand :** seule une mise à jour validée compte dans les résultats.
 
-### Lot 18 — Marchés
+### Lot 18 — De l'appel d'offres à la tranche payée
 
-Plan de passation, étapes, contrat, avenants, garanties. **Fini quand :** un marché soumis à avis ne se signe pas sans lui, et un décaissement peut citer son contrat.
+Règles du §7.7. Demande le lot 16 et le lot 14 bis.
+
+1. **18a, consultation** : TDR, seuil, commission, appel d'offres, offres reçues, évaluation, procès-verbal. Seuils et dates repris de `marches/plan.py` ; TDR, offres et évaluation à créer.
+2. **18b, contrat** : titulaires, contrat, avenants, garanties, livrables, tranches, budget réservé. Repris de `marches/contrats.py` et de `budget/engagements.py`.
+3. **18c, paiement** : décaissement né d'une tranche, facture en double refusée, prévisions par mois.
+
+**Fini quand :** un achat de 12 millions FDJ passe par la commission et se paie en quatre tranches, un achat de 3 millions suit la procédure interne, et chaque raccourci est refusé par la base.
 
 ### Lot 19 — Conventions de partenariat
 
@@ -812,6 +866,14 @@ Partenaire, montant, circuit de validation, avenants. **Fini quand :** un décai
 ### Lot 20 — Demandes de fonds et invitations
 
 Suivi des demandes adressées au bailleur ; invitation par courriel, envoyée hors de la requête d'écriture (§6.4). **Fini quand :** une demande rejetée se reprend sans perdre son historique.
+
+### Lot 21 — Personnel et charge
+
+Agents, équipe d'un projet (avec le lot 15), assignation des tâches, heures estimées, absences, charge par personne et par semaine. Reprises : P1 à P6 et C1 à C6 de l'[analyse](ANALYSE_PERSONNEL_TACHES.md). **Fini quand :** une surcharge se voit avant d'assigner, et un ministère ne voit que ses agents.
+
+### Lot 22 — Vues des tâches
+
+Mes tâches, kanban, calendrier, Gantt, d'après Compta (règles reprises, écrans réécrits avec les jetons d'UGP). **Fini quand :** chaque vue montre les mêmes tâches, en clair, en sombre, au clavier et à 375 px.
 
 ---
 
@@ -935,6 +997,8 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 
 | Question | Par défaut |
 |---|---|
+| Quelle importance donner à chaque activité ? | 1 pour toutes ; le ministère la règle de 1 à 10 dans le PTBA |
+| Qui découpe la convention en composantes ? | Le gestionnaire central |
 | Qui signe, et dans quel ordre ? | Responsable du ministère, gestionnaire central, décideur |
 | Rythme des mises à jour ? | Trimestriel, 30 jours de délai |
 | Un décaissement exige-t-il que les fonds soient reçus ? | Oui, sans dérogation |
@@ -952,4 +1016,11 @@ Rien ne bloque le début : la valeur par défaut est déjà en place.
 | Conseil des ministres avant le Parlement ? | Oui |
 | Toutes les conventions sont-elles ratifiées ? | Non : étape « non requise », avec motif |
 | Qui donne le dernier accord sur un décaissement de don ? | Le bailleur, si la convention l'exige ; réponse saisie avec sa pièce |
-| Jusqu'où suivre les marchés ? | Calendrier, avis, contrat ; ni décompte ni paiement |
+| Jusqu'où suivre les marchés ? | **Tranché le 30/12/2026** : du TDR au paiement par tranche ; ni décompte de travaux ni comptabilité |
+| Exactement 5 millions FDJ : commission des marchés ? | Oui |
+| L'accord du bailleur sur un paiement précède-t-il la signature du financement extérieur ? | **Tranché le 30/12/2026** : oui |
+| « Financement extérieur » est-il l'étape 2 du circuit ? | Oui, le gestionnaire central |
+| Délai et nombre minimal d'offres ? | Aucun imposé ; date limite saisie |
+| Quels achats se passent de TDR ou d'appel d'offres ? | Dispense motivée du décideur |
+| Heures par semaine, jours ouvrés, jours fériés ? | À donner avant le lot 21 |
+| Suit-on le temps réellement passé ? | Non, heures estimées seulement |

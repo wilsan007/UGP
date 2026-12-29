@@ -11,6 +11,7 @@ import hashlib
 import secrets
 import uuid
 from datetime import date, timedelta
+from decimal import ROUND_DOWN
 from decimal import Decimal as D
 
 from django.conf import settings
@@ -22,6 +23,7 @@ from ugp.dates import aujourdhui
 from ugp.feu import trimestre_attendu
 from ugp.models import (
     Besoin,
+    Composante,
     Decaissement,
     Document,
     Domaine,
@@ -93,7 +95,7 @@ VERSEMENTS = {
                    (2, "2026-09-01", "1000000", None, None, "")],
     "DON-BM-EDU": [(1, "2025-02-01", "1200000", "2025-02-06", "1200000", "BM-2025-02")],
     "DON-FD-AGR": [(1, "2025-03-01", "350000000", "2025-03-03", "350000000", "FD-2025-01")],
-    "DON-ONG-SAN": [(1, "2026-01-10", "150000", "2026-01-12", "150000", "ONG-2026-01")],
+    "DON-ONG-SAN": [(1, "2026-01-10", "180000", "2026-01-12", "180000", "ONG-2026-01")],
 }
 OBLIGATIONS = [
     ("DON-BM-SAN", "Rapport semestriel d'exécution", "2026-07-31", None),  # échue : alerte
@@ -109,65 +111,57 @@ JALONS = [
     ("P-EDU-1", "Sélection des écoles", "identification", "2026-10-31", "2026-11-10"),
     ("P-AGR-2", "Convention avec les coopératives", "financement", "2026-12-31", None),
 ]
-# code, entité, domaine, intitulé, don, allocation, début, fin, étape, avancement du dernier rapport
+# code, entité, domaine, intitulé, don, allocation, début, fin, étape
 PROJETS = [
-    # code, entité, domaine, intitulé, don, allocation, début, fin, étape, avancement
     ("P-SAN-1", "SAN", "SAN", "Hôpitaux de district", "DON-BM-SAN", "3000000",
-     "2024-06-01", "2028-06-30", "execution", "62.00"),
+     "2024-06-01", "2028-06-30", "execution"),
     ("P-SAN-2", "SAN", "SAN", "Santé maternelle et infantile", "DON-ONG-SAN", "200000",
-     "2026-02-01", "2027-02-28", "passation", "35.00"),
+     "2026-02-01", "2027-02-28", "passation"),
     ("P-EAU-1", "EAU", "EAU", "Adduction d'eau rurale", "DON-UE-EAU", "2500000",
-     "2024-09-01", "2027-06-30", "execution", "40.00"),
+     "2024-09-01", "2027-06-30", "execution"),
     ("P-EAU-2", "EAU", "EAU", "Assainissement scolaire", "DON-UE-EAU", "500000",
-     "2026-03-01", "2027-09-30", "passation", "25.00"),
+     "2026-03-01", "2027-09-30", "passation"),
     ("P-EDU-1", "EDU", "EDU", "Écoles primaires", "DON-BM-EDU", "1500000",
-     "2025-04-01", "2029-03-31", "execution", "55.00"),
+     "2025-04-01", "2029-03-31", "execution"),
     ("P-EDU-2", "EDU", "EDU", "Formation des enseignants", "DON-BM-EDU", "500000",
-     "2025-09-01", "2029-03-31", "execution", "30.00"),
+     "2025-09-01", "2029-03-31", "execution"),
     ("P-AGR-1", "AGR", "AGR", "Irrigation de la plaine", "DON-FD-AGR", "400000000",
-     "2025-05-01", "2029-03-31", "execution", "45.00"),
+     "2025-05-01", "2029-03-31", "execution"),
     ("P-AGR-2", "AGR", "AGR", "Appui aux coopératives", "DON-FD-AGR", "100000000",
-     "2026-01-01", "2029-03-31", "identification", "20.00"),
+     "2026-01-01", "2029-03-31", "identification"),
 ]
-# Un PTBA d'année n'est pas « deux lignes » : cinq activités, réparties sur les quatre trimestres.
-# (intitulé, trimestre de début, trimestre de fin, poids). Le plus gros poids porte le reliquat
-# d'arrondi de la ventilation, pour que la somme des activités égale exactement le budget de l'année.
+# La part du don se découpe en composantes ; chaque PTBA annuel s'en déduit, activité par activité.
+COMPOSANTES = ["Infrastructures et équipements", "Renforcement des capacités", "Gestion, suivi et communication"]
+# (intitulé, composante, trimestre de début, trimestre de fin, part du budget de l'année, importance, quantité et
+# unité prévues ou rien : l'activité se mesure alors en pourcentage).
+# Part du budget et importance ne se suivent pas : former pèse dans l'avancement et coûte peu.
 ACTIVITES = [
-    ("Études, passation et mobilisation", 1, 2, 50),
-    ("Travaux et équipements", 1, 4, 25),
-    ("Formation et renforcement des capacités", 2, 3, 10),
-    ("Suivi, évaluation et audit", 2, 4, 10),
-    ("Communication et redevabilité", 3, 4, 5),
+    ("Études, passation et mobilisation", 0, 1, 2, 10, 1, (5, "dossiers")),
+    ("Travaux et équipements", 0, 1, 4, 55, 3, (20, "ouvrages")),
+    ("Formation et renforcement des capacités", 1, 2, 3, 15, 2, (40, "agents formés")),
+    ("Suivi, évaluation et audit", 2, 2, 4, 12, 1, None),
+    ("Communication et redevabilité", 2, 3, 4, 8, 1, None),
 ]
-# projet, activité (n°), montant, jours avant la fin du trimestre de référence, état atteint, référence
-# Montants calés sur l'avancement déclaré de chaque projet (voir PROJETS) : la démonstration ne doit
-# pas montrer un projet à 62 % d'avancement avec 3 % de dépenses. Le total payé par activité reste
-# sous son budget (40 % et 30 % de l'allocation), et sous les fonds reçus du don.
-DECAISSEMENTS = [
-    # P-SAN-1 : 62 % de 3 000 000 = 1 860 000 (l'activité 1 plafonne à 1 200 000)
-    ("P-SAN-1", 1, "1200000", 90, "paye", "VIR-DEMO-001"),
-    ("P-SAN-1", 2, "600000", 45, "paye", "VIR-DEMO-002"),
-    ("P-SAN-1", 2, "50000", 30, "signe", ""),
-    ("P-SAN-1", 2, "30000", 12, "en_signature", ""),
-    ("P-SAN-1", 2, "20000", 5, "brouillon", ""),
-    # P-EAU-1 : 40 % de 2 500 000 = 1 000 000
-    ("P-EAU-1", 1, "800000", 80, "paye", "VIR-DEMO-003"),
-    ("P-EAU-1", 2, "200000", 40, "paye", "VIR-DEMO-004"),
-    # P-EDU-1 : 55 % de 1 500 000 = 825 000
-    ("P-EDU-1", 1, "600000", 75, "paye", "VIR-DEMO-005"),
-    ("P-EDU-1", 2, "225000", 35, "paye", "VIR-DEMO-006"),
-    # P-AGR-1 : 45 % de 400 000 000 = 180 000 000
-    ("P-AGR-1", 1, "160000000", 85, "paye", "VIR-DEMO-007"),
-    ("P-AGR-1", 2, "20000000", 50, "paye", "VIR-DEMO-008"),
-    # P-AGR-2 : 20 % de 100 000 000 = 20 000 000, plus une demande en signature
-    ("P-AGR-2", 1, "20000000", 60, "paye", "VIR-DEMO-009"),
-    ("P-AGR-2", 1, "5000000", 3, "signe", ""),
-    # P-SAN-2 : 35 % de 200 000 = 70 000
-    ("P-SAN-2", 1, "70000", 55, "paye", "VIR-DEMO-010"),
-    # P-EAU-2 : 25 % de 500 000 = 125 000
-    ("P-EAU-2", 1, "125000", 45, "paye", "VIR-DEMO-011"),
-    # P-EDU-2 : 30 % de 500 000 = 150 000
-    ("P-EDU-2", 1, "150000", 40, "paye", "VIR-DEMO-012"),
+# Pour chaque activité : (% réalisé, % de son budget payé). Les deux sont indépendants, comme sur un vrai
+# projet ; l'avancement et la dépense du projet s'en CALCULENT, ils ne sont écrits nulle part.
+ANNEES_PASSEES = [(100, 95), (100, 88), (90, 70), (100, 100), (100, 60)]
+ANNEE_SUIVIE = {
+    "P-SAN-1": [(100, 90), (40, 70), (60, 30), (50, 35), (20, 10)],
+    "P-SAN-2": [(100, 100), (0, 100), (20, 10), (20, 15), (0, 0)],  # équipements payés, pas livrés : alerte
+    "P-EAU-1": [(100, 85), (70, 45), (50, 40), (60, 50), (30, 0)],
+    "P-EAU-2": [(100, 70), (5, 0), (80, 40), (40, 30), (50, 50)],  # avance beaucoup, dépense peu
+    "P-EDU-1": [(100, 95), (55, 60), (100, 75), (50, 40), (40, 20)],
+    "P-EDU-2": [(100, 60), (10, 0), (75, 65), (50, 25), (0, 0)],
+    "P-AGR-1": [(100, 100), (30, 50), (25, 10), (40, 40), (10, 0)],
+    "P-AGR-2": [(60, 50), (0, 0), (40, 15), (20, 0), (0, 0)],
+}
+AVANT_LA_FIN = [90, 45, 40, 30, 20]  # jours entre le paiement de chaque activité et la fin du trimestre suivi
+# Demandes encore en chemin : projet, activité (n°), % du budget de l'activité, jours avant la fin, état atteint
+EN_CHEMIN = [
+    ("P-SAN-1", 2, 5, 30, "signe"),
+    ("P-SAN-1", 2, 3, 12, "en_signature"),
+    ("P-SAN-1", 2, 2, 5, "brouillon"),
+    ("P-AGR-2", 1, 20, 3, "signe"),
 ]
 
 
@@ -175,6 +169,12 @@ def ajouter_mois(jour, mois):
     rang = jour.year * 12 + jour.month - 1 + mois
     annee, mois = rang // 12, rang % 12 + 1
     return date(annee, mois, min(jour.day, calendar.monthrange(annee, mois)[1]))
+
+
+def mois_actifs(projet, annee):
+    """Les mois du projet dans cette année : une année entamée en juin ne reçoit pas un budget entier."""
+    debut, fin = max(projet.date_debut, date(annee, 1, 1)), min(projet.date_fin, date(annee, 12, 31))
+    return max(1, fin.month - debut.month + 1) if debut <= fin else 1
 
 
 class Command(BaseCommand):
@@ -322,12 +322,12 @@ class Command(BaseCommand):
                                          echeance=self.jour(echeance),
                                          remplie_le=self.jour(remplie))
         self.projets = {}
-        for code, entite, domaine, intitule, don, allocation, debut, fin, etape, avancement in PROJETS:
+        for code, entite, domaine, intitule, don, allocation, debut, fin, etape in PROJETS:
             p = Projet.objects.create(org_id=self.org.id, entite_id=self.entites[entite].id, code=code,
                                       intitule=intitule, domaine_id=self.domaines[domaine].id,
                                       responsable="Chef de projet", date_debut=self.jour(debut),
                                       date_fin=self.jour(fin), etape=etape, cree_par=gestion.pk)
-            self.projets[code] = (p, entite, D(allocation), don, D(avancement))
+            self.projets[code] = (p, entite, D(allocation), don)
             ProjetDon.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                                      don_id=self.dons[don].id, montant_alloue=D(allocation))
         for code, intitule, etape, prevue, reelle in JALONS:
@@ -339,88 +339,111 @@ class Command(BaseCommand):
     def _ptba_et_rapports(self):
         """Un PTBA par année du projet, chacun avec cinq activités réparties sur les trimestres.
 
-        L'allocation est ventilée sur les années, puis chaque année sur ses activités (`ventiler`,
-        repris de TOMOTO) : la somme des PTBA d'un projet redonne exactement son allocation, au pas
-        de la devise. Le passé et l'année en cours sont approuvés, les années à venir restent en
-        brouillon. Préparés par le ministère, approuvés par le décideur (séparation des tâches)."""
+        L'allocation est ventilée sur les années selon leurs mois d'activité, puis chaque année sur ses activités
+        (`ventiler`, repris de TOMOTO) : la somme des PTBA d'un projet redonne exactement son allocation,
+        au pas de la devise, et les composantes sont la somme de leurs activités. Le passé et l'année en
+        cours sont approuvés, les années à venir restent en brouillon : elles ne comptent pas encore.
+        Préparés par le ministère, approuvés par le décideur (séparation des tâches)."""
         self.ptbas, a_approuver, rapports = {}, [], []
-        parts_activites = normaliser_parts([poids for *_, poids in ACTIVITES])
-        for code, (p, entite, allocation, don, avancement) in self.projets.items():
-            focal = f"focal.{entite.lower()}@demo.dj"
-            self.comme(focal)
+        parts_activites = list(enumerate(normaliser_parts([a[4] for a in ACTIVITES])))
+        for code, (p, entite, allocation, don) in self.projets.items():
             pas = pas_de_devise(0 if self.dons[don].devise == "DJF" else 2)
             annees = list(range(p.date_debut.year, p.date_fin.year + 1))
             if self.annee not in annees:  # la démo reste chargeable même après la fin du projet
                 annees = sorted([*annees, self.annee])
-            courante = self.annee
-            autres = [a for a in annees if a != courante]
-            # L'année du rapport et des décaissements porte le plus gros budget ; le reste de
-            # l'allocation se répartit à parts égales sur les autres années du projet.
-            part_courante = min(95, int(avancement) + 40)
-            poids = ([D(part_courante) if a == courante else D(100 - part_courante) / len(autres)
-                      for a in annees] if autres else [D(100)])
-            budgets = dict(ventiler(allocation, list(zip(annees, normaliser_parts(poids), strict=True)),
-                                    porteur=courante, pas=pas))
+            parts_annees = normaliser_parts([mois_actifs(p, annee) for annee in annees])
+            budgets = ventiler(allocation, list(zip(annees, parts_annees, strict=True)), porteur=self.annee, pas=pas)
+            plans = {annee: [m for _, m in ventiler(budget, parts_activites, porteur=1, pas=pas)]
+                     for annee, budget in budgets}
+            self.comme("gestion@demo.dj")
+            composantes = []
+            for rang, intitule in enumerate(COMPOSANTES):
+                composantes.append(Composante.objects.create(
+                    org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id, don_id=self.dons[don].id,
+                    numero=rang + 1, intitule=intitule,
+                    montant=sum(plan[i] for plan in plans.values() for i, a in enumerate(ACTIVITES) if a[1] == rang)))
+            focal = f"focal.{entite.lower()}@demo.dj"
+            self.comme(focal)
             for annee in annees:
                 ptba = Ptba(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                             annee=annee, cree_par=self.comptes[focal].pk)
                 ptba.save(force_insert=True)
-                activites = ventiler(budgets[annee],
-                                     list(zip(range(len(ACTIVITES)), parts_activites, strict=True)),
-                                     porteur=0, pas=pas)
-                for numero, ((intitule, debut, fin, _poids), (_cle, budget)) in enumerate(
-                        zip(ACTIVITES, activites, strict=True), start=1):
+                for numero, ((intitule, rang, debut, fin, _part, importance, prevu), budget) in enumerate(
+                        zip(ACTIVITES, plans[annee], strict=True), start=1):
                     PtbaActivite.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                                                 ptba_id=ptba.id, numero=numero, intitule=intitule,
                                                 responsable="Chef de projet", don_id=self.dons[don].id,
-                                                trimestre_debut=debut, trimestre_fin=fin, budget=budget)
+                                                trimestre_debut=debut, trimestre_fin=fin, budget=budget,
+                                                importance=importance, composante_id=composantes[rang].id,
+                                                quantite=prevu and prevu[0], unite=prevu and prevu[1])
                 if annee <= self.annee_courante:  # le passé et l'année en cours sont approuvés
                     ptba.statut = "soumis"
                     ptba.save(update_fields=["statut"])
                     a_approuver.append(ptba)
-                if annee == self.annee:  # celui que suivent le rapport et les décaissements
-                    self.ptbas[code] = ptba
+                self.ptbas[code, annee] = ptba
         self.comme("decideur@demo.dj")
         for ptba in a_approuver:
             ptba.statut = "approuve"
             ptba.save(update_fields=["statut"])
-        # Mise à jour du trimestre écoulé : le rapport ne compte qu'une fois validé.
-        for code, (p, entite, _allocation, _don, avancement) in self.projets.items():
+        # Une mise à jour en fin de chaque année passée, puis celle du trimestre écoulé. Elle ne donne que le
+        # % de chaque activité : la base en calcule l'avancement global, et n'en tient compte qu'une fois validée.
+        for (code, annee), ptba in self.ptbas.items():
+            if annee > self.annee:
+                continue
+            p, entite, *_ = self.projets[code]
             focal = f"focal.{entite.lower()}@demo.dj"
             self.comme(focal)
             r = Rapport(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
-                        annee=self.annee, trimestre=self.trimestre, avancement_global=avancement,
+                        annee=annee, trimestre=self.trimestre if annee == self.annee else 4,
                         realisations="Travaux et formations du trimestre réalisés.",
                         difficultes="Retards d'approvisionnement.", cree_par=self.comptes[focal].pk)
             r.save(force_insert=True)
-            for a in PtbaActivite.objects.filter(ptba_id=self.ptbas[code].id).order_by("numero"):
+            for a, (realise, _paye) in zip(PtbaActivite.objects.filter(ptba_id=ptba.id).order_by("numero"),
+                                           self._execution(code, annee), strict=True):
                 RapportActivite.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
-                                               rapport_id=r.id, cle_activite=a.cle,
-                                               realise=min(D("100"), avancement + D("5")))
+                                               rapport_id=r.id, cle_activite=a.cle, realise=D(realise),
+                                               quantite=a.quantite and a.quantite * realise / 100)
             r.statut = "soumis"
             r.save(update_fields=["statut"])
             rapports.append(r)
         self.comme("gestion@demo.dj")
-        for r in rapports:
+        for r in sorted(rapports, key=lambda r: r.annee):
             r.statut = "valide"
             r.save(update_fields=["statut"])
 
+    def _execution(self, code, annee):
+        return ANNEE_SUIVIE[code] if annee == self.annee else ANNEES_PASSEES
+
+    def _demandes(self):
+        """(projet, année, n° d'activité, % du budget, date, état) : les paiements, puis ce qui est en chemin."""
+        for code, annee in sorted(self.ptbas, key=lambda cle: (cle[1], cle[0])):
+            if annee > self.annee:
+                continue
+            for numero, ((_realise, part), avant) in enumerate(
+                    zip(self._execution(code, annee), AVANT_LA_FIN, strict=True), start=1):
+                jour = (self.fin - timedelta(days=avant) if annee == self.annee
+                        else max(date(annee, 11, 15), self.projets[code][0].date_debut))
+                if part:
+                    yield code, annee, numero, part, jour, "paye"
+        for code, numero, part, avant, etat in EN_CHEMIN:
+            yield code, self.annee, numero, part, self.fin - timedelta(days=avant), etat
+
     def _decaissements(self):
         """Chaque demande : pièce jointe, contrôle, circuit copié, signatures dans l'ordre, paiement."""
-        for i, (code, numero_activite, montant, avant, etat, reference) in enumerate(DECAISSEMENTS, start=1):
+        for i, (code, annee, numero_activite, part, voulu, etat) in enumerate(self._demandes(), start=1):
             # La date d'opération reste dans l'année du PTBA : le contrôle ACTIVITE_PTBA l'exige,
             # et « 90 jours avant la fin du trimestre » peut tomber sur l'année précédente.
-            jour = max(self.fin - timedelta(days=avant), date(self.annee, 1, 1))
-            p, entite, _allocation, _don, _avancement = self.projets[code]
+            jour = max(voulu, date(annee, 1, 1))
+            p, entite, *_ = self.projets[code]
             c = entite.lower()
             focal = f"focal.{c}@demo.dj"
             self.comme(focal)
-            activite = PtbaActivite.objects.get(ptba_id=self.ptbas[code].id, numero=numero_activite)
+            activite = PtbaActivite.objects.get(ptba_id=self.ptbas[code, annee].id, numero=numero_activite)
             d = Decaissement(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                              don_id=activite.don_id, activite_id=activite.id,
                              objet=f"Paiement {i} — {activite.intitule}", beneficiaire="Fournisseur fictif",
-                             montant=D(montant), date_operation=jour,
-                             cree_par=self.comptes[focal].pk)
+                             montant=(activite.budget * part / 100).quantize(D(1), rounding=ROUND_DOWN),
+                             date_operation=jour, cree_par=self.comptes[focal].pk)
             d.save(force_insert=True)
             d.refresh_from_db()  # `numero` est donné par le déclencheur
             Document.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
@@ -446,7 +469,7 @@ class Command(BaseCommand):
             if etat != "paye":
                 continue
             self.comme("gestion@demo.dj")
-            d.statut, d.reference_paiement = "paye", reference
+            d.statut, d.reference_paiement = "paye", f"VIR-DEMO-{i:03d}"
             d.paye_le = jour + timedelta(days=5)
             d.save(update_fields=["statut", "paye_le", "reference_paiement"])
 

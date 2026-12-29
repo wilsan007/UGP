@@ -225,6 +225,10 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
                   <td data-label={titres[4]} className="num">
                     {pourcent(p.taux_physique)}
                     <Progres valeur={p.taux_physique} />
+                    <span className="tableau__activites">
+                      {t("composante.activites_sur", { finies: p.activites_terminees, total: p.activites })}
+                      <span className="visually-hidden"> {t("composante.activites")}</span>
+                    </span>
                   </td>
                   <td data-label={titres[5]} className="num">
                     {depense(p)}

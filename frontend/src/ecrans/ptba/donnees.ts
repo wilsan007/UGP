@@ -44,9 +44,22 @@ export interface Activite {
   taux_depense: string | null;
   realise: string;
   etat: EtatActivite;
+  /** Son poids dans l'avancement, de 1 à 10, sans rapport avec son budget. */
+  importance: number;
+  composante_id: string | null;
+  /** « 1. Infrastructures ». */
+  composante: string | null;
+  /** Ce qu'elle doit produire (« 20 », « forages ») ; vides : elle se mesure en pourcentage. */
+  unite: string | null;
+  quantite: string | null;
+  /** Le cumul fait, au dernier trimestre validé. */
+  quantite_realisee: string | null;
+  /** Son budget × son % réalisé : ce que le travail fait devait coûter. */
+  attendu: string;
+  paye_plus_que_realise: boolean;
   /** Par rapport à la version révisée (`comparee_a`) ; `avant` ne porte que ce qui a changé. */
   changement?: "ajoutee" | "modifiee" | null;
-  avant?: Partial<Pick<Activite, "intitule" | "responsable" | "don_id" | "don_code" | "trimestre_debut" | "trimestre_fin" | "budget" | "devise">>;
+  avant?: Partial<Pick<Activite, "intitule" | "responsable" | "don_id" | "don_code" | "trimestre_debut" | "trimestre_fin" | "budget" | "devise" | "importance" | "composante_id" | "composante" | "unite" | "quantite">>;
 }
 
 export interface Total {
@@ -55,6 +68,7 @@ export interface Total {
   engage: string;
   paye: string;
   reste: string;
+  attendu: string;
   taux_execution: string | null;
   realise: string | null;
 }

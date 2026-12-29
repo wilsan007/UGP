@@ -1,5 +1,6 @@
 """PTBA : version annuelle du plan, ses activités, ses totaux et ses révisions (plan, §7.1, lot 6)."""
 import uuid
+from decimal import Decimal
 
 from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.shortcuts import get_object_or_404
@@ -10,8 +11,9 @@ from rest_framework.response import Response
 from ..acces import SessionComplete, roles
 from ..dates import aujourdhui
 from ..erreurs import reponse as erreur
+from ..feu import paye_plus_que_realise
 from ..liste import lister
-from ..models import ActiviteVue, DonVue, Entite, Projet, Ptba, PtbaActivite
+from ..models import ActiviteVue, Composante, DonVue, Entite, Projet, Ptba, PtbaActivite
 from ..montants import verifier_montant
 from ..totaux import total_reference, totaux
 
@@ -67,7 +69,8 @@ class ActiviteLecture(serializers.ModelSerializer):
     class Meta:
         model = ActiviteVue
         fields = ["id", "cle", "numero", "intitule", "responsable", "don_id", "projet_id", "trimestre_debut",
-                  "trimestre_fin", "budget", "devise", "engage", "paye", "reste", "taux_depense", "realise"]
+                  "trimestre_fin", "budget", "devise", "engage", "paye", "reste", "taux_depense", "realise",
+                  "importance", "composante_id", "unite", "quantite", "quantite_realisee", "attendu"]
 
 
 class ActiviteSaisie(serializers.ModelSerializer):
@@ -78,10 +81,16 @@ class ActiviteSaisie(serializers.ModelSerializer):
     trimestre_debut = serializers.IntegerField(min_value=1, max_value=4)
     trimestre_fin = serializers.IntegerField(min_value=1, max_value=4)
     budget = serializers.DecimalField(max_digits=20, decimal_places=2, coerce_to_string=True)
+    importance = serializers.IntegerField(min_value=1, max_value=10, required=False)
+    composante_id = serializers.UUIDField(required=False, allow_null=True)
+    unite = serializers.CharField(max_length=60, required=False, allow_null=True)
+    quantite = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"), required=False,
+                                        allow_null=True)
 
     class Meta:
         model = PtbaActivite
-        fields = ["id", "intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget"]
+        fields = ["id", "intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget",
+                  "importance", "composante_id", "unite", "quantite"]
 
     def validate(self, donnees):
         if donnees["trimestre_fin"] < donnees["trimestre_debut"]:
@@ -100,10 +109,16 @@ class ActiviteModification(serializers.ModelSerializer):
     trimestre_debut = serializers.IntegerField(min_value=1, max_value=4, required=False)
     trimestre_fin = serializers.IntegerField(min_value=1, max_value=4, required=False)
     budget = serializers.DecimalField(max_digits=20, decimal_places=2, required=False, coerce_to_string=True)
+    importance = serializers.IntegerField(min_value=1, max_value=10, required=False)
+    composante_id = serializers.UUIDField(required=False, allow_null=True)
+    unite = serializers.CharField(max_length=60, required=False, allow_null=True)
+    quantite = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"), required=False,
+                                        allow_null=True)
 
     class Meta:
         model = PtbaActivite
-        fields = ["intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget"]
+        fields = ["intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget", "importance",
+                  "composante_id", "unite", "quantite"]
 
 
 def etat_activite(activite, jour):
@@ -115,7 +130,21 @@ def etat_activite(activite, jour):
     return "en_cours" if activite.realise > 0 else "non_commence"
 
 
-COMPARES = ("intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget")
+COMPARES = ("intitule", "responsable", "don_id", "trimestre_debut", "trimestre_fin", "budget", "importance",
+            "composante_id", "unite", "quantite")
+
+
+def _verifier_composante(activite):
+    """La composante est celle du même projet et du même don : ce sont les PTBA qui s'en déduisent."""
+    if activite.composante_id and not Composante.objects.filter(
+            pk=activite.composante_id, projet_id=activite.projet_id, don_id=activite.don_id).exists():
+        raise serializers.ValidationError({"composante_id": ["Cette composante relève d'un autre don ou projet."]})
+
+
+def _verifier_quantite(activite):
+    if (activite.unite is None) != (activite.quantite is None):
+        champ = "unite" if activite.unite is None else "quantite"
+        raise serializers.ValidationError({champ: ["Une quantité prévue se donne avec son unité."]})
 
 
 def _comparee(ptba):
@@ -125,10 +154,11 @@ def _comparee(ptba):
             or avant.order_by("-version").first())
 
 
-def _lignes(activites, dons, jour):
+def _lignes(activites, dons, jour, composantes):
     return [dict(ActiviteLecture(a).data) | {
-        "don_code": dons[a.don_id].code, "don_intitule": dons[a.don_id].intitule, "etat": etat_activite(a, jour)}
-        for a in activites]
+        "composante": composantes.get(a.composante_id), "don_code": dons[a.don_id].code,
+        "don_intitule": dons[a.don_id].intitule, "etat": etat_activite(a, jour),
+        "paye_plus_que_realise": paye_plus_que_realise(a)} for a in activites]
 
 
 def _detail(ptba):
@@ -138,7 +168,8 @@ def _detail(ptba):
     comparee = _comparee(ptba)
     anciennes = list(ActiviteVue.objects.filter(ptba_id=comparee.id).order_by("numero")) if comparee else []
     dons = DonVue.objects.in_bulk({a.don_id for a in activites + anciennes})
-    lignes = _lignes(activites, dons, jour)
+    composantes = {c.id: f"{c.numero}. {c.intitule}" for c in Composante.objects.filter(projet_id=ptba.projet_id)}
+    lignes = _lignes(activites, dons, jour, composantes)
     par_cle = {a.cle: a for a in anciennes}
     for activite, ligne in zip(activites, lignes, strict=True):
         ligne["changement"], ligne["avant"] = None, {}
@@ -149,15 +180,17 @@ def _detail(ptba):
             ligne["changement"] = "ajoutee"
         elif any(getattr(activite, champ) != getattr(ancienne, champ) for champ in COMPARES):
             ligne["changement"] = "modifiee"
-            avant = _lignes([ancienne], dons, jour)[0]
+            avant = _lignes([ancienne], dons, jour, composantes)[0]
             ligne["avant"] = {champ: avant[champ] for champ in COMPARES
                               if getattr(activite, champ) != getattr(ancienne, champ)}
             if {"budget", "don_id"} & set(ligne["avant"]):  # un montant se lit avec sa devise
                 ligne["avant"] |= {"devise": ancienne.devise, "don_code": avant["don_code"]}
+            if "composante_id" in ligne["avant"]:
+                ligne["avant"]["composante"] = avant["composante"]
     total, manquant = total_reference(activites, jour)
     return {"activites": lignes, "totaux": totaux(activites), "total_reference": total, "taux_manquant": manquant,
             "comparee_a": comparee.version if comparee else None,
-            "retirees": _lignes([a for a in anciennes if a.cle in par_cle], dons, jour)}
+            "retirees": _lignes([a for a in anciennes if a.cle in par_cle], dons, jour, composantes)}
 
 
 @api_view(["GET", "POST"])
@@ -213,6 +246,8 @@ def ptba_activites(request, id):
     numero = 1 + (PtbaActivite.objects.filter(ptba_id=id).aggregate(m=Max("numero"))["m"] or 0)
     activite = PtbaActivite(org_id=courant.org_id, entite_id=courant.entite_id, projet_id=courant.projet_id,
                             ptba_id=courant.id, numero=numero, **saisie.validated_data)
+    _verifier_composante(activite)
+    _verifier_quantite(activite)
     activite.save(force_insert=True)  # le déclencheur refuse si le PTBA n'est plus en brouillon
     return Response(ActiviteLecture(ActiviteVue.objects.get(pk=activite.id)).data, 201)
 
@@ -232,6 +267,12 @@ def activite(request, id):
     for champ in champs:
         setattr(cible, champ, saisie.validated_data[champ])
     if champs:
+        if "don_id" in champs and "composante_id" not in champs and cible.composante_id and not (
+                Composante.objects.filter(pk=cible.composante_id, don_id=cible.don_id).exists()):
+            cible.composante_id = None  # l'autre don a ses propres composantes : à choisir de nouveau
+            champs.append("composante_id")
+        _verifier_composante(cible)
+        _verifier_quantite(cible)
         if cible.trimestre_fin < cible.trimestre_debut:
             raise serializers.ValidationError({"trimestre_fin": ["Le trimestre de fin précède le début."]})
         if {"budget", "don_id"} & set(champs):
@@ -289,6 +330,8 @@ def ptba_revision(request, id):
                      projet_id=ancien.projet_id, ptba_id=nouveau.id, cle=activite.cle, numero=activite.numero,
                      intitule=activite.intitule, responsable=activite.responsable, don_id=activite.don_id,
                      trimestre_debut=activite.trimestre_debut, trimestre_fin=activite.trimestre_fin,
-                     budget=activite.budget).save(force_insert=True)
+                     budget=activite.budget, importance=activite.importance,
+                     composante_id=activite.composante_id, unite=activite.unite,
+                     quantite=activite.quantite).save(force_insert=True)
     return Response(_lire(nouveau.id), 201)
 

@@ -3,6 +3,7 @@ import type { PageTrimestre } from "../ecrans/projets/donnees";
 import { listesProjets, PROJET } from "./projets";
 import type { FauxServeur } from "./serveur";
 
+const EN_POURCENT = { unite: null, quantite_prevue: null, quantite: null, quantite_avant: null };
 export const VIERGE: PageTrimestre = {
   id: null,
   projet_id: PROJET.id,
@@ -25,8 +26,8 @@ export const VIERGE: PageTrimestre = {
   decide_le: null,
   ptba_approuve: true,
   activites: [
-    { cle_activite: "c1", numero: 1, intitule: "Forer", avant: "40.00", realise: "40.00", commentaire: "", hors_plan: false },
-    { cle_activite: "c2", numero: 2, intitule: "Former", avant: "0.00", realise: "0.00", commentaire: "", hors_plan: false },
+    { cle_activite: "c1", numero: 1, intitule: "Forer", avant: "40.00", realise: "40.00", commentaire: "", hors_plan: false, ...EN_POURCENT },
+    { cle_activite: "c2", numero: 2, intitule: "Former", avant: "0.00", realise: "0.00", commentaire: "", hors_plan: false, ...EN_POURCENT },
   ],
   avant: { avancement_global: "35.00", annee: 2026, trimestre: 2 },
 };

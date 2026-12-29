@@ -2,13 +2,14 @@
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import connection
 
-from ugp.feu import feu, trimestre_attendu
+from ugp.feu import feu, paye_plus_que_realise, trimestre_attendu
 from ugp.models import ProjetVue
 
 ORG_A = "00000000-0000-0000-0000-000000000001"
@@ -247,9 +248,13 @@ def test_feu_orange_jalon_en_retard_de_moins_de_15_jours():
     assert resultat.couleur == "orange" and any("5 jours" in raison for raison in resultat.raisons)
 
 
-def test_feu_orange_ecart_entre_depense_et_avancement():
-    resultat = feu(projet_vue(taux_financier=Decimal("60.0"), taux_physique=Decimal("30.00")))
-    assert resultat.couleur == "orange" and any("60" in raison for raison in resultat.raisons)
+def test_l_ecart_entre_paye_et_realise_se_juge_ligne_par_ligne():
+    def ligne(paye, realise):
+        return paye_plus_que_realise(SimpleNamespace(taux_depense=Decimal(paye), realise=Decimal(realise)))
+    assert ligne("60.0", "30.00") and ligne("55.0", "30.00") and ligne("125.0", "100.00")
+    assert not ligne("54.9", "30.00")  # moins de 25 points
+    assert not ligne("29.0", "0.00")  # une avance de démarrage
+    assert not ligne("100.0", "100.00")
 
 
 def test_feu_orange_mise_a_jour_du_trimestre_manquante():

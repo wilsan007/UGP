@@ -98,31 +98,37 @@ describe("la liste de tous les projets", () => {
   });
 });
 
+/** Le serveur recalcule l'avancement à chaque enregistrement. */
+const CALCULEE = { avancement_global: "42.50" };
+
 describe("remplir un trimestre", () => {
   it("part des derniers pourcentages validés et enregistre tout en un envoi", async () => {
     const modifications: FauxServeur["modifications"] = {};
     const m = await ouvrir(VIERGE, "focal", {
       creations: {
         "/rapports": (corps) => {
-          modifications[`/rapports/${String(corps.id)}`] = () => ({ corps: {} });
-          return { statut: 201, corps: {} };
+          modifications[`/rapports/${String(corps.id)}`] = () => ({ corps: CALCULEE });
+          return { statut: 201, corps: CALCULEE };
         },
       },
       modifications,
     });
-    expect(screen.getByLabelText("Avancement global (%)")).toHaveValue("35");
+    const global = () => net(screen.getByText("Avancement global").nextElementSibling?.textContent);
+    expect(global()).toMatch(/^35,0 %/);
+    expect(screen.queryByRole("textbox", { name: /Avancement global/ })).not.toBeInTheDocument(); // il se calcule
     expect(screen.getByLabelText("Réalisé (%) : 1. Forer")).toHaveValue("40");
     expect(await violations(m.rendu.container)).toEqual([]);
-    await taper("Avancement global (%)", "42,5");
     await taper("Réalisé (%) : 2. Former", "10");
     await taper("Réalisations", "Dix forages");
     await userEvent.dblClick(bouton("Enregistrer le brouillon"));
     expect(await screen.findByText("Brouillon enregistré.")).toBeInTheDocument();
+    expect(global()).toMatch(/^42,5 %/);
     const [creation] = ecrits(m);
+    expect(creation?.corps).not.toHaveProperty("avancement_global");
     expect(creation).toMatchObject({
       methode: "POST",
       corps: {
-        projet_id: PROJET.id, annee: 2026, trimestre: 3, avancement_global: "42.5", realisations: "Dix forages", difficultes: "",
+        projet_id: PROJET.id, annee: 2026, trimestre: 3, realisations: "Dix forages", difficultes: "",
         activites: [
           { cle_activite: "c1", realise: "40", commentaire: "" },
           { cle_activite: "c2", realise: "10", commentaire: "" },
@@ -141,8 +147,8 @@ describe("remplir un trimestre", () => {
       creations: {
         "/rapports": (corps) => {
           id = String(corps.id);
-          modifications[`/rapports/${id}`] = () => ({ corps: {} });
-          return { statut: 201, corps: {} };
+          modifications[`/rapports/${id}`] = () => ({ corps: CALCULEE });
+          return { statut: 201, corps: CALCULEE };
         },
       },
       modifications,
@@ -166,8 +172,29 @@ describe("remplir un trimestre", () => {
     expect(ecrits(m)).toHaveLength(0);
   });
 
+  it("une activité qui a une quantité prévue se saisit en quantité", async () => {
+    const forages = { ...VIERGE.activites[0]!, unite: "forages", quantite_prevue: "20.00", quantite: "8.00", quantite_avant: "8.00" };
+    const m = await ouvrir({ ...VIERGE, activites: [forages, VIERGE.activites[1]!] }, "focal", { creations: { "/rapports": () => ({ statut: 201, corps: CALCULEE }) } });
+    const champ = "Quantité réalisée à ce jour : 1. Forer";
+    expect(screen.getByLabelText(champ)).toHaveValue("8");
+    expect(screen.getByLabelText(champ)).toHaveAccessibleDescription("sur 20 forages");
+    expect(await violations(m.rendu.container)).toEqual([]);
+    await taper(champ, "6");
+    await userEvent.click(bouton("Enregistrer le brouillon"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Expliquez pourquoi cette quantité baisse.");
+    await taper(champ, "");
+    await userEvent.click(bouton("Enregistrer le brouillon"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Un nombre positif ou nul");
+    await taper(champ, "12");
+    await userEvent.click(bouton("Enregistrer le brouillon"));
+    await screen.findByText("Brouillon enregistré.");
+    expect(ecrits(m)[0]?.corps).toMatchObject({
+      activites: [{ cle_activite: "c1", quantite: "12", commentaire: "" }, { cle_activite: "c2", realise: "0", commentaire: "" }],
+    });
+  });
+
   it("une baisse d'activité demande un commentaire avant tout envoi", async () => {
-    const m = await ouvrir({ ...VIERGE, id: "r-3", statut: "brouillon" }, "focal", { modifications: { "/rapports/r-3": () => ({ corps: {} }) } });
+    const m = await ouvrir({ ...VIERGE, id: "r-3", statut: "brouillon" }, "focal", { modifications: { "/rapports/r-3": () => ({ corps: CALCULEE }) } });
     await taper("Réalisé (%) : 1. Forer", "30");
     expect(screen.getByText("En baisse : un commentaire est demandé.")).toBeInTheDocument();
     await userEvent.click(bouton("Enregistrer le brouillon"));
@@ -179,20 +206,10 @@ describe("remplir un trimestre", () => {
     expect(ecrits(m)[0]?.corps).toMatchObject({ activites: [{ realise: "30", commentaire: "Un forage à refaire" }, {}] });
   });
 
-  it("une baisse globale s'explique à l'envoi, pas au brouillon", async () => {
-    const m = await ouvrir({ ...VIERGE, id: "r-3", statut: "brouillon", avancement_global: "20.00" }, "focal", { modifications: { "/rapports/r-3": () => ({ corps: {} }) } });
-    await userEvent.click(bouton("Envoyer pour validation"));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Difficultés")).toHaveFocus();
-    await userEvent.click(bouton("Enregistrer le brouillon"));
-    await screen.findByText("Brouillon enregistré.");
-    expect(ecrits(m)).toHaveLength(1);
-  });
-
   it("s'envoie après confirmation, puis se lit sans plus se changer", async () => {
     let page: PageTrimestre = { ...VIERGE, id: "r-3", statut: "brouillon" };
     const m = await ouvrir(() => page, "focal", {
-      modifications: { "/rapports/r-3": () => ({ corps: {} }) },
+      modifications: { "/rapports/r-3": () => ({ corps: CALCULEE }) },
       creations: {
         "/rapports/r-3/soumission": () => {
           page = SOUMISE;
@@ -204,21 +221,20 @@ describe("remplir un trimestre", () => {
     expect(ecrits(m)).toHaveLength(0);
     await accord();
     const message = await screen.findByText(/^Mise à jour envoyée\./);
-    await waitFor(() => expect(screen.queryByLabelText("Avancement global (%)")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByLabelText("Réalisations")).not.toBeInTheDocument());
     expect(document.activeElement).toContainElement(message);
     expect(ecrits(m).map((a) => a.url)).toEqual(["/api/rapports/r-3", "/api/rapports/r-3/soumission"]);
   });
 
   it("un refus à l'envoi garde la saisie et se lit", async () => {
     await ouvrir({ ...VIERGE, id: "r-3", statut: "brouillon" }, "focal", {
-      modifications: { "/rapports/r-3": () => ({ corps: {} }) },
-      creations: { "/rapports/r-3/soumission": () => ({ statut: 422, corps: { code: "BAISSE_A_EXPLIQUER", champ: "difficultes", message: "L'avancement global baisse." } }) },
+      modifications: { "/rapports/r-3": () => ({ corps: CALCULEE }) },
+      creations: { "/rapports/r-3/soumission": () => ({ statut: 422, corps: { code: "BAISSE_A_EXPLIQUER", champ: "activites", message: "Un pourcentage qui baisse demande un commentaire." } }) },
     });
     await taper("Réalisations", "Dix forages");
     await userEvent.click(bouton("Envoyer pour validation"));
     await accord();
-    expect(await screen.findByText("L'avancement global baisse.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Difficultés")).toHaveFocus();
+    expect(await screen.findByText("Un pourcentage qui baisse demande un commentaire.")).toBeInTheDocument();
     expect(screen.getByLabelText("Réalisations")).toHaveValue("Dix forages");
   });
 

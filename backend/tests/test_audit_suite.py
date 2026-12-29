@@ -191,16 +191,13 @@ def test_une_cle_d_activite_inconnue_est_refusee(connecter):
     assert refus(r) == (422, "SAISIE_INVALIDE", "activites")
 
 
-def test_un_avancement_global_en_baisse_se_justifie(connecter):
-    sante, gestion = connecter("resp.sante"), connecter("gestion")
-    premier = rapport_cree(sante, P_SANTE, AN - 1, 3, avancement_global="80").data["id"]
-    poster(sante, f"/api/rapports/{premier}/soumission")
-    assert poster(gestion, f"/api/rapports/{premier}/decision", {"statut": "valide"}).status_code == 200
-    second = rapport_cree(sante, P_SANTE, AN - 1, 4, avancement_global="10", difficultes="").data["id"]
-    r = poster(sante, f"/api/rapports/{second}/soumission")
-    assert refus(r) == (422, "BAISSE_A_EXPLIQUER", "difficultes")
-    modifier(sante, f"/api/rapports/{second}", {"difficultes": "Chantier détruit par la crue"})
-    assert poster(sante, f"/api/rapports/{second}/soumission").status_code == 200
+def test_l_avancement_global_ne_se_saisit_pas(connecter):
+    """La base le calcule : sans activité planifiée, il vaut 0, quoi que dise la requête."""
+    sante = connecter("resp.sante")
+    rapport = rapport_cree(sante, P_SANTE, AN - 1, 3, avancement_global="80").data
+    assert rapport["avancement_global"] == "0.00"
+    modifier(sante, f"/api/rapports/{rapport['id']}", {"avancement_global": "80", "realisations": "Rien encore"})
+    assert poster(sante, f"/api/rapports/{rapport['id']}/soumission").data["avancement_global"] == "0.00"
 
 
 # ---------- PTBA, décaissements, dérogations ----------

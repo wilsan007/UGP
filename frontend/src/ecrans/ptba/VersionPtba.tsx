@@ -15,12 +15,13 @@ import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import { Squelette } from "../../shared/ui/Squelette";
 import { useDevises } from "../dons/donnees";
-import type { Financement, Projet } from "../projets/donnees";
+import type { Composante, Financement, Projet } from "../projets/donnees";
+import { useComposantes } from "../projets/donnees";
 import type { Activite, Ptba } from "./donnees";
 import { enCours, useDecide, useDetail } from "./donnees";
 import { EtatDuPtba } from "./Etats";
 import type { DonDuProjet } from "./TableauPtba";
-import { TableauPtba } from "./TableauPtba";
+import { IMPORTANCES, TableauPtba } from "./TableauPtba";
 
 type Geste = { genre: "ajouter" | "soumettre" | "approuver" | "rejeter" } | { genre: "retirer"; activite: Activite };
 
@@ -50,6 +51,7 @@ export function VersionPtba({
   const occupe = useRef(false);
   const modifiable = peutSaisir && ptba.statut === "brouillon";
   const dons = useDonsDuProjet(projet, modifiable);
+  const composantes = useComposantes(projet).data?.lignes ?? [];
 
   // Les cellules partent l'une après l'autre : la dernière saisie est toujours la dernière enregistrée.
   const file = useRef<Promise<void>>(Promise.resolve());
@@ -182,7 +184,7 @@ export function VersionPtba({
           )}
         </div>
         {geste?.genre === "ajouter" && dons.data && (
-          <SaisieActivites chemin={`/ptba/${ptba.id}/activites`} dons={dons.data} onFermer={saisie.fermer} />
+          <SaisieActivites chemin={`/ptba/${ptba.id}/activites`} dons={dons.data} composantes={composantes} onFermer={saisie.fermer} />
         )}
         {geste?.genre === "retirer" && (
           <Confirmation
@@ -258,6 +260,7 @@ export function VersionPtba({
           ptba={detail}
           modifiable={modifiable}
           dons={dons.data ?? []}
+          composantes={composantes}
           suivre={suivre}
           onErreur={noterErreur}
           onRetirer={(activite) => ouvrir({ genre: "retirer", activite })}
@@ -297,8 +300,19 @@ function useDonsDuProjet(projet: Projet, actif: boolean) {
 }
 
 /** Des activités à la suite : le don, le responsable et les trimestres restent d'une ligne à l'autre. */
-function SaisieActivites({ chemin, dons, onFermer }: { chemin: string; dons: DonDuProjet[]; onFermer: () => void }) {
+function SaisieActivites({
+  chemin,
+  dons,
+  composantes,
+  onFermer,
+}: {
+  chemin: string;
+  dons: DonDuProjet[];
+  composantes: Composante[];
+  onFermer: () => void;
+}) {
   const { t } = useTranslation();
+  const ouvertes = composantes.filter((c) => !estNul(c.montant));
   const trimestres = [1, 2, 3, 4].map((n) => ({ valeur: String(n), libelle: t("activite.trimestre_un", { debut: n }) }));
   return (
     <Formulaire
@@ -316,11 +330,28 @@ function SaisieActivites({ chemin, dons, onFermer }: { chemin: string; dons: Don
           conserve: true,
           choix: dons.map((d) => ({ valeur: d.id, libelle: t("activite.option_don", { code: d.code, devise: d.devise }) })),
         },
+        ...(ouvertes.length > 0
+          ? [
+              {
+                nom: "composante_id",
+                etiquette: t("activite.composante"),
+                genre: "choix" as const,
+                conserve: true,
+                choix: ouvertes.map((c) => ({
+                  valeur: c.id,
+                  libelle: t("activite.option_composante", { numero: c.numero, intitule: c.intitule, don: c.don_code }),
+                })),
+              },
+            ]
+          : []),
         { nom: "trimestre_debut", etiquette: t("activite.debut"), genre: "choix", obligatoire: true, conserve: true, choix: trimestres },
         { nom: "trimestre_fin", etiquette: t("activite.fin"), genre: "choix", obligatoire: true, conserve: true, choix: trimestres },
         { nom: "budget", etiquette: t("activite.budget"), genre: "montant", obligatoire: true, aide: t("activite.budget_aide") },
+        { nom: "importance", etiquette: t("activite.importance"), genre: "choix", obligatoire: true, choix: IMPORTANCES, conserve: true, aide: t("activite.importance_aide") },
+        { nom: "quantite", etiquette: t("activite.quantite"), genre: "montant", aide: t("activite.quantite_aide") },
+        { nom: "unite", etiquette: t("activite.unite"), genre: "texte", maximum: 60, aide: t("activite.unite_aide") },
       ]}
-      initiales={{ trimestre_debut: "1", trimestre_fin: "4", ...(dons.length === 1 && dons[0] ? { don_id: dons[0].id } : {}) }}
+      initiales={{ importance: "1", trimestre_debut: "1", trimestre_fin: "4", ...(dons.length === 1 && dons[0] ? { don_id: dons[0].id } : {}) }}
       onFermer={onFermer}
     />
   );

@@ -14,6 +14,8 @@ import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import { PageEntete } from "../../shared/ui/PageEntete";
 import { Pieces } from "../documents/Pieces";
+import { useQuantites } from "../ptba/Etats";
+import "../ptba/ptba.css";
 import type { PageTrimestre, Trimestre } from "./donnees";
 import { useDroitsProjets } from "./donnees";
 import { EtatDeLaMiseAJour, usePourcent } from "./Etats";
@@ -122,9 +124,10 @@ function Preuves({ page, ecrit }: { page: PageTrimestre; ecrit: boolean }) {
 function Lecture({ page }: { page: PageTrimestre }) {
   const { t } = useTranslation();
   const { pourcent } = usePourcent();
+  const { nombre } = useQuantites();
   const avant = page.avant ? t("maj.avant_de", page.avant) : t("maj.avant");
   const lignes = [
-    { cle: "global", nom: t("maj.global"), avant: page.avant?.avancement_global ?? "0", apres: page.avancement_global, commentaire: "", hors_plan: false },
+    { cle: "global", nom: t("maj.global"), avant: page.avant ? page.avant.avancement_global : "0", apres: page.avancement_global, commentaire: "", hors_plan: false, faite_avant: null, faite: null },
     ...page.activites.map((a) => ({
       cle: a.cle_activite,
       nom: t("decaissement.option_activite", { numero: a.numero, intitule: a.intitule }),
@@ -132,9 +135,15 @@ function Lecture({ page }: { page: PageTrimestre }) {
       apres: a.realise,
       commentaire: a.commentaire,
       hors_plan: a.hors_plan,
+      faite_avant: a.quantite_avant !== null ? `${nombre(a.quantite_avant)} ${a.unite}` : null,
+      faite:
+        a.quantite !== null && a.quantite_prevue !== null
+          ? t("activite.fait_sur", { fait: nombre(a.quantite), prevu: nombre(a.quantite_prevue), unite: a.unite })
+          : null,
     })),
   ];
-  const sens = (a: string, b: string) => ["baisse", "stable", "hausse"][comparer(b, a) + 1];
+  const sens = (a: string | null, b: string | null) =>
+    a === null || b === null ? t("commun.sans_objet") : t(`maj.sens_${["baisse", "stable", "hausse"][comparer(b, a) + 1]}`);
   return (
     <section className="card detail__zone" aria-labelledby="maj-chiffres">
       <h2 id="maj-chiffres" className="detail__titre">
@@ -167,12 +176,18 @@ function Lecture({ page }: { page: PageTrimestre }) {
                   </span>
                 </td>
                 <td data-label={avant} className="num">
-                  {pourcent(l.avant)}
+                  <span>
+                    {pourcent(l.avant)}
+                    {l.faite_avant && <span className="ptba__mesure">{l.faite_avant}</span>}
+                  </span>
                 </td>
                 <td data-label={t("maj.apres")} className="num">
-                  <strong>{pourcent(l.apres)}</strong>
+                  <span>
+                    <strong>{pourcent(l.apres)}</strong>
+                    {l.faite && <span className="ptba__mesure">{l.faite}</span>}
+                  </span>
                 </td>
-                <td data-label={t("maj.ecart")}>{t(`maj.sens_${sens(l.avant, l.apres)}`)}</td>
+                <td data-label={t("maj.ecart")}>{sens(l.avant, l.apres)}</td>
                 <td data-label={t("maj.commentaire")}>{l.commentaire}</td>
               </tr>
             ))}

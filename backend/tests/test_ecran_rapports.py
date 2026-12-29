@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from .test_lot6 import AN, P_SANTE, ptba_approuve
+from .test_lot6 import AN, P_SANTE, en_proprietaire, ptba_approuve
 from .test_lot8 import rapport_cree
 
 
@@ -48,7 +48,6 @@ def test_tout_s_enregistre_en_une_fois_ou_pas_du_tout(connecter):
     assert sante.get("/api/rapports").data["total"] == 0
     r = rapport_cree(sante, P_SANTE, AN, 2, activites=[{"cle_activite": cle, "realise": "101"}])
     assert r.status_code == 422
-    assert rapport_cree(sante, P_SANTE, AN, 2, avancement_global="-1").data["champ"] == "avancement_global"
     r = rapport_cree(sante, P_SANTE, AN, 2, activites=[{"cle_activite": cle, "realise": "30", "commentaire": "Oui"}])
     assert r.status_code == 201
     lue = page(sante, 2).data
@@ -56,16 +55,30 @@ def test_tout_s_enregistre_en_une_fois_ou_pas_du_tout(connecter):
     assert lue["cree_par_nom"]
 
 
-def test_la_page_montre_avant_et_apres_et_ne_dit_que_ce_qui_a_ete_envoye(connecter):
+def test_sans_taux_de_change_l_avancement_reste_vide_plutot_que_faux(connecter):
+    """Deux devises et aucun taux pour l'euro : la part programmée est inconnue, donc l'avancement aussi."""
     sante, decideur, gestion = connecter("resp.sante"), connecter("decideur"), connecter("gestion")
     ptba_approuve(sante, decideur)
     cle = str(page(sante, 2).data["activites"][0]["cle_activite"])
     premier = rapport_cree(sante, P_SANTE, AN, 2, activites=[{"cle_activite": cle, "realise": "30"}]).data["id"]
     envoyer(sante, premier)
     decider(gestion, premier)
+    assert page(sante, 3).data["avant"]["avancement_global"] is None
+
+
+def test_la_page_montre_avant_et_apres_et_ne_dit_que_ce_qui_a_ete_envoye(connecter):
+    sante, decideur, gestion = connecter("resp.sante"), connecter("decideur"), connecter("gestion")
+    en_proprietaire("""INSERT INTO taux_change(org_id, devise, date_taux, taux, source)
+        SELECT id, 'EUR', '2020-01-01', 193.5, 'fictif' FROM organisation""")
+    ptba_approuve(sante, decideur)
+    cle = str(page(sante, 2).data["activites"][0]["cle_activite"])
+    premier = rapport_cree(sante, P_SANTE, AN, 2, activites=[{"cle_activite": cle, "realise": "30"}]).data["id"]
+    envoyer(sante, premier)
+    decider(gestion, premier)
     vierge = page(sante, 3).data
-    assert vierge["avant"] == {"avancement_global": "50.00", "annee": AN, "trimestre": 2}
-    assert (vierge["avancement_global"], vierge["activites"][0]["realise"]) == ("50.00", "30.00")  # prérempli
+    # 15 % des activités planifiées × 63,5 % de la convention programmée (400 USD et 300 EUR sur 600 et 500)
+    assert vierge["avant"] == {"avancement_global": "9.52", "annee": AN, "trimestre": 2}
+    assert (vierge["avancement_global"], vierge["activites"][0]["realise"]) == ("9.52", "30.00")  # prérempli
     second = rapport_cree(sante, P_SANTE, AN, 3).data["id"]  # sans aucune activité
     envoyer(sante, second)
     assert page(gestion, 3).data["activites"] == []  # le valideur ne lit pas un chiffre que personne n'a donné

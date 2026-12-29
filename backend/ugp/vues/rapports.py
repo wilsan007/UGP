@@ -2,6 +2,7 @@
 
 Un rapport n'entre dans les chiffres qu'une fois **validé** : `v_activite` ne lit que les rapports `valide`.
 Un pourcentage qui baisse est accepté, mais il demande un commentaire.
+L'avancement global ne se saisit pas : la base le calcule d'après les activités (plan, §7.4).
 """
 from decimal import Decimal
 
@@ -16,7 +17,7 @@ from ..acces import SessionComplete, roles
 from ..dates import aujourdhui
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Entite, Projet, Ptba, PtbaActivite, Rapport, RapportActivite
+from ..models import Entite, Projet, ProjetVue, Ptba, PtbaActivite, Rapport, RapportActivite
 
 SAISIE_ENTITE = ("gestionnaire", "responsable_entite", "point_focal")
 VALIDEUR = roles("gestionnaire", "decideur", centrale=True)
@@ -67,13 +68,20 @@ def _contexte(rapports):
 class RapportActiviteLecture(serializers.ModelSerializer):
     class Meta:
         model = RapportActivite
-        fields = ["id", "cle_activite", "realise", "commentaire"]
+        fields = ["id", "cle_activite", "realise", "commentaire", "quantite", "unite"]
 
 
 class LigneActivite(serializers.Serializer):
     cle_activite = serializers.UUIDField()
-    realise = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100)
+    # l'un ou l'autre : une activité qui a une quantité prévue se mesure, son pourcentage se calcule
+    realise = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, required=False)
+    quantite = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=0, required=False, allow_null=True)
     commentaire = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+
+    def validate(self, donnees):
+        if donnees.get("quantite") is None and "realise" not in donnees:
+            raise serializers.ValidationError({"realise": ["Indiquez ce qui est réalisé."]})
+        return donnees
 
 
 class RapportSaisie(serializers.Serializer):
@@ -81,8 +89,6 @@ class RapportSaisie(serializers.Serializer):
     projet_id = serializers.UUIDField()
     annee = serializers.IntegerField(min_value=2000, max_value=2100)
     trimestre = serializers.IntegerField(min_value=1, max_value=4)
-    avancement_global = serializers.DecimalField(max_digits=5, decimal_places=2, required=False,
-                                                 min_value=0, max_value=100)
     realisations = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     difficultes = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     activites = LigneActivite(many=True, required=False)
@@ -94,11 +100,13 @@ class Periode(serializers.Serializer):
 
 
 class RapportModification(serializers.Serializer):
-    avancement_global = serializers.DecimalField(max_digits=5, decimal_places=2, required=False,
-                                                 min_value=0, max_value=100)
     realisations = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     difficultes = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     activites = LigneActivite(many=True, required=False)
+
+
+def _texte(valeur):
+    return None if valeur is None else str(valeur)
 
 
 def dernier_valide(projet_id, annee, trimestre):
@@ -112,7 +120,7 @@ def avant(projet_id, annee, trimestre):
     rapport_precedent = dernier_valide(projet_id, annee, trimestre)
     if rapport_precedent is None:
         return {"avancement_global": "0.00", "activites": {}}
-    return {"avancement_global": str(rapport_precedent.avancement_global),
+    return {"avancement_global": _texte(rapport_precedent.avancement_global),
             "activites": {str(ligne.cle_activite): str(ligne.realise)
                           for ligne in RapportActivite.objects.filter(rapport_id=rapport_precedent.id)}}
 
@@ -149,11 +157,11 @@ def rapports(request):
     _refuser_a_venir(donnees["annee"], donnees["trimestre"])
     nouveau = Rapport(id=donnees["id"], org_id=projet.org_id, entite_id=projet.entite_id,
                       projet_id=projet.id, annee=donnees["annee"], trimestre=donnees["trimestre"],
-                      avancement_global=donnees.get("avancement_global", 0),
                       realisations=donnees.get("realisations", ""),
                       difficultes=donnees.get("difficultes", ""), cree_par=request.user.pk)
     nouveau.save(force_insert=True)  # un seul rapport par projet, année et trimestre
     _enregistrer_activites(nouveau, donnees.get("activites", []))
+    nouveau.save(update_fields=["statut"])  # la base recalcule l'avancement global d'après les lignes
     return Response(RapportLecture(Rapport.objects.get(pk=nouveau.id)).data, 201)
 
 
@@ -179,6 +187,7 @@ def rapport(request, id):
         courant.save(update_fields=champs)  # RAPPORT_FIGE : la base refuse hors brouillon ou rejeté
     if lignes is not None:
         _enregistrer_activites(courant, lignes)
+        courant.save(update_fields=["statut"])  # la base recalcule l'avancement global d'après les lignes
     return Response(RapportLecture(Rapport.objects.get(pk=id)).data)
 
 
@@ -191,12 +200,12 @@ def _noms(courant):
     return {"cree_par_nom": noms.get(courant.cree_par, ""), "decide_par_nom": noms.get(courant.decide_par, "")}
 
 
-def _lignes(projet, annee, courant, precedents):
+def _lignes(projet, annee, courant, precedents, faites):
     """Une ligne par activité : ce qui était validé, ce que dit cette mise à jour.
 
     Tant qu'elle se remplit, ce sont les activités du PTBA approuvé de l'année, préremplies avec le dernier
     pourcentage validé, et celles déjà saisies qu'une révision a retirées. Envoyée, elle ne montre que ce
-    qu'elle dit.
+    qu'elle dit. `faites` : les dernières quantités validées.
     """
     saisies = ({ligne.cle_activite: ligne for ligne in RapportActivite.objects.filter(rapport_id=courant.id)}
                if courant else {})
@@ -212,10 +221,14 @@ def _lignes(projet, annee, courant, precedents):
     for a in (*sorted(activites.values(), key=lambda x: x.numero),
               *sorted(retirees.values(), key=lambda x: x.numero)):
         avant_ = precedents.get(str(a.cle), "0.00")
-        saisie = saisies.get(a.cle)
+        saisie, faite = saisies.get(a.cle), faites.get(a.cle)
+        quantite_avant = faite.quantite if faite and a.unite and faite.unite == a.unite else None
+        quantite = saisie.quantite if saisie and saisie.unite == a.unite else quantite_avant
         lignes.append({"cle_activite": a.cle, "numero": a.numero, "intitule": a.intitule, "avant": avant_,
                        "realise": str(saisie.realise) if saisie else avant_,
-                       "commentaire": saisie.commentaire if saisie else "", "hors_plan": a.cle in retirees})
+                       "commentaire": saisie.commentaire if saisie else "", "hors_plan": a.cle in retirees,
+                       "unite": a.unite, "quantite_prevue": _texte(a.quantite), "quantite": _texte(quantite),
+                       "quantite_avant": _texte(quantite_avant)})
     return lignes, plan is not None
 
 
@@ -232,9 +245,11 @@ def modele(request):
     _refuser_a_venir(annee, trimestre)
     courant = Rapport.objects.filter(projet_id=projet.id, annee=annee, trimestre=trimestre).first()
     precedent, valeurs = dernier_valide(projet.id, annee, trimestre), avant(projet.id, annee, trimestre)
-    lignes, approuve = _lignes(projet, annee, courant, valeurs["activites"])
+    faites = ({ligne.cle_activite: ligne for ligne in RapportActivite.objects.filter(rapport_id=precedent.id)}
+              if precedent else {})
+    lignes, approuve = _lignes(projet, annee, courant, valeurs["activites"], faites)
     vierge = Rapport(id=None, projet_id=projet.id, annee=annee, trimestre=trimestre, statut=None, cree_par=None,
-                     avancement_global=Decimal(valeurs["avancement_global"]))
+                     avancement_global=ProjetVue.objects.get(pk=projet.id).taux_physique)
     return Response(dict(RapportLecture(courant or vierge).data) | {
         "cree_par_nom": "", "decide_par_nom": "", **(_noms(courant) if courant else {}),
         "projet_code": projet.code, "projet_intitule": projet.intitule, "projet_statut": projet.statut,
@@ -251,18 +266,21 @@ def _enregistrer_activites(courant, lignes):
     if any(ligne["cle_activite"] not in connues for ligne in lignes):
         raise serializers.ValidationError({"activites": ["Activité inconnue de ce projet."]})
     for ligne in lignes:
-        cle, realise = str(ligne["cle_activite"]), ligne["realise"]
-        commentaire = ligne.get("commentaire", "")
-        if realise < Decimal(precedents.get(cle, "0")) and not commentaire.strip():
-            raise serializers.ValidationError({"activites": [BAISSE]})
-        existante = RapportActivite.objects.filter(rapport_id=courant.id, cle_activite=cle).first()
-        if existante is None:
-            RapportActivite(org_id=courant.org_id, entite_id=courant.entite_id, projet_id=courant.projet_id,
-                            rapport_id=courant.id, cle_activite=cle, realise=realise,
-                            commentaire=commentaire).save(force_insert=True)
+        cle, commentaire = str(ligne["cle_activite"]), ligne.get("commentaire", "")
+        saisie = RapportActivite.objects.filter(rapport_id=courant.id, cle_activite=cle).first()
+        nouvelle = saisie is None
+        if nouvelle:
+            saisie = RapportActivite(org_id=courant.org_id, entite_id=courant.entite_id, projet_id=courant.projet_id,
+                                     rapport_id=courant.id, cle_activite=cle)
+        saisie.realise, saisie.quantite = ligne.get("realise", Decimal(0)), ligne.get("quantite")
+        saisie.commentaire = commentaire
+        if nouvelle:
+            saisie.save(force_insert=True)
         else:
-            existante.realise, existante.commentaire = realise, commentaire
-            existante.save(update_fields=["realise", "commentaire"])
+            saisie.save(update_fields=["realise", "quantite", "commentaire"])
+        saisie.refresh_from_db(fields=["realise"])  # avec une quantité, c'est la base qui calcule le pourcentage
+        if saisie.realise < Decimal(precedents.get(cle, "0")) and not commentaire.strip():
+            raise serializers.ValidationError({"activites": [BAISSE]})
 
 
 @api_view(["POST"])
@@ -271,10 +289,6 @@ def rapport_soumission(request, id):
     courant = get_object_or_404(Rapport, pk=id)
     if not _saisit(request, courant):
         return erreur(403, "ACCES_REFUSE")
-    precedent = dernier_valide(courant.projet_id, courant.annee, courant.trimestre)
-    if (precedent is not None and courant.avancement_global < precedent.avancement_global
-            and not courant.difficultes.strip()):
-        return erreur(422, "BAISSE_A_EXPLIQUER", "difficultes")
     # Un trimestre plus ancien a pu être validé depuis la saisie : on compare de nouveau.
     precedents = avant(courant.projet_id, courant.annee, courant.trimestre)["activites"]
     if any(ligne.realise < Decimal(precedents.get(str(ligne.cle_activite), "0")) and not ligne.commentaire.strip()

@@ -9,7 +9,17 @@ from ..dates import aujourdhui
 from ..erreurs import reponse
 from ..export import classeur
 from ..liste import filtrer_colonnes, rechercher
-from ..models import ActiviteVue, Decaissement, Donateur, DonVue, Entite, Organisation, ProjetVue, Ptba
+from ..models import (
+    ActiviteVue,
+    Composante,
+    Decaissement,
+    Donateur,
+    DonVue,
+    Entite,
+    Organisation,
+    ProjetVue,
+    Ptba,
+)
 from ..totaux import total_reference, totaux
 from .decaissements import RECHERCHE as RECHERCHE_DECAISSEMENTS
 from .decaissements import filtrer
@@ -23,7 +33,9 @@ from .projets import RECHERCHE as RECHERCHE_PROJETS
 from .ptba import etat_activite
 
 ENTETES_PTBA = ["N°", "Activité", "Responsable", "Don", "Devise", "Trimestre début", "Trimestre fin",
-                "Budget prévu", "Engagé", "Décaissé", "Reste", "% dépensé", "% réalisé", "État"]
+                "Budget prévu", "Engagé", "Décaissé", "Reste", "% dépensé", "% réalisé", "État",
+                "Composante", "Importance",
+                "Unité", "Quantité prévue", "Quantité réalisée", "Dépense attendue"]
 ETATS_ACTIVITE = {"non_commence": "Non commencé", "en_cours": "En cours", "termine": "Terminé",
                   "en_retard": "En retard"}
 # Les mêmes mots que l'écran (fr.json) : un fichier ne montre jamais un code de la base.
@@ -61,7 +73,8 @@ ENTETES_DOSSIERS = ["Code", "Intitulé", "Nature", "Ministère", "Bailleur", "De
                     "Chez", "Depuis le", "État"]
 ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "Engagé", "Payé", "Fin", "État"]
 ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
-                   "Dépensé (%)"]
+                   "Dépensé (%)", "Programmé ({devise})", "Programmé (%)", "Activités planifiées",
+                   "Activités terminées", "Réalisé du planifié (%)", "Dépensé du planifié (%)"]
 ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date", "État"]
 
 
@@ -88,7 +101,9 @@ def _projets(request):
     requete = filtrer_colonnes(request, requete, FILTRES_PROJETS)
     devise = Organisation.objects.values_list("devise_reference", flat=True).first()  # les montants sont convertis
     lignes = [[projet.code, projet.intitule, ETAPES[projet.etape], ETATS[projet.statut], projet.alloue, projet.paye,
-               projet.taux_physique, projet.taux_financier] for projet in requete.order_by("code")]
+               projet.taux_physique, projet.taux_financier, projet.programme, projet.programmation, projet.activites,
+               projet.activites_terminees, projet.realise_plan, projet.taux_execution]
+              for projet in requete.order_by("code")]
     entetes = [entete.format(devise=devise) for entete in ENTETES_PROJETS]
     return classeur("Projets", entetes, lignes, "projets.xlsx")
 
@@ -108,9 +123,12 @@ def _ptba(request):
     courant = get_object_or_404(Ptba, pk=request.query_params.get("ptba"))
     activites = list(ActiviteVue.objects.filter(ptba_id=courant.id).order_by("numero"))
     codes, jour = dict(DonVue.objects.values_list("id", "code")), aujourdhui()
+    composantes = {c.id: f"{c.numero}. {c.intitule}" for c in Composante.objects.filter(projet_id=courant.projet_id)}
     lignes = [[a.numero, a.intitule, a.responsable, codes.get(a.don_id, ""), a.devise, a.trimestre_debut,
                a.trimestre_fin, a.budget, a.engage, a.paye, a.reste, a.taux_depense, a.realise,
-               ETATS_ACTIVITE[etat_activite(a, jour)]] for a in activites]
+               ETATS_ACTIVITE[etat_activite(a, jour)], composantes.get(a.composante_id, ""), a.importance,
+               a.unite or "", a.quantite, a.quantite_realisee, a.attendu]
+              for a in activites]
     converti, _ = total_reference(activites, jour)
     # une ligne de total par devise, jamais une somme de devises ; puis le total converti si les taux existent
     for total in totaux(activites) + ([converti] if converti else []):
@@ -118,5 +136,6 @@ def _ptba(request):
         lignes.append(["", nom, "", "", total["devise"], "", "", Decimal(total["budget"]),
                        Decimal(total["engage"]), Decimal(total["paye"]), Decimal(total["reste"]),
                        Decimal(total["taux_execution"]) if total["taux_execution"] else None,
-                       Decimal(total["realise"]) if total["realise"] else None, ""])
+                       Decimal(total["realise"]) if total["realise"] else None, "", "", None, "", None, None,
+                       Decimal(total["attendu"])])
     return classeur("PTBA", ENTETES_PTBA, lignes, f"ptba-{courant.annee}-v{courant.version}.xlsx")

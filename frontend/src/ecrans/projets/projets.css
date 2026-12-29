@@ -12,6 +12,13 @@
   border-radius: inherit;
   background: var(--chart);
 }
+.projet__barre .projet__detail {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--t-sm);
+  font-weight: 400;
+}
 .projet__suivi {
   display: flex;
   flex-direction: column;

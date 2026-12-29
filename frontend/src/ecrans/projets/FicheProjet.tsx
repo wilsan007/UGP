@@ -20,13 +20,14 @@ import { ChangerMinistere } from "./ChangerMinistere";
 import type { EtatProjet, Projet } from "./donnees";
 import { ETAPES, etatJalon, ferme, useDroitsProjets, useJalons, useMisesAJour } from "./donnees";
 import { Barre, EtatDuJalon, EtatDuProjet, FeuDuProjet, usePourcent } from "./Etats";
+import { OngletComposantes } from "./OngletComposantes";
 import { OngletFinancements } from "./OngletFinancements";
 import { OngletJalons } from "./OngletJalons";
 import { OngletMisesAJour } from "./OngletMisesAJour";
 import { SaisieProjet } from "./SaisieProjet";
 import "./projets.css";
 
-const ONGLETS = ["financements", "jalons", "mises_a_jour", "documents"] as const;
+const ONGLETS = ["financements", "composantes", "jalons", "mises_a_jour", "documents"] as const;
 /** Ce qui se joint à un projet ; la convention et ses avenants se joignent au don. */
 const PIECES = ["preuve", "facture", "pv_reception", "ptba", "rapport", "autre"] as const;
 
@@ -165,6 +166,7 @@ function Fiche({ projet }: { projet: Projet }) {
           onChange={choisirOnglet}
         >
           {onglet === "financements" && <OngletFinancements projet={projet} />}
+          {onglet === "composantes" && <OngletComposantes projet={projet} />}
           {onglet === "jalons" && <OngletJalons projet={projet} />}
           {onglet === "mises_a_jour" && <OngletMisesAJour projet={projet} />}
           {onglet === "documents" && (
@@ -183,7 +185,7 @@ function Fiche({ projet }: { projet: Projet }) {
   );
 }
 
-/** L'étape, les deux barres, et l'argent en devise de référence. */
+/** L'étape, les deux barres et ce qui les explique, et l'argent en devise de référence. */
 function Avancement({ projet }: { projet: Projet }) {
   const { t } = useTranslation();
   const { pourcent, depense } = usePourcent();
@@ -203,11 +205,29 @@ function Avancement({ projet }: { projet: Projet }) {
         <Info nom={t("projet.etape")}>
           {t("projet.etape_rang", { etape: t(`projet.etape_${projet.etape}`), rang: ETAPES.indexOf(projet.etape) + 1, total: ETAPES.length })}
         </Info>
-        <Barre nom={t("projet.avancement")} texte={pourcent(projet.taux_physique)} valeur={projet.taux_physique} />
+        <Barre
+          nom={t("projet.avancement")}
+          texte={pourcent(projet.taux_physique)}
+          valeur={projet.taux_physique}
+          detail={
+            projet.activites > 0
+              ? t("projet.activites_finies", { finies: projet.activites_terminees, total: projet.activites })
+              : t("projet.aucune_activite")
+          }
+        />
         <Barre nom={t("projet.depense")} texte={depense(projet)} valeur={projet.taux_financier} />
+        {projet.activites > 0 && (
+          <>
+            <Info nom={t("projet.depense_attendue")}>{pourcent(projet.taux_acquis)}</Info>
+            <Info nom={t("projet.programmation")}>{pourcent(projet.programmation)}</Info>
+            <Info nom={t("projet.realise_plan")}>{pourcent(projet.realise_plan)}</Info>
+            <Info nom={t("projet.execution_plan")}>{pourcent(projet.taux_execution)}</Info>
+          </>
+        )}
         <Info nom={t("don.reparti")}>{montant(projet.alloue)}</Info>
         <Info nom={t("projet.montant_depense")}>{montant(projet.paye)}</Info>
       </dl>
+      <p className="muted">{t("projet.avancement_aide")}</p>
       {projet.taux_manquant && <p className="muted">{t("projet.taux_manquant_aide")}</p>}
     </section>
   );

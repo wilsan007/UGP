@@ -20,7 +20,9 @@ export interface LigneProjet {
   entite: string;
   etape: Etape;
   statut: EtatProjet;
-  taux_physique: string;
+  taux_physique: string | null;
+  activites: number;
+  activites_terminees: number;
   taux_financier: string | null;
   taux_manquant: boolean;
   feu: Projet["feu"];

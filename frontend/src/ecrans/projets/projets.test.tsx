@@ -5,7 +5,7 @@ import { aujourdhui } from "../../shared/dates";
 import { violations } from "../../test/accessibilite";
 import { DON } from "../../test/dons";
 import { monter, nettoyer } from "../../test/monter";
-import { ENTITES, JALONS, listesProjets, PROJET } from "../../test/projets";
+import { ENTITES, COMPOSANTES, JALONS, listesProjets, PROJET } from "../../test/projets";
 import type { FauxServeur } from "../../test/serveur";
 import { unCompte } from "../../test/serveur";
 import type { Projet } from "./donnees";
@@ -121,12 +121,44 @@ describe("la frise", () => {
   });
 });
 
+describe("les composantes", () => {
+  const chemin = `/projets/${PROJET.id}/composantes`;
+
+  it("montrent ce qui reste à programmer, l'avancement et la dépense de chacune", async () => {
+    const m = await fiche("composantes", "focal", { ...PROJET, activites_sans_composante: 2 });
+    const [travaux] = await screen.findAllByTestId("ligne");
+    const cellules = [...travaux!.querySelectorAll("td")].map((c) => net(c.textContent));
+    expect(cellules).toEqual(["1. Infrastructures (DON-1)", "500,00USD", "400,00USD", "100,00USD", "1 sur 3", "32,0 %", "8,0 %"]);
+    expect(screen.getByText(/planifiées sans composante : 2/)).toBeInTheDocument();
+    absent("Ajouter une composante");
+    expect(await violations(m.rendu.container)).toEqual([]);
+  });
+
+  it("se modifient par la gestion centrale, dans la devise du don", async () => {
+    const m = await fiche("composantes", "gestion", PROJET, {
+      modifications: { "/composantes/c-travaux": (corps) => ({ corps: { ...COMPOSANTES[0], ...corps } }) },
+    });
+    expect(bouton("Ajouter une composante")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Modifier la composante : Infrastructures" }));
+    const montant = champ("Montant (USD)");
+    await userEvent.clear(montant);
+    await userEvent.type(montant, "450");
+    await valider();
+    expect(await screen.findByText("Composante « Infrastructures » modifiée.")).toBeInTheDocument();
+    expect(ecrits(m)[0]).toMatchObject({ methode: "PATCH", url: "/api/composantes/c-travaux", corps: { montant: "450" } });
+    expect(m.serveur.appels.some((a) => a.url.startsWith(`/api${chemin}`))).toBe(true);
+  });
+});
+
 describe("la fiche d'un projet", () => {
   it("donne étape, barres, argent en devise de référence, raisons, échéance et difficultés validées", async () => {
     await fiche();
     expect(info("Étape")).toBe("Exécution (4 sur 6)");
     expect(info("Avancement")).toBe("35,0 %");
+    expect(screen.getByText("Activités terminées : 1 sur 4 planifiées")).toBeInTheDocument();
     expect(info("Dépensé (%)")).toBe("7,2 %");
+    expect(info("Dépense attendue (somme des activités)")).toBe("9,5 %");
+    expect(info("Convention programmée")).toBe("70,0 %");
     await waitFor(() => expect(info("Réparti")).toBe("124 404 700DJF"));
     expect(screen.getByText(/Livraison » en retard de 900 jours/)).toBeInTheDocument();
     expect(info("Prochaine échéance")).toBe("Livraison, prévu le 30/06/2024 En retard");

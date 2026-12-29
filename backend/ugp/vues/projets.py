@@ -5,7 +5,7 @@ ensuite le nouveau ministère à tout ce qui dépend du projet (jalons, PTBA, d�
 """
 from collections import defaultdict
 
-from django.db.models import F, Q, Sum
+from django.db.models import F, Max, Q, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
@@ -16,7 +16,18 @@ from ..erreurs import reponse as erreur
 from ..feu import charger
 from ..feu import feu as calculer_feu
 from ..liste import lister
-from ..models import Decaissement, Domaine, DonVue, Entite, Jalon, Projet, ProjetDon, ProjetVue
+from ..models import (
+    Composante,
+    ComposanteVue,
+    Decaissement,
+    Domaine,
+    DonVue,
+    Entite,
+    Jalon,
+    Projet,
+    ProjetDon,
+    ProjetVue,
+)
 from ..montants import verifier_montant
 
 GESTION = roles("gestionnaire", centrale=True)
@@ -26,7 +37,7 @@ ETAPES = ["identification", "financement", "passation", "execution", "reception"
 STATUTS = ["actif", "suspendu", "clos", "annule"]
 FILTRES_PROJETS = {"etape": ("choix", "etape", ETAPES), "statut": ("choix", "statut", STATUTS)}
 TRIS = {"code": "code", "intitule": "intitule", "fin": "date_fin", "etape": "etape", "statut": "statut",
-        "avancement": "-taux_physique",
+        "avancement": [F("taux_physique").desc(nulls_last=True)],
         # un projet sans financement connu passe après les autres, pas en tête
         "depense": [F("taux_financier").desc(nulls_last=True)]}
 RECHERCHE = ("code", "intitule", "responsable")
@@ -48,7 +59,9 @@ class ProjetLecture(serializers.ModelSerializer):
         model = ProjetVue
         fields = ["id", "entite_id", "entite_nom", "code", "intitule", "description", "domaine_id", "domaine_nom",
                   "responsable", "date_debut", "date_fin", "etape", "statut", "alloue", "paye",
-                  "taux_financier", "taux_physique", "taux_manquant", "feu"]
+                  "taux_financier", "taux_physique", "taux_manquant", "feu", "activites", "activites_terminees",
+                  "activites_sans_composante", "programme", "programmation", "realise_plan", "taux_acquis",
+                  "taux_execution"]
 
     def get_entite_nom(self, projet):
         return self.context["entites"].get(projet.entite_id, "")
@@ -254,6 +267,62 @@ def allocation(request, id):
     cible.montant_alloue = saisie.validated_data["montant_alloue"]  # 0 = allocation retirée
     cible.save(update_fields=["montant_alloue"])
     return Response(_lignes_allocations([cible])[0])
+
+
+class ComposanteLecture(serializers.ModelSerializer):
+    class Meta:
+        model = ComposanteVue
+        fields = ["id", "projet_id", "don_id", "don_code", "devise", "numero", "intitule", "montant", "activites",
+                  "activites_terminees", "programme", "a_programmer", "engage", "paye", "programmation",
+                  "realise_plan", "taux_physique", "taux_financier"]
+
+
+class ComposanteSaisie(serializers.Serializer):
+    id = serializers.UUIDField()
+    don_id = serializers.UUIDField()
+    intitule = serializers.CharField(max_length=300)
+    montant = serializers.DecimalField(max_digits=20, decimal_places=2)
+
+
+class ComposanteModification(serializers.Serializer):
+    intitule = serializers.CharField(max_length=300, required=False)
+    montant = serializers.DecimalField(max_digits=20, decimal_places=2, required=False)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([selon_methode(GESTION)])
+def projet_composantes(request, id):
+    """Le découpage de la convention : ce que chaque composante a de programmé, de réalisé et de payé."""
+    projet = get_object_or_404(Projet, pk=id)
+    if request.method == "GET":
+        lignes = ComposanteLecture(ComposanteVue.objects.filter(projet_id=projet.id).order_by("numero"), many=True).data
+        return Response({"lignes": lignes, "total": len(lignes)})
+    saisie = ComposanteSaisie(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    donnees = saisie.validated_data
+    if not ProjetDon.objects.filter(projet_id=projet.id, don_id=donnees["don_id"]).exists():
+        raise serializers.ValidationError({"don_id": ["Ce don ne finance pas le projet."]})
+    verifier_montant(donnees["montant"], DonVue.objects.get(pk=donnees["don_id"]).devise, "montant")
+    numero = 1 + (Composante.objects.filter(projet_id=projet.id).aggregate(m=Max("numero"))["m"] or 0)
+    Composante(org_id=projet.org_id, entite_id=projet.entite_id, projet_id=projet.id, numero=numero,
+               **donnees).save(force_insert=True)
+    return Response(ComposanteLecture(ComposanteVue.objects.get(pk=donnees["id"])).data, 201)
+
+
+@api_view(["PATCH"])
+@permission_classes([GESTION])
+def composante(request, id):
+    cible = get_object_or_404(Composante, pk=id)
+    saisie = ComposanteModification(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    champs = list(saisie.validated_data)
+    for champ in champs:
+        setattr(cible, champ, saisie.validated_data[champ])
+    if "montant" in champs:  # 0 = composante retirée
+        verifier_montant(cible.montant, DonVue.objects.get(pk=cible.don_id).devise, "montant", strict=False)
+    if champs:
+        cible.save(update_fields=champs)
+    return Response(ComposanteLecture(ComposanteVue.objects.get(pk=id)).data)
 
 
 class JalonLecture(serializers.ModelSerializer):

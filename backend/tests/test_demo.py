@@ -5,8 +5,9 @@ import pytest
 from django.core.management import call_command
 from django.db import connection
 
+from ugp.feu import trimestre_attendu
 from ugp.management.commands import donnees_demo
-from ugp.models import ActiviteVue, Decaissement, Don, Dossier, Rapport
+from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, Rapport
 from ugp.vues.dossiers import ETAPES
 
 
@@ -28,11 +29,19 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch):
     monkeypatch.setattr(donnees_demo, "aujourdhui", lambda: jour)
     call_command("amorcer")
     call_command("donnees_demo")
-    etats = [decaissement[4] for decaissement in donnees_demo.DECAISSEMENTS]
-    assert Decaissement.objects.filter(statut="paye").count() == etats.count("paye")
+    etats = [demande[4] for demande in donnees_demo.EN_CHEMIN]
     assert Decaissement.objects.filter(statut="signe").count() == etats.count("signe")
+    assert Decaissement.objects.filter(statut="paye").count() >= 8
     assert not Decaissement.objects.filter(paye_le__gt=jour).exists()  # rien n'est payé dans le futur
-    assert Rapport.objects.filter(statut="valide").count() == 8
+    _, annee, _ = trimestre_attendu(jour)
+    plans = Ptba.objects.filter(statut="approuve", annee__lte=annee)
+    assert Rapport.objects.filter(statut="valide").count() == plans.count() >= 8
+    # l'avancement se calcule sur les activités, la dépense sur l'argent : ils ne sont pas copiés l'un de l'autre
+    projets = list(ProjetVue.objects.all())
+    assert all(p.activites > 0 and p.activites_sans_composante == 0 for p in projets)
+    assert sum(abs(p.taux_physique - p.taux_financier) >= 3 for p in projets) >= 6
+    assert any(p.taux_physique > p.taux_financier for p in projets)
+    assert any(p.taux_physique < p.taux_financier for p in projets)
     # le tableau de bord lit le PTBA de l'année en cours : il n'est jamais vide, et chaque activité
     # du projet y figure (voir ACTIVITES dans la commande)
     assert ActiviteVue.objects.filter(statut_ptba="approuve", annee=jour.year).count() == len(
