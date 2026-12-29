@@ -17,6 +17,7 @@ type Saisie = { genre: "prevoir" } | { genre: "reception" | "correction"; versem
 function EtatVersement({ versement: v }: { versement: Versement }) {
   const { t } = useTranslation();
   if (v.nature === "regularisation") return <Pastille>{t("versement.regularisation")}</Pastille>;
+  if (v.decaissement_id) return <Pastille variante="succes">{t("versement.direct")}</Pastille>;
   if (v.date_recue) return <Pastille variante="succes">{t("versement.recu")}</Pastille>;
   if (v.date_prevue < aujourdhui()) return <Pastille variante="attention">{t("versement.en_retard")}</Pastille>;
   return <Pastille>{t("versement.prevu")}</Pastille>;
@@ -114,7 +115,7 @@ export function OngletVersements({ don }: { don: Don }) {
         actions={
           ecrit && enCours(don)
             ? (v) =>
-                v.nature === "regularisation" ? null : v.date_recue ? (
+                v.nature === "regularisation" || v.decaissement_id ? null : v.date_recue ? (
                   <Bouton
                     variante="discret"
                     aria-label={t("versement.corriger_titre", { numero: v.numero })}

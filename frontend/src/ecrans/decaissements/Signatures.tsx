@@ -11,7 +11,7 @@ import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import { Pastille } from "../../shared/ui/Pastille";
 import type { FicheDemande, Signature } from "./donnees";
-import { cheminDemande } from "./donnees";
+import { attendLeBailleur, cheminDemande } from "./donnees";
 import { useSomme } from "./Etats";
 
 const VARIANTES = { fait: "succes", rejet: "alerte", attente: "attention", a_venir: "neutre", sans_objet: "neutre" } as const;
@@ -76,6 +76,15 @@ export function Signatures({ demande }: { demande: FicheDemande }) {
             onEnregistre={() => saisie.reussir(t("signature.rejetee"))}
             onFermer={saisie.fermer}
           />
+        ) : attendLeBailleur(demande) ? (
+          <div className="formulaire" role="group" aria-label={t("signature.votre")}>
+            <Message variante="attention">{t("accord.bloque")}</Message>
+            <div className="formulaire__actions">
+              <Bouton variante="secondaire" onClick={() => saisie.ouvrir("rejeter")}>
+                {t("ptba.rejeter")}
+              </Bouton>
+            </div>
+          </div>
         ) : (
           <Signer key={demande.empreinte} demande={demande} empreinte={demande.empreinte} onSignee={() => saisie.reussir(t("signature.signee"))} onRejeter={() => saisie.ouvrir("rejeter")} />
         ))}

@@ -7,7 +7,7 @@ from django.db import connection
 
 from ugp.feu import trimestre_attendu
 from ugp.management.commands import donnees_demo
-from ugp.models import ActiviteVue, Decaissement, Don, Dossier, ProjetVue, Ptba, Rapport, Tache
+from ugp.models import ActiviteVue, AvisBailleur, Decaissement, Don, Dossier, ProjetVue, Ptba, Rapport, Tache, Versement
 from ugp.vues.dossiers import ETAPES
 
 
@@ -17,8 +17,9 @@ def figer(jour):
         c.execute("RESET ROLE; TRUNCATE organisation CASCADE; TRUNCATE devise CASCADE")
         c.execute("SELECT pg_get_functiondef('controler_decaissement(uuid)'::regprocedure)")
         c.execute(c.fetchone()[0].replace("current_date", f"DATE '{jour}'"))
-        c.execute("SELECT pg_get_functiondef('regle_evenement()'::regprocedure)")
-        c.execute(c.fetchone()[0].replace("(now() AT TIME ZONE 'Africa/Djibouti')::date", f"DATE '{jour}'"))
+        for fonction in ("regle_evenement", "regle_avis"):
+            c.execute(f"SELECT pg_get_functiondef('{fonction}()'::regprocedure)")
+            c.execute(c.fetchone()[0].replace("(now() AT TIME ZONE 'Africa/Djibouti')::date", f"DATE '{jour}'"))
 
 
 @pytest.mark.parametrize("jour", [date(2026, 12, 29), date(2027, 1, 1), date(2027, 2, 15), date(2027, 5, 10),
@@ -56,3 +57,10 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     faites = Tache.objects.filter(statut="faite")
     assert faites.count() == 2 and all((tmp_path / str(t.document_id)).is_file() for t in faites)
     assert set(Tache.objects.values_list("statut", flat=True)) == {"a_faire", "en_cours", "a_corriger", "faite"}
+    # chaque paiement d'un don qui exige l'accord du bailleur a le sien ; une demande l'attend encore
+    exiges = Decaissement.objects.filter(accord_exige=True)
+    obtenus = AvisBailleur.objects.filter(statut="obtenu")
+    assert exiges.count() == obtenus.count() + 1 and AvisBailleur.objects.get(statut="demande")
+    assert all((tmp_path / str(a.document_id)).is_file() for a in obtenus)
+    direct = Decaissement.objects.get(paiement_direct=True)
+    assert Versement.objects.get(decaissement_id=direct.id).montant_recu == direct.montant

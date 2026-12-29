@@ -16,21 +16,23 @@ from rest_framework.response import Response
 from .. import fichiers
 from ..acces import SessionComplete, roles
 from ..contexte import verrou_differe, verrouiller_ecriture
+from ..dates import date_passee
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Decaissement, Document, DonVue, Dossier, Projet, Tache, TacheEvenement
+from ..models import AvisBailleur, Decaissement, Document, DonVue, Dossier, Projet, Tache, TacheEvenement
 
 GESTION = roles("gestionnaire", centrale=True)
 TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre",
-         "requete", "evaluation", "approbation", "texte_officiel", "avis_juridique", "entree_vigueur"]
+         "requete", "evaluation", "approbation", "texte_officiel", "avis_juridique", "entree_vigueur",
+         "non_objection"]
 SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
 class DocumentLecture(serializers.ModelSerializer):
     class Meta:
         model = Document
-        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "tache_id", "type", "nom",
-                  "mime", "taille", "sha256"]
+        fields = ["id", "entite_id", "don_id", "projet_id", "decaissement_id", "dossier_id", "tache_id", "avis_id",
+                  "type", "nom", "mime", "taille", "sha256"]
 
 
 def _uuid(valeur):
@@ -52,7 +54,7 @@ def documents(request):
             requete = requete.filter(Q(don_id=don.id) | Q(dossier_id=don.dossier_id, dossier_id__isnull=False)
                                      if don else Q(pk__in=[]))
         for parametre, champ in (("projet", "projet_id"), ("decaissement", "decaissement_id"),
-                                 ("dossier", "dossier_id"), ("tache", "tache_id")):
+                                 ("dossier", "dossier_id"), ("tache", "tache_id"), ("avis", "avis_id")):
             if request.query_params.get(parametre):
                 requete = requete.filter(**{champ: _uuid(request.query_params[parametre])})
         if request.query_params.get("type"):
@@ -77,6 +79,29 @@ def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id):
     return (projet.org_id, projet.entite_id), None
 
 
+class ReponseSaisie(serializers.Serializer):
+    """Ce que le bailleur a répondu, envoyé avec sa lettre : les deux s'enregistrent, ou rien."""
+
+    reponse = serializers.ChoiceField(choices=["obtenu", "refuse"])
+    repondu_le = serializers.DateField()
+    reference = serializers.CharField(max_length=100, allow_blank=True, required=False, default="")
+    motif = serializers.CharField(max_length=500, allow_blank=True, required=False, default="")
+
+    def validate(self, donnees):
+        if donnees["reponse"] == "refuse" and not donnees["motif"].strip():
+            raise serializers.ValidationError({"motif": ["Indiquez le motif du refus."]})
+        date_passee(donnees["repondu_le"], "repondu_le")
+        return donnees
+
+
+def _reponse_au_projet(request, avis):
+    """La réponse du bailleur est une pièce du projet, mais seule la gestion centrale la dépose."""
+    if not (request.user.role == "gestionnaire" and request.user.est_centrale):
+        return None, erreur(403, "ROLE_NON_AUTORISE")
+    projet = get_object_or_404(Projet, pk=avis.projet_id)
+    return (projet.org_id, projet.entite_id), None
+
+
 def _deposer(request):
     donnees = request.data
     id_document = _uuid(donnees.get("id", ""))
@@ -90,12 +115,27 @@ def _deposer(request):
     if tache:  # la pièce suit le projet ou le dossier de sa tâche, jamais ce que dit la demande
         don_id = decaissement_id = None
         projet_id, dossier_id = tache.projet_id, tache.dossier_id
+    avis, reponse = None, None
+    if (type_document == "non_objection") != bool(donnees.get("avis_id")):
+        raise serializers.ValidationError({"type": ["La réponse du bailleur se dépose sur la demande d'accord."]})
+    if donnees.get("avis_id"):
+        avis = get_object_or_404(AvisBailleur, pk=_uuid(donnees["avis_id"]))
+        don_id = decaissement_id = dossier_id = tache = None
+        projet_id = avis.projet_id
+        saisie = ReponseSaisie(data=donnees)
+        saisie.is_valid(raise_exception=True)
+        reponse = saisie.validated_data
     if [bool(don_id), bool(projet_id), bool(dossier_id)].count(True) != 1:
         raise serializers.ValidationError({"projet_id": ["Joignez le document à un dossier, un don ou un projet."]})
     fichier = request.FILES.get("fichier")
     if fichier is None:
         raise serializers.ValidationError({"fichier": ["Aucun fichier reçu."]})
-    _, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
+    def rattacher():
+        if avis:
+            return _reponse_au_projet(request, avis)
+        return _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
+
+    _, refus = rattacher()
     if refus is not None:  # un dépôt refusé ne coûte pas une analyse
         return refus
     contenu = fichier.read()
@@ -110,7 +150,7 @@ def _deposer(request):
         return erreur(422, rejet.code, "fichier")
     verrouiller_ecriture()
     # relu sous le verrou : le projet a pu changer de ministère pendant l'analyse
-    rattachement, refus = _rattachement(request, don_id, projet_id, decaissement_id, dossier_id)
+    rattachement, refus = rattacher()
     if refus is not None:
         return refus
     org_id, entite_id = rattachement
@@ -122,13 +162,18 @@ def _deposer(request):
         with transaction.atomic():
             doc = Document(id=id_document, org_id=org_id, entite_id=entite_id, don_id=don_id,
                            projet_id=projet_id, decaissement_id=decaissement_id, dossier_id=dossier_id,
-                           tache_id=tache and tache.id, type=type_document,
+                           tache_id=tache and tache.id, avis_id=avis and avis.id, type=type_document,
                            nom=fichiers.nom_affiche(fichier.name), mime=mime, taille=len(contenu),
                            sha256=fichiers.empreinte(contenu), depose_par=request.user.pk)
             doc.save(force_insert=True)  # la RLS et le déclencheur décident s'ils acceptent
             if tache and donnees.get("terminer") == "1":  # preuve déposée et tâche faite : les deux, ou rien
                 TacheEvenement(org_id=org_id, entite_id=tache.entite_id, tache_id=tache.id, genre="faite",
                                chez=tache.chez, document_id=doc.id, par=request.user.pk).save(force_insert=True)
+            if avis:
+                avis.statut, avis.document_id = reponse["reponse"], doc.id
+                avis.repondu_le, avis.reference = reponse["repondu_le"], reponse["reference"]
+                avis.motif = reponse["motif"]
+                avis.save(update_fields=["statut", "document_id", "repondu_le", "reference", "motif"])
     except DatabaseError:
         fichiers.effacer(id_document)  # une transaction refusée ne laisse pas de fichier orphelin
         raise

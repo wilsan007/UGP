@@ -178,7 +178,7 @@ domaine ─ besoin                                                              
 | `dossier` | 14 | `nature` prêt ou don. Un dossier de don donne au plus **un** don. |
 | `dossier_evenement` | 14 | Étapes et échanges, en ajout seul. L'étape courante s'en déduit. |
 | `projet_membre`, `compte_projet` | 15 | L'équipe avec ses rôles ; le compte, numéro masqué. |
-| `avis_bailleur` | 16 | Demande et réponse, sur un TDR, un choix, un contrat, un avenant ou un décaissement. Décidé, il est figé : après un refus, on redemande. |
+| `avis_bailleur` | 16 | Demande et réponse, sur un TDR, un choix, un contrat, un avenant ou un décaissement. Décidé, il est figé : après un refus, on redemande. Migration `0012` : sur un décaissement seulement ; les autres objets viennent avec le lot 18. |
 | `composante` | 17, **avancée au 29/12/2026** | Découpe la part d'un don dans un projet (migration `0008`). Montant 0 : retirée. |
 | `indicateur`, `mesure` | 17 | Une cible se révise par une ligne datée, jamais sur place. |
 | `seuil_passation`, `tiers` | 18 | Seuil daté, jamais codé en dur ; liste des titulaires. |
@@ -462,7 +462,7 @@ Une seule fonction Python, `feu(projet)`, qui rend la couleur **et la liste des 
 | Date limite de signature ou d'entrée en vigueur dans 60, 30, 7 jours ou dépassée | Gestionnaires | `LIMITE:<dossier>:<date>:<palier>` |
 | Tâche en retard, ou renvoyée | Celui chez qui elle attend ; la centrale si c'est au-dehors | `TACHE:<tâche>:<motif>:<événement>` |
 
-Avec les lots 16, 18 et 21 : avis du bailleur sans réponse, date limite d'un appel d'offres, livrable attendu, contrat ou garantie qui finit, livrable accepté sans demande de paiement.
+Avec le lot 16 : avis du bailleur sans réponse depuis 15 jours (`AVIS_BAILLEUR`), à la gestion centrale. Avec les lots 18 et 21 : date limite d'un appel d'offres, livrable attendu, contrat ou garantie qui finit, livrable accepté sans demande de paiement.
 
 La commande `alertes` parcourt les comptes actifs. Pour chacun : une transaction, `ouvrir(utilisateur.pk)`, puis insertion de **ses** alertes avec `ON CONFLICT DO NOTHING`. Chacun ne peut ainsi recevoir que ce qu'il a le droit de voir. Modèle dans [test_noyau.py](plan/noyau/tests/test_noyau.py).
 
@@ -515,6 +515,7 @@ Tout est sous `/api`, en JSON, avec session par cookie et jeton CSRF. Tout est f
 | `/decaissements`, `/decaissements/<id>` | GET, POST, PATCH | saisie | |
 | `/decaissements/<id>/controles` | GET | tous | §7.2 |
 | `/decaissements/<id>/soumission`, `/signature`, `/paiement`, `/annulation` | POST | selon §5 | |
+| `/decaissements/<id>/avis` | POST | gestionnaire de la centrale | demande d'accord au bailleur ; la réponse passe par `/documents` (`non_objection`), avec sa lettre |
 | `/decaissements/<id>/derogations`, `/derogations/<id>/decision` | POST | selon §5 | |
 | `/documents`, `/documents/<id>` | POST, GET | selon le rattachement | §8.3 |
 | `/tableau-de-bord` | GET | tous | chiffres selon la RLS |
@@ -871,6 +872,15 @@ Demandé le 29/12/2026, d'après la gestion de projet de compta (`803_pm_preuve_
 ### Lot 16 — Accord du bailleur
 
 `avis_bailleur`, repris de `marches/avis.py` et ouvert aux TDR et aux décaissements ; exigence et seuil réglés par don. Paiement direct (§7.7). **Fini quand :** un paiement sans l'accord exigé est refusé par la base, même en SQL direct.
+
+Fait le 30/12/2026 pour les décaissements (migration `0012`). Règles fixées en codant :
+
+- L'exigence se fixe à l'envoi en signature. Alléger la règle du don ne libère pas une demande déjà envoyée ; la durcir touche tout ce qui n'est pas payé.
+- Le seuil est compris : à ce montant, l'accord est exigé.
+- La réponse, accord ou refus, exige la lettre du bailleur ; un refus exige aussi son motif. Qui a créé la demande n'enregistre pas la réponse.
+- La centrale peut rejeter une demande sans attendre le bailleur.
+- Paiement direct : la base écrit elle-même la réception avec le paiement, et son annulation avec celle du paiement.
+- Reste pour le lot 18 : l'avis sur un TDR, un choix, un contrat ou un avenant.
 
 ### Lot 17 — Composantes et résultats
 

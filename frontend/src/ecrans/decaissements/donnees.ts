@@ -9,6 +9,20 @@ import type { Activite, DetailPtba, Ptba } from "../ptba/donnees";
 /** Ce que rend l'API. Voir backend/ugp/vues/decaissements.py. Les montants sont des chaînes exactes. */
 export type EtatDemande = "brouillon" | "en_signature" | "signe" | "paye" | "rejete" | "annule";
 
+export type Accord = "non_exige" | "a_demander" | "demande" | "obtenu" | "refuse";
+
+/** Une demande d'accord au bailleur, et sa réponse écrite. */
+export interface Avis {
+  id: string;
+  statut: "demande" | "obtenu" | "refuse";
+  demande_le: string;
+  repondu_le: string | null;
+  reference: string;
+  motif: string;
+  document_id: string | null;
+  document_nom: string | null;
+}
+
 export interface Demande {
   id: string;
   numero: string;
@@ -33,6 +47,10 @@ export interface Demande {
   paye_le: string | null;
   reference_paiement: string;
   motif_annulation: string;
+  /** Le bailleur paie lui-même le bénéficiaire. */
+  paiement_direct: boolean;
+  /** Où en est l'accord du bailleur ; la base le calcule. */
+  accord: Accord;
   /** La signature qu'on attend, tant que la demande se signe. */
   etape: string | null;
 }
@@ -53,7 +71,7 @@ export interface Controle {
   code: CodeControle;
   conforme: boolean;
   derogeable: boolean;
-  detail: Record<string, string | number>;
+  detail: Record<string, string | number | boolean>;
   /** L'état de la dérogation qui vaut pour le montant actuel. */
   derogation: EtatDerogation | null;
 }
@@ -74,6 +92,7 @@ export interface Derogation {
 export interface EtapeSignature {
   rang: number;
   libelle: string;
+  cote: "entite" | "centrale";
   signee: boolean;
 }
 
@@ -99,9 +118,16 @@ export interface FicheDemande extends Demande {
   controles: Controle[];
   etapes: EtapeSignature[];
   signatures: Signature[];
+  avis: Avis[];
   derogations: Derogation[];
   documents: { id: string; nom: string; type: string; taille: number }[];
 }
+
+/** L'accord exigé manque encore. */
+export const sansAccord = (d: Demande): boolean => d.accord !== "non_exige" && d.accord !== "obtenu";
+/** La prochaine étape est celle de la centrale (sa signature, ou le paiement) : le bailleur répond avant. */
+export const attendLeBailleur = (d: FicheDemande): boolean =>
+  sansAccord(d) && (d.statut === "signe" || (d.statut === "en_signature" && d.etapes.find((e) => !e.signee)?.cote === "centrale"));
 
 export const cheminDemande = (id: string) => `/decaissements/${encodeURIComponent(id)}`;
 
@@ -130,7 +156,7 @@ export function useDroitsDemandes() {
     cree: role,
     signe: gestion || decide || aRole(moi, "responsable_entite"),
     saisit,
-    paie: (d: Demande) => gestion && d.statut === "signe" && autreQue(d.cree_par),
+    paie: (d: Demande) => gestion && d.statut === "signe" && !sansAccord(d) && autreQue(d.cree_par),
     annule: (d: Demande) =>
       d.statut === "paye"
         ? decide && autreQue(d.cree_par)

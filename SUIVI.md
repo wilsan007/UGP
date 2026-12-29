@@ -45,8 +45,11 @@ d'un projet financé sur sources et les douze étapes du dossier avec dates limi
 - [x] Plan amendé : §1, §4, §7.2, §7.6, §7.7 (nouveau), lots 16 et 18, §15. Aucun code
 - [x] Tranché (30/12) : l'avis du bailleur sur un paiement vient avant la signature du financement extérieur
 - [ ] Confirmer le reste du §7 de l'analyse (valeurs par défaut en place)
-- [ ] **Lot 16, avis du bailleur** (commencé le 30/12 ; copie `.claude/worktrees/avis-bailleur`, branche `lot-16-avis-bailleur`,
-  migration `0012`, car `0011` est prise par `lot-14c-documents`) : migration, API et alertes, tests, écrans, navigateur, plan
+- [x] **Lot 16, avis du bailleur** (30/12 ; copie `.claude/worktrees/avis-bailleur`, branche `lot-16-avis-bailleur`,
+  migration `0012`, car `0011` est prise par `lot-14c-documents`) : codé, vérifié et commité là-bas. 415 tests serveur,
+  533 tests d'interface, construction ; vu sur base jetable (accord enregistré, règle d'un don, paiement direct, 375 px)
+- [ ] Fusionner le lot 16 **après** `lot-14c-documents`, sur accord : `0012` doit alors dépendre de `0011`, et la règle de dépôt
+  de `0011` doit laisser la gestion centrale déposer la réponse du bailleur (`non_objection`). Puis jouer `0012` sur `ugp-db`
 - [ ] Coder le lot 18 : sur accord, après le lot 16
 
 **Élargissement au cycle complet d'un financement** (requête → ratification → unité de gestion → marchés →
@@ -106,18 +109,24 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 00:31.
+Dernier changement relevé le 30/12/2026 à 00:55.
 
-- Branche : `lot-14-dossiers`
-- Dernier commit : `79c99c0` du 30/12 00:30, Fusion du suivi des tâches et des douze étapes du dossier avec l'avancement calculé
-- Fichiers non commités : 4
-- Dernière migration : `0010_dossier_etapes.py`
-- Fichiers de tests : 30 serveur, 40 interface
+- Branche : `lot-16-avis-bailleur`
+- Dernier commit : `9e9cd1b` du 30/12 00:32, Suivi : migrations 0009 et 0010 jouées en développement, lot 16 commencé
+- Fichiers non commités : 41
+- Dernière migration : `0012_avis_bailleur.py`
+- Fichiers de tests : 31 serveur, 41 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 00:02 `frontend/tsconfig.tsbuildinfo`
-- 29/12 18:05 `backend/0`
+- 30/12 00:55 `PLAN_IMPLEMENTATION.md`
+- 30/12 00:53 `frontend/src/ecrans/decaissements/FicheDecaissement.tsx`
+- 30/12 00:51 `frontend/src/ecrans/decaissements/accord.test.tsx`
+- 30/12 00:48 `frontend/src/i18n/fr.json`
+- 30/12 00:48 `frontend/src/test/decaissements.ts`
+- 30/12 00:48 `frontend/src/test/dons.ts`
+- 30/12 00:48 `frontend/src/test/tableau.ts`
+- 30/12 00:48 `frontend/src/ecrans/tableau/AFaire.tsx`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

@@ -53,6 +53,8 @@ export const BROUILLON: FicheDemande = {
   reference_paiement: "",
   motif_annulation: "",
   etape: null,
+  paiement_direct: false,
+  accord: "non_exige",
   cree_le: "2026-03-01T08:00:00Z",
   cree_par_nom: "Focal Test",
   activite_numero: 1,
@@ -63,14 +65,15 @@ export const BROUILLON: FicheDemande = {
   controles: controles(),
   etapes: [],
   signatures: [],
+  avis: [],
   derogations: [],
   documents: [FACTURE],
 };
 
-const ETAPES = [
-  { rang: 1, libelle: "Responsable du ministère", signee: true },
-  { rang: 2, libelle: "Gestionnaire", signee: false },
-  { rang: 3, libelle: "Décideur", signee: false },
+const ETAPES: FicheDemande["etapes"] = [
+  { rang: 1, libelle: "Responsable du ministère", cote: "entite", signee: true },
+  { rang: 2, libelle: "Gestionnaire", cote: "centrale", signee: false },
+  { rang: 3, libelle: "Décideur", cote: "centrale", signee: false },
 ];
 export const EN_SIGNATURE: FicheDemande = {
   ...BROUILLON,
@@ -85,6 +88,7 @@ export const SIGNEE: FicheDemande = {
   ...EN_SIGNATURE,
   statut: "signe",
   etape: null,
+  etapes: ETAPES.map((e) => ({ ...e, signee: true })),
   signatures: ETAPES.map((e) => ({ ...EN_SIGNATURE.signatures[0]!, rang: e.rang, nom: `Signataire ${e.rang}` })),
 };
 

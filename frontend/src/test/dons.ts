@@ -23,6 +23,9 @@ export const DON: Don = {
   paye: "50.50",
   dossier_id: null,
   sans_dossier_motif: "Antérieur aux dossiers",
+  accord_bailleur: "jamais",
+  accord_seuil: null,
+  engage_direct: "0.00",
 };
 
 export const DONATEURS = [

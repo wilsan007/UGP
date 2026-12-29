@@ -154,6 +154,8 @@ class Don(models.Model):
     cree_par = models.UUIDField()
     dossier_id = models.UUIDField(null=True)  # posé par la signature du dossier, jamais par une saisie
     sans_dossier_motif = models.TextField(default="")
+    accord_bailleur = models.TextField(default="jamais")  # jamais, seuil ou toujours
+    accord_seuil = models.DecimalField(max_digits=20, decimal_places=2, null=True)
 
     class Meta:
         managed = False
@@ -302,6 +304,7 @@ class Versement(models.Model):
     montant_recu = models.DecimalField(max_digits=20, decimal_places=2, null=True)
     motif = models.TextField(default="")
     reference = models.TextField(default="")
+    decaissement_id = models.UUIDField(null=True)  # paiement direct : ligne écrite par la base, avec le paiement
 
     class Meta:
         managed = False
@@ -489,6 +492,8 @@ class Decaissement(models.Model):
     paye_le = models.DateField(null=True)
     reference_paiement = models.TextField(default="")
     motif_annulation = models.TextField(default="")
+    accord_exige = models.BooleanField(default=False)  # posé par la base à la soumission
+    paiement_direct = models.BooleanField(default=False)  # le bailleur paie lui-même le bénéficiaire
 
     class Meta:
         managed = False
@@ -561,6 +566,29 @@ class Derogation(models.Model):
         return (self.beneficiaire_vise, self.objet_vise) == (demande.beneficiaire, demande.objet)
 
 
+class AvisBailleur(models.Model):
+    """L'accord demandé au bailleur sur une demande soumise. Répondu, il est figé (13_avis_bailleur.sql)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    decaissement_id = models.UUIDField()
+    empreinte = models.TextField(default="")  # posée par le déclencheur
+    statut = models.TextField(default="demande")
+    demande_le = models.DateField()
+    demande_par = models.UUIDField()
+    repondu_le = models.DateField(null=True)
+    reference = models.TextField(default="")
+    motif = models.TextField(default="")
+    document_id = models.UUIDField(null=True)
+    decide_par = models.UUIDField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "avis_bailleur"
+
+
 class Document(models.Model):
     """`entite_id` vide : document de l'administration centrale (convention d'un don, par exemple)."""
 
@@ -572,6 +600,7 @@ class Document(models.Model):
     decaissement_id = models.UUIDField(null=True)
     dossier_id = models.UUIDField(null=True)
     tache_id = models.UUIDField(null=True)
+    avis_id = models.UUIDField(null=True)  # la réponse écrite du bailleur
     type = models.TextField()
     nom = models.TextField()
     mime = models.TextField()
@@ -661,6 +690,9 @@ class DonVue(models.Model):
     paye = models.DecimalField(max_digits=20, decimal_places=2)
     dossier_id = models.UUIDField(null=True)
     sans_dossier_motif = models.TextField()
+    accord_bailleur = models.TextField()
+    accord_seuil = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    engage_direct = models.DecimalField(max_digits=20, decimal_places=2)  # part de l'engagé que le bailleur paiera
 
     class Meta:
         managed = False

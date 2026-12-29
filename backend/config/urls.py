@@ -83,6 +83,7 @@ urlpatterns = [
     path("api/decaissements/<uuid:id>/paiement", decaissements.paiement),
     path("api/decaissements/<uuid:id>/annulation", decaissements.annulation),
     path("api/decaissements/<uuid:id>/derogations", decaissements.derogations),
+    path("api/decaissements/<uuid:id>/avis", decaissements.avis),
     path("api/derogations/<uuid:id>/decision", decaissements.derogation_decision),
     path("api/rapports", rapports.rapports),
     path("api/rapports/modele", rapports.modele),

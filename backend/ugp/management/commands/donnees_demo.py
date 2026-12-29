@@ -23,6 +23,7 @@ from ugp.contexte import ouvrir
 from ugp.dates import aujourdhui
 from ugp.feu import trimestre_attendu
 from ugp.models import (
+    AvisBailleur,
     Besoin,
     Composante,
     Decaissement,
@@ -108,6 +109,8 @@ TACHES = [
     ("P-EDU-1", "Remise de dix écoles", "PV de remise", -3, "", "ministere"),
     ("FIN-EAU-01", "Réponse aux remarques du bailleur", "Lettre de réponse", 7, "E", "centrale"),
 ]
+# Ce que la convention exige avant de payer : (règle, montant à partir duquel l'accord du bailleur est exigé)
+ACCORDS = {"DON-BM-SAN": ("toujours", None), "DON-UE-EAU": ("seuil", "200000")}
 # code don -> (numéro, date prévue, montant prévu, date reçue, montant reçu, référence)
 VERSEMENTS = {
     "DON-BM-SAN": [(1, "2024-02-01", "2500000", "2024-02-05", "2500000", "BM-2024-01"),
@@ -178,13 +181,21 @@ ANNEE_SUIVIE = {
     "P-AGR-2": [(60, 50), (0, 0), (40, 15), (20, 0), (0, 0)],
 }
 AVANT_LA_FIN = [90, 45, 40, 30, 20]  # jours entre le paiement de chaque activité et la fin du trimestre suivi
-# Demandes encore en chemin : projet, activité (n°), % du budget de l'activité, jours avant la fin, état atteint
+# Demandes encore en chemin : projet, activité (n°), % du budget de l'activité, jours avant la fin, état atteint.
+# « direct » : le bailleur a payé lui-même le bénéficiaire.
 EN_CHEMIN = [
     ("P-SAN-1", 2, 5, 30, "signe"),
     ("P-SAN-1", 2, 3, 12, "en_signature"),
     ("P-SAN-1", 2, 2, 5, "brouillon"),
     ("P-AGR-2", 1, 20, 3, "signe"),
+    ("P-EAU-1", 2, 4, 20, "direct"),
 ]
+
+
+PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" \
+      b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" \
+      b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n" \
+      b"trailer<</Root 1 0 R>>\n%%EOF\n"
 
 
 def ajouter_mois(jour, mois):
@@ -323,11 +334,13 @@ class Command(BaseCommand):
         self.comme("gestion@demo.dj")
         self.dons = {}
         for code, donateur, intitule, devise, montant, signature, debut, fin in DONS:
+            regle, seuil = ACCORDS.get(code, ("jamais", None))
             d = Don(id=uuid.uuid4(), org_id=self.org.id, code=code, intitule=intitule,
                     donateur_id=self.donateurs[donateur].id, devise=devise, montant_initial=D(montant),
                     date_signature=self.jour(signature),
                     date_debut=self.jour(debut), date_fin=self.jour(fin), cree_par=gestion.pk,
-                    sans_dossier_motif="Don antérieur aux dossiers de financement")
+                    sans_dossier_motif="Don antérieur aux dossiers de financement",
+                    accord_bailleur=regle, accord_seuil=seuil and D(seuil))
             d.save(force_insert=True)
             if signature:  # un don signé s'active ; le brouillon reste brouillon
                 d.statut = "actif"
@@ -472,16 +485,12 @@ class Command(BaseCommand):
                 self.comme(auteur)
                 preuve = None
                 if pas == "F":
-                    contenu = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" \
-                              b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" \
-                              b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n" \
-                              b"trailer<</Root 1 0 R>>\n%%EOF\n"
                     preuve = uuid.uuid4()
-                    fichiers.ecrire(preuve, contenu)
+                    fichiers.ecrire(preuve, PDF)
                     Document.objects.create(
                         id=preuve, org_id=self.org.id, entite_id=projet and entite_id, projet_id=projet and projet.id,
                         dossier_id=dossier and dossier.id, tache_id=t.id, type="preuve", nom=f"{piece} {rang}.pdf",
-                        mime="application/pdf", taille=len(contenu), sha256=fichiers.empreinte(contenu),
+                        mime="application/pdf", taille=len(PDF), sha256=fichiers.empreinte(PDF),
                         depose_par=self.comptes[auteur].pk)
                 TacheEvenement.objects.create(
                     org_id=self.org.id, entite_id=entite_id, tache_id=t.id, document_id=preuve,
@@ -504,7 +513,8 @@ class Command(BaseCommand):
                              don_id=activite.don_id, activite_id=activite.id,
                              objet=f"Paiement {i} — {activite.intitule}", beneficiaire="Fournisseur fictif",
                              montant=(activite.budget * part / 100).quantize(D(1), rounding=ROUND_DOWN),
-                             date_operation=jour, cree_par=self.comptes[focal].pk)
+                             date_operation=jour, paiement_direct=etat == "direct",
+                             cree_par=self.comptes[focal].pk)
             d.save(force_insert=True)
             d.refresh_from_db()  # `numero` est donné par le déclencheur
             Document.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
@@ -520,6 +530,8 @@ class Command(BaseCommand):
             for rang, courriel in enumerate([f"resp.{c}@demo.dj", "gestion@demo.dj", "decideur@demo.dj"], start=1):
                 if etat == "en_signature" and rang > 1:
                     break
+                if rang == 2:
+                    self._accord(d, jour)
                 self.comme(courriel)
                 u = self.comptes[courriel]
                 Signature.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
@@ -527,10 +539,32 @@ class Command(BaseCommand):
                                          fonction=u.fonction, approuve=True, conforme_ptba=True,
                                          conforme_convention=True, empreinte=d.empreinte,
                                          adresse_ip="127.0.0.1")
-            if etat != "paye":
+            if etat == "en_signature":  # le ministère a signé ; le bailleur n'a pas encore répondu
+                self._accord(d, jour, repondu=False)
+            if etat not in ("paye", "direct"):
                 continue
             self.comme("gestion@demo.dj")
             d.statut, d.reference_paiement = "paye", f"VIR-DEMO-{i:03d}"
             d.paye_le = jour + timedelta(days=5)
             d.save(update_fields=["statut", "paye_le", "reference_paiement"])
 
+    def _accord(self, d, jour, repondu=True):
+        """L'accord du bailleur, si la convention l'exige : demandé le jour de l'opération, répondu avec sa lettre."""
+        self.comme("gestion@demo.dj")
+        regle, seuil = ACCORDS.get(Don.objects.get(pk=d.don_id).code, ("jamais", None))
+        if regle == "jamais" or (seuil and d.montant < D(seuil)):
+            return
+        gestion = self.comptes["gestion@demo.dj"].pk
+        avis = AvisBailleur.objects.create(org_id=d.org_id, entite_id=d.entite_id, projet_id=d.projet_id,
+                                           decaissement_id=d.id, demande_le=jour, demande_par=gestion)
+        if not repondu:
+            return
+        lettre = uuid.uuid4()
+        fichiers.ecrire(lettre, PDF)
+        Document.objects.create(id=lettre, org_id=d.org_id, entite_id=d.entite_id, projet_id=d.projet_id,
+                                avis_id=avis.id, type="non_objection", nom=f"non-objection-{d.numero}.pdf",
+                                mime="application/pdf", taille=len(PDF), sha256=fichiers.empreinte(PDF),
+                                depose_par=gestion)
+        avis.statut, avis.document_id, avis.repondu_le = "obtenu", lettre, jour + timedelta(days=2)
+        avis.reference = f"ANO-DEMO-{d.numero[-5:]}"
+        avis.save(update_fields=["statut", "document_id", "repondu_le", "reference"])

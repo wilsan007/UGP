@@ -89,6 +89,9 @@ export interface Tableau {
     dossiers: { id: string; code: string; intitule: string; etape: EtapeDossier; chez: Chez; jours: number; jours_limite: number | null }[];
     signatures: Demande[];
     paiements: Demande[];
+    /** L'accord du bailleur : à demander, ou demandé depuis `jours` jours sans réponse. */
+    avis_a_demander: Demande[];
+    avis_en_attente: (Demande & { jours: number })[];
     derogations: Demande[];
     demandes_a_finir: Demande[];
     rapports_a_valider: Saisie[];

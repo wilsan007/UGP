@@ -17,11 +17,23 @@ import "./formulaire.css";
 const ACCEPTES = ".pdf,.jpg,.jpeg,.png,.xlsx,.docx";
 
 /** Le dépôt d'une pièce, rattachée à un don ou à un projet. L'identifiant est choisi une fois, à l'ouverture. */
+export interface ChampDepot {
+  nom: string;
+  etiquette: string;
+  genre: "texte" | "date";
+  obligatoire?: boolean;
+  maximum?: number;
+  initiale?: string;
+}
+
+const AUCUN: ChampDepot[] = [];
+
 export function DepotFichier({
   titre,
   types,
   type: propose,
   rattachement,
+  champs = AUCUN,
   onEnregistre,
   onFermer,
 }: {
@@ -31,6 +43,8 @@ export function DepotFichier({
   type: string;
   /** `don_id`, `projet_id`… */
   rattachement: Record<string, string>;
+  /** Ce qui s'écrit avec le fichier : la date et la référence d'une lettre. */
+  champs?: ChampDepot[];
   onEnregistre: () => void;
   onFermer: () => void;
 }) {
@@ -43,11 +57,15 @@ export function DepotFichier({
   const [refus, definirRefus] = useState<string | null>(null);
   const [envoi, definirEnvoi] = useState(false);
   const enCours = useRef(false);
+  const [saisies, definirSaisies] = useState(() => Object.fromEntries(champs.map((c) => [c.nom, c.initiale ?? ""])));
+  const [erreurs, definirErreurs] = useState<Record<string, string>>({});
+  const textes = useRef(new Map<string, HTMLInputElement>());
   const choix = useRef<HTMLSelectElement>(null);
   const champ = useRef<HTMLInputElement>(null);
   // Un fichier choisi en remplace un autre : seul le dernier contrôle dit quelque chose.
   const jeton = useRef(0);
-  useEffect(() => choix.current?.focus(), []);
+  // Un seul type possible : rien à choisir, le curseur va au premier champ.
+  useEffect(() => (choix.current ?? textes.current.get(champs[0]?.nom ?? "") ?? champ.current)?.focus(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function messageRefus(motif: Refus) {
     if (motif === "vide") return t("depot.vide");
@@ -75,6 +93,12 @@ export function DepotFichier({
     e.preventDefault();
     if (enCours.current) return;
     definirRefus(null);
+    const vides = champs.filter((c) => c.obligatoire && !saisies[c.nom]?.trim());
+    definirErreurs(Object.fromEntries(vides.map((c) => [c.nom, t("saisie.obligatoire")])));
+    if (vides[0]) {
+      textes.current.get(vides[0].nom)?.focus();
+      return;
+    }
     if (!fichier) {
       // Un refus de fichier est déjà dit sous le champ : on ne le remplace pas par « Choisissez un fichier ».
       if (!erreur) definirErreur(t("depot.choisir"));
@@ -93,7 +117,7 @@ export function DepotFichier({
       }
       definirErreur(null);
       const corps = new FormData();
-      for (const [nom, valeur] of Object.entries({ id: cle, type, ...rattachement })) corps.set(nom, valeur);
+      for (const [nom, valeur] of Object.entries({ id: cle, type, ...rattachement, ...saisies })) corps.set(nom, valeur);
       corps.set("fichier", fichier);
       await appeler("/documents", { methode: "POST", corps });
       onEnregistre();
@@ -101,6 +125,9 @@ export function DepotFichier({
       if (echec instanceof ErreurApi && echec.champ === "fichier") {
         definirErreur(messageErreur(echec, t));
         champ.current?.focus();
+      } else if (echec instanceof ErreurApi && echec.champ && textes.current.has(echec.champ)) {
+        definirErreurs({ [echec.champ]: messageErreur(echec, t) });
+        textes.current.get(echec.champ)?.focus();
       } else definirRefus(messageErreur(echec, t));
     } finally {
       enCours.current = false;
@@ -124,18 +151,40 @@ export function DepotFichier({
         {titre}
       </h2>
       <div className="formulaire__champs">
-        <div className="champ">
-          <label className="champ__etiquette" htmlFor={`${id}-type`}>
-            {t("depot.type")}
-          </label>
-          <select ref={choix} id={`${id}-type`} className="champ__saisie" value={type} onChange={(e) => definirType(e.target.value)}>
-            {types.map((o) => (
-              <option key={o.valeur} value={o.valeur}>
-                {o.libelle}
-              </option>
-            ))}
-          </select>
-        </div>
+        {types.length > 1 && (
+          <div className="champ">
+            <label className="champ__etiquette" htmlFor={`${id}-type`}>
+              {t("depot.type")}
+            </label>
+            <select ref={choix} id={`${id}-type`} className="champ__saisie" value={type} onChange={(e) => definirType(e.target.value)}>
+              {types.map((o) => (
+                <option key={o.valeur} value={o.valeur}>
+                  {o.libelle}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {champs.map((c) => (
+          <Champ
+            key={c.nom}
+            ref={(element) => {
+              if (element) textes.current.set(c.nom, element);
+            }}
+            type={c.genre === "date" ? "date" : "text"}
+            etiquette={c.etiquette}
+            autoComplete="off"
+            maxLength={c.maximum}
+            aria-required={c.obligatoire || undefined}
+            readOnly={envoi}
+            value={saisies[c.nom] ?? ""}
+            onChange={(e) => {
+              definirSaisies((v) => ({ ...v, [c.nom]: e.target.value }));
+              definirErreurs((v) => Object.fromEntries(Object.entries(v).filter(([nom]) => nom !== c.nom)));
+            }}
+            {...(erreurs[c.nom] ? { erreur: erreurs[c.nom] } : {})}
+          />
+        ))}
         <Champ
           ref={champ}
           type="file"

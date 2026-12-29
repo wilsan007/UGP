@@ -10,5 +10,6 @@ export function useChampsDemande(devise: string): ChampSaisie[] {
     { nom: "beneficiaire", etiquette: t("decaissement.beneficiaire"), genre: "texte", obligatoire: true, maximum: 300 },
     { nom: "montant", etiquette: t("decaissement.montant_en", { devise }), genre: "montant", obligatoire: true },
     { nom: "date_operation", etiquette: t("decaissement.date"), genre: "date", obligatoire: true },
+    { nom: "paiement_direct", etiquette: t("decaissement.paiement_direct"), genre: "booleen" },
   ];
 }

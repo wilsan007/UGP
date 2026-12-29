@@ -31,6 +31,11 @@ export interface Don {
   /** Le dossier dont le don est né ; sinon, pourquoi il n'en a pas. */
   dossier_id: string | null;
   sans_dossier_motif: string;
+  /** Ce que la convention exige avant de payer. */
+  accord_bailleur: "jamais" | "seuil" | "toujours";
+  accord_seuil: string | null;
+  /** Dans l'engagé, ce que le bailleur paiera lui-même : cet argent n'est pas pris sur le reçu. */
+  engage_direct: string;
 }
 
 export interface Donateur {
@@ -64,6 +69,8 @@ export interface Versement {
   montant_recu: string | null;
   motif: string;
   reference: string;
+  /** Écrite avec un paiement direct du bailleur, jamais à la main. */
+  decaissement_id: string | null;
 }
 
 export interface Avenant {

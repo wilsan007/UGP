@@ -9,6 +9,7 @@ import { usePhrase } from "./Controles";
 import type { FicheDemande } from "./donnees";
 import { cheminDemande } from "./donnees";
 import { Contenu } from "./FicheDecaissement";
+import { LigneAvis } from "./AccordBailleur";
 import { etapes } from "./Signatures";
 import "./decaissements.css";
 
@@ -56,6 +57,19 @@ function Feuille({ demande }: { demande: FicheDemande }) {
             </li>
           ))}
         </ul>
+        {demande.accord !== "non_exige" && (
+          <>
+            <h2 className="detail__titre">{t("accord.titre")}</h2>
+            <p>{t(`accord.etat_${demande.accord}`)}</p>
+            <ul className="bordereau__liste">
+              {demande.avis.map((a) => (
+                <li key={a.id}>
+                  <LigneAvis avis={a} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <h2 className="detail__titre">{t("signature.titre")}</h2>
         <div className="table-defilante" tabIndex={0} role="group" aria-label={t("signature.titre")}>
           <table className="table">

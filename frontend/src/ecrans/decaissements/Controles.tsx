@@ -32,7 +32,9 @@ export function usePhrase(demande: FicheDemande) {
       case "BUDGET_ACTIVITE":
       case "ALLOCATION":
         return t(`controle.${code}_${suite}`, { reste: somme(String(detail.reste)), demande: somme(demande.montant) });
-      case "FONDS_RECUS": // le reste d'un don ne se dit qu'à la centrale : il parle des autres ministères
+      case "FONDS_RECUS":
+        if (detail.direct) return t(`controle.${code}_direct_${suite}`);
+        // le reste d'un don ne se dit qu'à la centrale : il parle des autres ministères
         return detail.reste === undefined ? t(`controle.${code}_${suite}`) : t(`controle.${code}_${suite}_reste`, { reste: somme(String(detail.reste)) });
       case "PERIODE_CONVENTION":
         return t(`controle.${code}_${suite}`, { debut: date("debut"), fin: date("fin") });

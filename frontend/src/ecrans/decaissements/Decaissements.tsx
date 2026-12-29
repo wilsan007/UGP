@@ -14,7 +14,7 @@ import { Onglets } from "../../shared/ui/Onglets";
 import { PageEntete } from "../../shared/ui/PageEntete";
 import { useDevises } from "../dons/donnees";
 import type { Demande } from "./donnees";
-import { useDroitsDemandes } from "./donnees";
+import { sansAccord, useDroitsDemandes } from "./donnees";
 import { EtatDeLaDemande } from "./Etats";
 import "./decaissements.css";
 
@@ -66,6 +66,7 @@ export function Decaissements() {
         <span className="decaissement__etat">
           <EtatDeLaDemande etat={d.statut} />
           {d.etape && <span className="muted">{t("decaissement.attend", { etape: d.etape })}</span>}
+          {(d.statut === "en_signature" || d.statut === "signe") && sansAccord(d) && <span className="muted">{t(`accord.liste_${d.accord}`)}</span>}
         </span>
       ),
     },

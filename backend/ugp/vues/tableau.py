@@ -13,8 +13,18 @@ from rest_framework.response import Response
 from ..acces import SessionComplete
 from ..alertes import JOURS_DOSSIER_IMMOBILE, JOURS_LIMITE_PROCHE
 from ..feu import charger, feu
-from ..models import ActiviteVue, Decaissement, Derogation, DonVue, Dossier, ProjetVue, Ptba, Rapport, TauxChange
-from ..signataires import demandes_a_signer
+from ..models import (
+    ActiviteVue,
+    Decaissement,
+    Derogation,
+    DonVue,
+    Dossier,
+    ProjetVue,
+    Ptba,
+    Rapport,
+    TauxChange,
+)
+from ..signataires import demandes_sans_accord, demandes_signables
 from .decaissements import SAISIE_ENTITE
 from .dossiers import ETAPES
 
@@ -133,11 +143,14 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
 
     statuts = set()
     if central and role == "gestionnaire":
-        statuts.add("signe")
+        statuts |= {"signe", "en_signature"}
     if saisit or decideur:
         statuts.add("brouillon")
     lues = Decaissement.objects.filter(statut__in=statuts).order_by("date_operation", "numero")
     demandes = list(lues) if statuts else []
+    # la gestion centrale demande l'accord du bailleur, puis suit sa réponse
+    sans_accord, jour = demandes_sans_accord() if "en_signature" in statuts else {}, date.today()
+    attendus = sorted((d for d in demandes if sans_accord.get(d.id)), key=lambda d: sans_accord[d.id])
     derogations = []
     if decideur:
         brouillons = {d.id: d for d in demandes if d.statut == "brouillon" and d.cree_par != moi.pk}
@@ -168,8 +181,10 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
                         if p.projet_id in identifiants and p.statut in ("brouillon", "rejete")]
 
     return {
-        "signatures": [_a_signer_ligne(d, devises) for d in demandes_a_signer(moi)],
-        "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe"],
+        "signatures": [_a_signer_ligne(d, devises) for d in demandes_signables(moi)],
+        "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe" and d.id not in sans_accord],
+        "avis_a_demander": [_demande(d, devises) for d in demandes if d.id in sans_accord and not sans_accord[d.id]],
+        "avis_en_attente": [_demande(d, devises) | {"jours": (jour - sans_accord[d.id]).days} for d in attendus],
         "derogations": derogations,
         "rapports_a_valider": [{"id": r.id, "projet_id": r.projet_id, "annee": r.annee, "trimestre": r.trimestre}
                                for r in rapports if valideur and r.statut == "soumis" and r.cree_par != moi.pk],

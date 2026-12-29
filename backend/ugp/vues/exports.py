@@ -1,6 +1,7 @@
 """Exports Excel (plan, §8.4) : mêmes filtres que l'écran, 5 000 lignes au plus."""
 from decimal import Decimal
 
+from django.db.models import Func, TextField
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
@@ -84,7 +85,9 @@ ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "
 ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
                    "Dépensé (%)", "Programmé ({devise})", "Programmé (%)", "Activités planifiées",
                    "Activités terminées", "Réalisé du planifié (%)", "Dépensé du planifié (%)"]
-ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date", "État"]
+ENTETES_DEC = ["Numéro", "Objet", "Bénéficiaire", "Devise", "Montant", "Date", "État", "Payé par", "Accord du bailleur"]
+ACCORDS = {"non_exige": "Non exigé", "a_demander": "À demander", "demande": "Demandé", "obtenu": "Obtenu",
+           "refuse": "Refusé"}
 
 
 ETATS_TACHE = {"a_faire": "À faire", "en_cours": "En cours", "a_corriger": "À corriger", "faite": "Faite",
@@ -142,8 +145,10 @@ def _decaissements(request):
     dons = {don.id: don for don in DonVue.objects.all()}
     lignes = [[ligne.numero, ligne.objet, ligne.beneficiaire,
                dons[ligne.don_id].devise if ligne.don_id in dons else "", ligne.montant,
-               ligne.date_operation, ETATS_DEC[ligne.statut]]
-              for ligne in requete.order_by("-date_operation", "numero")]
+               ligne.date_operation, ETATS_DEC[ligne.statut],
+               "Bailleur" if ligne.paiement_direct else "Administration", ACCORDS[ligne.accord]]
+              for ligne in requete.order_by("-date_operation", "numero").annotate(
+                  accord=Func("id", function="accord_bailleur", output_field=TextField()))]
     return classeur("Décaissements", ENTETES_DEC, lignes, "decaissements.xlsx")
 
 

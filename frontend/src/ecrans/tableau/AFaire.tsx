@@ -26,13 +26,14 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
   const limite = (jours: number | null) =>
     jours === null ? [] : [jours < 0 ? t("tableau.limite_depassee") : t("tableau.limite_reste", { jours: t("dossier.jours", { count: jours }) })];
 
-  const demande = (d: Demande) => (
+  const demande = (d: Demande & { jours?: number }) => (
     <li key={d.id}>
       <Link to="/decaissements/$id" params={{ id: d.id }} className="detail__lien detail__lien--long">
         {d.numero} — {d.objet}
       </Link>
       <span className="muted">
         <Montant valeur={d.montant} decimales={decimales(d.devise)} devise={d.devise} /> · {afficherDate(d.date_operation, i18n.language)}
+        {d.jours !== undefined && ` · ${t("dossier.jours", { count: d.jours })}`}
       </span>
     </li>
   );
@@ -65,6 +66,8 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
   const groupes: { cle: string; lignes: ReactNode[] }[] = [
     { cle: "signatures", lignes: a.signatures.map(demande) },
     { cle: "derogations", lignes: a.derogations.map(demande) },
+    { cle: "avis_a_demander", lignes: a.avis_a_demander.map(demande) },
+    { cle: "avis_en_attente", lignes: a.avis_en_attente.map(demande) },
     { cle: "paiements", lignes: a.paiements.map(demande) },
     { cle: "rapports_a_valider", lignes: a.rapports_a_valider.map(saisie) },
     { cle: "ptba_a_approuver", lignes: a.ptba_a_approuver.map(plan) },
