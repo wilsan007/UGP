@@ -10,8 +10,9 @@ from rest_framework import serializers
 from .models import Devise
 
 
-def verifier_montant(valeur, devise, champ):
-    if valeur is None or valeur <= 0:
+def verifier_montant(valeur, devise, champ, strict=True):
+    """`strict` : un montant strictement positif. Une allocation, elle, peut valoir 0 (retirée)."""
+    if valeur is None or (valeur <= 0 if strict else valeur < 0):
         raise serializers.ValidationError({champ: ["Le montant doit être positif."]})
     decimales = Devise.objects.filter(pk=devise).values_list("decimales", flat=True).first()
     if decimales is None:

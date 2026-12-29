@@ -72,6 +72,8 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 11 * 1024 * 1024
 DOSSIER_FICHIERS = Path(env("DOSSIER_FICHIERS", default=str(BASE_DIR / "fichiers")))
+# ClamAV avant l'enregistrement d'une pièce jointe : obligatoire hors développement (plan, §8.3).
+ANTIVIRUS = env.bool("ANTIVIRUS", default=not DEBUG)
 ROLES_AVEC_CODE = {"administrateur", "gestionnaire", "decideur", "responsable_entite"}
 OTP_TOTP_ISSUER = "Suivi des dons"
 

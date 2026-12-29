@@ -55,4 +55,10 @@ MESSAGES = {
     "CONTROLE_PIECES": "Joignez une facture, une preuve ou un procès-verbal.",
     "CONTROLE_RAPPORT_EN_RETARD": "La dernière mise à jour trimestrielle n'est pas validée.",
     "CONVENTION_ABSENTE": "Joignez la convention signée avant d'activer le don.",
+    "FICHIER_REFUSE": "Ce fichier n'est pas un PDF, une image JPEG ou PNG, un XLSX ou un DOCX.",
+    "FICHIER_INFECTE": "Ce fichier a été refusé par l'analyse antivirus.",
+    "ANTIVIRUS_INDISPONIBLE": "L'analyse antivirus est indisponible : réessayez plus tard.",
+    "CONFIRMATION_REQUISE": "Confirmez le changement avant de l'enregistrer.",
+    "PROJET_PAS_ACTIF": "Le projet auquel ce rattachement se rapporte n'est pas actif.",
+    "ALLOCATION_INCONNUE": "Cette allocation n'existe pas.",
 }
