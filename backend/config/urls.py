@@ -1,6 +1,18 @@
 from django.urls import path
 
-from ugp.vues import comptes, decaissements, documents, dons, exports, notifications, noyau, projets, ptba, rapports
+from ugp.vues import (
+                      comptes,
+                      decaissements,
+                      documents,
+                      dons,
+                      exports,
+                      notifications,
+                      noyau,
+                      projets,
+                      ptba,
+                      rapports,
+                      referentiels,
+)
 
 urlpatterns = [
     path("api/sante", noyau.sante),
@@ -60,4 +72,12 @@ urlpatterns = [
     path("api/rapports/<uuid:id>/decision", rapports.rapport_decision),
     path("api/notifications", notifications.notifications),
     path("api/notifications/<uuid:id>/lue", notifications.notification_lue),
+    path("api/domaines", referentiels.domaines),
+    path("api/domaines/besoins", referentiels.besoins_par_domaine),
+    path("api/domaines/<uuid:id>", referentiels.domaine),
+    path("api/entites", referentiels.entites),
+    path("api/entites/<uuid:id>", referentiels.entite),
+    path("api/taux", referentiels.taux),
+    path("api/besoins", referentiels.besoins),
+    path("api/besoins/<uuid:id>", referentiels.besoin),
 ]
