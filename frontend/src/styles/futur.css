@@ -22,6 +22,7 @@ body::before {
 body::after {
   background-image: radial-gradient(var(--dots) 1px, transparent 1px);
   background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(180deg, black, transparent 72%);
   mask-image: linear-gradient(180deg, black, transparent 72%);
 }
 ::selection {
@@ -76,6 +77,11 @@ button.primary:disabled {
 }
 
 /* ---------- 6. Tableaux : en-tête marqué, lignes qui répondent ---------- */
+.segmented label:has(:checked) {
+  box-shadow:
+    inset 0 0 0 1.5px var(--brand),
+    0 6px 16px -12px var(--brand);
+}
 .table th {
   letter-spacing: 0.01em;
   border-block-end: 1px solid var(--line-strong);
