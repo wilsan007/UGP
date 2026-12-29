@@ -212,7 +212,8 @@ def test_controle_allocation(dossier, connecter):
     focal, sante = connecter("focal.sante"), connecter("resp.sante")
     decideur, gestion = connecter("decideur"), connecter("gestion")
     activite = activite_usd(sante, decideur)
-    allocation = gestion.get(f"/api/projets/{P_SANTE}/allocations").data["lignes"][0]
+    allocations = gestion.get(f"/api/projets/{P_SANTE}/allocations").data["lignes"]
+    allocation = next(ligne for ligne in allocations if ligne["devise"] == "USD")  # le don en dollars
     assert gestion.patch(f"/api/allocations/{allocation['id']}", {"montant_alloue": "300.00"},
                          format="json").status_code == 200
     identifiant = demande(focal, activite, montant="400.00")
