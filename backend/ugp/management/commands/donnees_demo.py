@@ -43,6 +43,7 @@ from ugp.models import (
     Utilisateur,
     Versement,
 )
+from ugp.ventilation import normaliser_parts, pas_de_devise, ventiler
 
 # Les dates ci-dessous racontent la situation au 30 septembre 2026. Au chargement, elles glissent toutes du
 # même nombre de trimestres, jusqu'au dernier trimestre dont la mise à jour est due : la démonstration montre
@@ -111,7 +112,16 @@ PROJETS = [
     ("P-AGR-2", "AGR", "AGR", "Appui aux coopératives", "DON-FD-AGR", "100000000",
      "2026-01-01", "2029-03-31", "identification", "20.00"),
 ]
-ACTIVITES = [("Études, équipements et travaux", D("0.40")), ("Formation, suivi et évaluation", D("0.30"))]
+# Un PTBA d'année n'est pas « deux lignes » : cinq activités, réparties sur les quatre trimestres.
+# (intitulé, trimestre de début, trimestre de fin, poids). Le plus gros poids porte le reliquat
+# d'arrondi de la ventilation, pour que la somme des activités égale exactement le budget de l'année.
+ACTIVITES = [
+    ("Études, passation et mobilisation", 1, 2, 50),
+    ("Travaux et équipements", 1, 4, 25),
+    ("Formation et renforcement des capacités", 2, 3, 10),
+    ("Suivi, évaluation et audit", 2, 4, 10),
+    ("Communication et redevabilité", 3, 4, 5),
+]
 # projet, activité (n°), montant, jours avant la fin du trimestre de référence, état atteint, référence
 # Montants calés sur l'avancement déclaré de chaque projet (voir PROJETS) : la démonstration ne doit
 # pas montrer un projet à 62 % d'avancement avec 3 % de dépenses. Le total payé par activité reste
@@ -272,26 +282,47 @@ class Command(BaseCommand):
                                  date_reelle=self.jour(reelle))
 
     def _ptba_et_rapports(self):
-        """PTBA de l'année du dernier trimestre, et de l'année en cours si elle a changé.
+        """Un PTBA par année du projet, chacun avec cinq activités réparties sur les trimestres.
 
-        Préparés par le ministère puis approuvés par le décideur (séparation des tâches)."""
+        L'allocation est ventilée sur les années, puis chaque année sur ses activités (`ventiler`,
+        repris de TOMOTO) : la somme des PTBA d'un projet redonne exactement son allocation, au pas
+        de la devise. Le passé et l'année en cours sont approuvés, les années à venir restent en
+        brouillon. Préparés par le ministère, approuvés par le décideur (séparation des tâches)."""
         self.ptbas, a_approuver, rapports = {}, [], []
-        for code, (p, entite, allocation, don, _avancement) in self.projets.items():
+        parts_activites = normaliser_parts([poids for *_, poids in ACTIVITES])
+        for code, (p, entite, allocation, don, avancement) in self.projets.items():
             focal = f"focal.{entite.lower()}@demo.dj"
             self.comme(focal)
-            for annee in sorted({self.annee, self.annee_courante}):
+            pas = pas_de_devise(0 if self.dons[don].devise == "DJF" else 2)
+            annees = list(range(p.date_debut.year, p.date_fin.year + 1))
+            if self.annee not in annees:  # la démo reste chargeable même après la fin du projet
+                annees = sorted([*annees, self.annee])
+            courante = self.annee
+            autres = [a for a in annees if a != courante]
+            # L'année du rapport et des décaissements porte le plus gros budget ; le reste de
+            # l'allocation se répartit à parts égales sur les autres années du projet.
+            part_courante = min(95, int(avancement) + 40)
+            poids = ([D(part_courante) if a == courante else D(100 - part_courante) / len(autres)
+                      for a in annees] if autres else [D(100)])
+            budgets = dict(ventiler(allocation, list(zip(annees, normaliser_parts(poids), strict=True)),
+                                    porteur=courante, pas=pas))
+            for annee in annees:
                 ptba = Ptba(id=uuid.uuid4(), org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                             annee=annee, cree_par=self.comptes[focal].pk)
                 ptba.save(force_insert=True)
-                for numero, (intitule, part) in enumerate(ACTIVITES, start=1):
+                activites = ventiler(budgets[annee],
+                                     list(zip(range(len(ACTIVITES)), parts_activites, strict=True)),
+                                     porteur=0, pas=pas)
+                for numero, ((intitule, debut, fin, _poids), (_cle, budget)) in enumerate(
+                        zip(ACTIVITES, activites, strict=True), start=1):
                     PtbaActivite.objects.create(org_id=self.org.id, entite_id=p.entite_id, projet_id=p.id,
                                                 ptba_id=ptba.id, numero=numero, intitule=intitule,
                                                 responsable="Chef de projet", don_id=self.dons[don].id,
-                                                trimestre_debut=1, trimestre_fin=4,
-                                                budget=(allocation * part).quantize(D("0.01")))
-                ptba.statut = "soumis"
-                ptba.save(update_fields=["statut"])
-                a_approuver.append(ptba)
+                                                trimestre_debut=debut, trimestre_fin=fin, budget=budget)
+                if annee <= self.annee_courante:  # le passé et l'année en cours sont approuvés
+                    ptba.statut = "soumis"
+                    ptba.save(update_fields=["statut"])
+                    a_approuver.append(ptba)
                 if annee == self.annee:  # celui que suivent le rapport et les décaissements
                     self.ptbas[code] = ptba
         self.comme("decideur@demo.dj")
@@ -322,7 +353,9 @@ class Command(BaseCommand):
     def _decaissements(self):
         """Chaque demande : pièce jointe, contrôle, circuit copié, signatures dans l'ordre, paiement."""
         for i, (code, numero_activite, montant, avant, etat, reference) in enumerate(DECAISSEMENTS, start=1):
-            jour = self.fin - timedelta(days=avant)
+            # La date d'opération reste dans l'année du PTBA : le contrôle ACTIVITE_PTBA l'exige,
+            # et « 90 jours avant la fin du trimestre » peut tomber sur l'année précédente.
+            jour = max(self.fin - timedelta(days=avant), date(self.annee, 1, 1))
             p, entite, _allocation, _don, _avancement = self.projets[code]
             c = entite.lower()
             focal = f"focal.{c}@demo.dj"
