@@ -66,6 +66,7 @@ MESSAGES = {
     "COMPOSANTES_DEPASSENT_ALLOCATION": "Le total des composantes dépasse la part de ce don dans le projet.",
     "COMPOSANTE_INFERIEURE_AUX_ENGAGEMENTS": "Le montant est inférieur à ce qui est déjà engagé sur la composante.",
     "RATTACHEMENT_FIGE": "Le rattachement ne peut plus changer.",
+    "MESURE_FIGEE": "Une cible ne se retouche pas : ajoutez-en une nouvelle, datée.",
     "VERSEMENT_DEJA_RECU": "Un versement reçu se corrige par une régularisation.",
     "VERSEMENT_NON_RECU": "Ce versement n'a pas encore été reçu : il n'y a rien à régulariser.",
     "RECU_INFERIEUR_AUX_ENGAGEMENTS": "La correction laisserait moins d'argent reçu que d'argent engagé.",

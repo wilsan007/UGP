@@ -29,6 +29,20 @@ export const VIERGE: PageTrimestre = {
     { cle_activite: "c1", numero: 1, intitule: "Forer", avant: "40.00", realise: "40.00", commentaire: "", hors_plan: false, ...EN_POURCENT },
     { cle_activite: "c2", numero: 2, intitule: "Former", avant: "0.00", realise: "0.00", commentaire: "", hors_plan: false, ...EN_POURCENT },
   ],
+  indicateurs: [
+    {
+      indicateur_id: "i1",
+      numero: 1,
+      intitule: "Taux d'accès à l'eau",
+      unite: "%",
+      depart: "12.00",
+      cible: "75.00",
+      mesure: "40.00",
+      annee_mesure: 2026,
+      trimestre_mesure: 2,
+      valeur: null,
+    },
+  ],
   avant: { avancement_global: "35.00", annee: 2026, trimestre: 2 },
 };
 export const SOUMISE: PageTrimestre = {

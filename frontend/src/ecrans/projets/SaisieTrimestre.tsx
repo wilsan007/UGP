@@ -50,6 +50,7 @@ export function SaisieTrimestre({
     realisations: page.realisations,
     difficultes: page.difficultes,
     ...Object.fromEntries(page.activites.flatMap((a) => [[`r-${a.cle_activite}`, enQuantite(a) ? (a.quantite === null ? "" : saisir(a.quantite)) : saisir(a.realise)], [`c-${a.cle_activite}`, a.commentaire]])),
+    ...Object.fromEntries(page.indicateurs.map((i) => [`i-${i.indicateur_id}`, i.valeur === null ? "" : saisir(i.valeur)])),
   }) as Record<string, string>);
   const [erreurs, definirErreurs] = useState<Record<string, string>>({});
   const [refus, definirRefus] = useState<string | null>(null);
@@ -81,6 +82,12 @@ export function SaisieTrimestre({
     return lu !== null && /^\d{1,16}(\.\d{1,2})?$/.test(lu) ? lu : null;
   };
   const lireMesure = (a: LigneActivite) => (enQuantite(a) ? lireQuantite : lirePourcent)(`r-${a.cle_activite}`);
+  /** La valeur d'un indicateur : un nombre, négatif compris, deux décimales au plus. */
+  const lireValeur = (nom: string): string | null => {
+    const lu = lireSaisie(lire(nom), i18n.language);
+    return lu !== null && /^-?\d{1,16}(\.\d{1,2})?$/.test(lu) ? lu : null;
+  };
+  const lireIndicateur = (i: PageTrimestre["indicateurs"][number]) => lireValeur(`i-${i.indicateur_id}`);
   const baisse = (a: LigneActivite) => {
     const [lu, avant] = [lireMesure(a), enQuantite(a) ? a.quantite_avant : a.avant];
     return lu !== null && avant !== null && comparer(lu, avant) < 0;
@@ -92,6 +99,10 @@ export function SaisieTrimestre({
       const [realise, commentaire] = [`r-${a.cle_activite}`, `c-${a.cle_activite}`];
       if (lireMesure(a) === null) trouvees[realise] = t(enQuantite(a) ? "maj.quantite_invalide" : "maj.pourcent_invalide");
       else if (baisse(a) && !lire(commentaire).trim()) trouvees[commentaire] = t(enQuantite(a) ? "maj.baisse_quantite" : "maj.baisse_a_expliquer");
+    }
+    for (const i of page.indicateurs) {
+      const nom = `i-${i.indicateur_id}`;
+      if (lire(nom).trim() && lireIndicateur(i) === null) trouvees[nom] = t("maj.valeur_invalide");
     }
     definirErreurs(trouvees);
     definirRefus(null);
@@ -113,6 +124,10 @@ export function SaisieTrimestre({
         ...(enQuantite(a) ? { quantite: lireMesure(a) } : { realise: lireMesure(a) }),
         commentaire: lire(`c-${a.cle_activite}`).trim(),
       })),
+      indicateurs: page.indicateurs.flatMap((i) => {
+        const valeur = lireIndicateur(i);
+        return valeur === null ? [] : [{ indicateur_id: i.indicateur_id, valeur }];
+      }),
     };
     try {
       if (connu) {
@@ -275,6 +290,44 @@ export function SaisieTrimestre({
               </tbody>
             </table>
           </div>
+        )}
+        {page.indicateurs.length > 0 && (
+          <>
+            <h3 className="titre-section">{t("maj.indicateurs")}</h3>
+            <p className="muted">{t("maj.indicateurs_aide")}</p>
+            <div className="formulaire__champs">
+              {page.indicateurs.map((ind) => {
+                const nom = `i-${ind.indicateur_id}`;
+                const etiquette = `${ind.numero}. ${ind.intitule}${ind.unite ? ` (${ind.unite})` : ""}`;
+                return (
+                  <div key={ind.indicateur_id} className="champ">
+                    <label className="champ__etiquette" htmlFor={`${id}-${nom}`}>
+                      {etiquette}
+                    </label>
+                    <input
+                      id={`${id}-${nom}`}
+                      name={nom}
+                      className="champ__saisie maj__pourcent"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      aria-describedby={`${id}-${nom}-repere`}
+                      readOnly={envoi}
+                      value={lire(nom)}
+                      onChange={(e) => poser(nom, e.target.value)}
+                    />
+                    <p id={`${id}-${nom}-repere`} className="champ__aide">
+                      {t("maj.indicateur_repere", {
+                        depart: ind.depart,
+                        cible: ind.cible ?? t("commun.sans_objet"),
+                        mesure: ind.mesure ?? t("commun.sans_objet"),
+                      })}
+                    </p>
+                    {erreurs[nom] && <Erreur id={`${id}-${nom}-erreur`}>{erreurs[nom]}</Erreur>}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
         <div className="formulaire__champs">
           {paragraphe("realisations")}

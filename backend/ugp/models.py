@@ -523,6 +523,71 @@ class Composante(models.Model):
         db_table = "composante"
 
 
+class Indicateur(models.Model):
+    """Un indicateur de résultats : départ figé, cible révisée par ligne datée, mesure par la mise à jour (0016)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    composante_id = models.UUIDField(null=True)
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    unite = models.TextField(default="")
+    depart = models.DecimalField(max_digits=20, decimal_places=2)
+    cree_par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "indicateur"
+
+
+class Mesure(models.Model):
+    """Une valeur datée d'un indicateur : une cible (date d'effet) ou une mesure (mise à jour trimestrielle)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    indicateur_id = models.UUIDField()
+    genre = models.TextField()
+    valeur = models.DecimalField(max_digits=20, decimal_places=2)
+    date_effet = models.DateField(null=True)
+    rapport_id = models.UUIDField(null=True)
+    annee = models.SmallIntegerField(null=True)
+    trimestre = models.SmallIntegerField(null=True)
+    par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "mesure"
+
+
+class IndicateurVue(models.Model):
+    """`v_indicateur` : l'indicateur avec sa cible en vigueur et sa dernière mesure validée."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    composante_id = models.UUIDField(null=True)
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    unite = models.TextField()
+    depart = models.DecimalField(max_digits=20, decimal_places=2)
+    cible = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    cible_le = models.DateField(null=True)
+    mesure = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    annee_mesure = models.SmallIntegerField(null=True)
+    trimestre_mesure = models.SmallIntegerField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "v_indicateur"
+
+
 class Rapport(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()

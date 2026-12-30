@@ -17,7 +17,18 @@ from ..acces import SessionComplete, roles
 from ..dates import aujourdhui
 from ..erreurs import reponse as erreur
 from ..liste import lister
-from ..models import Entite, Projet, ProjetVue, Ptba, PtbaActivite, Rapport, RapportActivite
+from ..models import (
+    Entite,
+    Indicateur,
+    IndicateurVue,
+    Mesure,
+    Projet,
+    ProjetVue,
+    Ptba,
+    PtbaActivite,
+    Rapport,
+    RapportActivite,
+)
 
 SAISIE_ENTITE = ("gestionnaire", "responsable_entite", "point_focal")
 VALIDEUR = roles("gestionnaire", "decideur", centrale=True)
@@ -84,6 +95,13 @@ class LigneActivite(serializers.Serializer):
         return donnees
 
 
+class LigneIndicateur(serializers.Serializer):
+    """La valeur mesurée d'un indicateur par cette mise à jour."""
+
+    indicateur_id = serializers.UUIDField()
+    valeur = serializers.DecimalField(max_digits=20, decimal_places=2)
+
+
 class RapportSaisie(serializers.Serializer):
     id = serializers.UUIDField()
     projet_id = serializers.UUIDField()
@@ -92,6 +110,7 @@ class RapportSaisie(serializers.Serializer):
     realisations = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     difficultes = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     activites = LigneActivite(many=True, required=False)
+    indicateurs = LigneIndicateur(many=True, required=False)
 
 
 class Periode(serializers.Serializer):
@@ -103,6 +122,7 @@ class RapportModification(serializers.Serializer):
     realisations = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     difficultes = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     activites = LigneActivite(many=True, required=False)
+    indicateurs = LigneIndicateur(many=True, required=False)
 
 
 def _texte(valeur):
@@ -161,6 +181,7 @@ def rapports(request):
                       difficultes=donnees.get("difficultes", ""), cree_par=request.user.pk)
     nouveau.save(force_insert=True)  # un seul rapport par projet, année et trimestre
     _enregistrer_activites(nouveau, donnees.get("activites", []))
+    _enregistrer_indicateurs(nouveau, donnees.get("indicateurs", []), request.user.pk)
     nouveau.save(update_fields=["statut"])  # la base recalcule l'avancement global d'après les lignes
     return Response(RapportLecture(Rapport.objects.get(pk=nouveau.id)).data, 201)
 
@@ -173,6 +194,7 @@ def rapport(request, id):
         lignes = RapportActivite.objects.filter(rapport_id=id).order_by("cle_activite")
         return Response(dict(RapportLecture(courant).data) | {
             "activites": RapportActiviteLecture(lignes, many=True).data,
+            "indicateurs": _indicateurs_du_rapport(courant.projet_id, courant),
             "avant": avant(courant.projet_id, courant.annee, courant.trimestre)})
     if not _saisit(request, courant):
         return erreur(403, "ACCES_REFUSE")
@@ -180,6 +202,7 @@ def rapport(request, id):
     saisie.is_valid(raise_exception=True)
     donnees = dict(saisie.validated_data)
     lignes = donnees.pop("activites", None)
+    indicateurs_saisis = donnees.pop("indicateurs", None)
     champs = list(donnees)
     for champ in champs:
         setattr(courant, champ, donnees[champ])
@@ -188,6 +211,8 @@ def rapport(request, id):
     if lignes is not None:
         _enregistrer_activites(courant, lignes)
         courant.save(update_fields=["statut"])  # la base recalcule l'avancement global d'après les lignes
+    if indicateurs_saisis is not None:
+        _enregistrer_indicateurs(courant, indicateurs_saisis, request.user.pk)
     return Response(RapportLecture(Rapport.objects.get(pk=id)).data)
 
 
@@ -255,6 +280,7 @@ def modele(request):
         "projet_code": projet.code, "projet_intitule": projet.intitule, "projet_statut": projet.statut,
         "entite_id": projet.entite_id, "entite_nom": Entite.objects.get(pk=projet.entite_id).nom,
         "ptba_approuve": approuve, "activites": lignes,
+        "indicateurs": _indicateurs_du_rapport(projet.id, courant),
         "avant": {"avancement_global": valeurs["avancement_global"], "annee": precedent.annee,
                   "trimestre": precedent.trimestre} if precedent else None})
 
@@ -281,6 +307,35 @@ def _enregistrer_activites(courant, lignes):
         saisie.refresh_from_db(fields=["realise"])  # avec une quantité, c'est la base qui calcule le pourcentage
         if saisie.realise < Decimal(precedents.get(cle, "0")) and not commentaire.strip():
             raise serializers.ValidationError({"activites": [BAISSE]})
+
+
+def _indicateurs_du_rapport(projet_id, courant):
+    """Une ligne par indicateur du projet : le départ, la cible en vigueur, la dernière mesure validée, et la
+    valeur que porte cette mise à jour."""
+    saisies = ({m.indicateur_id: m.valeur for m in Mesure.objects.filter(rapport_id=courant.id, genre="mesure")}
+               if courant else {})
+    return [{"indicateur_id": str(vue.id), "numero": vue.numero, "intitule": vue.intitule, "unite": vue.unite,
+             "depart": _texte(vue.depart), "cible": _texte(vue.cible), "mesure": _texte(vue.mesure),
+             "annee_mesure": vue.annee_mesure, "trimestre_mesure": vue.trimestre_mesure,
+             "valeur": _texte(saisies.get(vue.id))}
+            for vue in IndicateurVue.objects.filter(projet_id=projet_id).order_by("numero")]
+
+
+def _enregistrer_indicateurs(courant, lignes, par):
+    """Les mesures d'une mise à jour : une par indicateur, ajoutée ou corrigée tant qu'elle est modifiable."""
+    connus = set(Indicateur.objects.filter(projet_id=courant.projet_id).values_list("id", flat=True))
+    if any(ligne["indicateur_id"] not in connus for ligne in lignes):
+        raise serializers.ValidationError({"indicateurs": ["Indicateur inconnu de ce projet."]})
+    for ligne in lignes:
+        mesure = Mesure.objects.filter(rapport_id=courant.id, indicateur_id=ligne["indicateur_id"],
+                                       genre="mesure").first()
+        if mesure is None:
+            Mesure(org_id=courant.org_id, entite_id=courant.entite_id, projet_id=courant.projet_id,
+                   indicateur_id=ligne["indicateur_id"], genre="mesure", valeur=ligne["valeur"],
+                   rapport_id=courant.id, par=par).save(force_insert=True)
+        elif mesure.valeur != ligne["valeur"]:
+            mesure.valeur = ligne["valeur"]
+            mesure.save(update_fields=["valeur"])
 
 
 @api_view(["POST"])

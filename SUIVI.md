@@ -8,6 +8,20 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Lot 17, reste : les indicateurs de résultats** (30/12, sur accord ; migration `0016`, tables `indicateur` et
+`mesure`) : le départ est figé, la cible se révise par une ligne datée (jamais sur place), le mesuré s'entre avec la
+mise à jour trimestrielle — et seule une mise à jour **validée** compte.
+- [x] Base : `indicateur`, `mesure`, `v_indicateur` (cible en vigueur, dernière mesure validée), règles (départ figé,
+  cible en ajout seul, mesure seulement sur une mise à jour brouillon ou rejetée), RLS, audit
+- [x] API : `GET`/`POST /api/indicateurs`, `PATCH /api/indicateurs/<id>` (libellé, unité), `POST …/cibles` (ligne
+  datée) ; la page d'un trimestre et la mise à jour portent `indicateurs` (départ, cible, mesure validée, valeur)
+- [x] Interface : onglet « Résultats » de la fiche projet (liste, « Nouvel indicateur », « Réviser la cible ») ;
+  saisie des valeurs dans le formulaire trimestriel
+- [x] Tests serveur (4), vérification complète
+- [ ] Afficher les indicateurs dans la lecture d'une mise à jour (écran en lecture seule)
+- [ ] Tests d'interface de l'onglet Résultats et de la saisie trimestrielle
+- [ ] `0016` à jouer sur `ugp-db` : sauvegarde d'abord
+
 **Tableau dynamique des tâches : la tâche et ses actions** (30/12, demande du responsable du projet) : comme le
 tableau dynamique de Compta, chaque ligne porte ses deux parties — la tâche, puis ses actions : les étapes du
 circuit lues dans la tâche (ouverte, échangée, pièce déposée) et des actions libres, cochées une à une avec leur
@@ -157,15 +171,24 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 03:08.
+Dernier changement relevé le 30/12/2026 à 09:28.
 
 - Branche : `main`
-- Dernier commit : `aa37ad7` du 30/12 03:04, Tâches : la tâche et ses actions — circuit, actions libres à cocher, avancement (migration 0015) ; suivi et plan à jour
-- Fichiers non commités : 1
-- Dernière migration : `0015_tache_actions.py`
-- Fichiers de tests : 35 serveur, 42 interface
+- Dernier commit : `d42dbf2` du 30/12 03:16, Test : le tableau dynamique de Projets offre les colonnes au choix et le regroupement par ministère ou étape
+- Fichiers non commités : 19
+- Dernière migration : `0016_indicateurs.py`
+- Fichiers de tests : 36 serveur, 42 interface
 
-Rien en attente : tout est commité.
+Derniers fichiers touchés (là où le travail en était) :
+
+- 30/12 09:28 `frontend/src/i18n/fr.json`
+- 30/12 09:27 `frontend/src/ecrans/administration/Audit.tsx`
+- 30/12 09:27 `backend/ugp/messages.py`
+- 30/12 03:46 `PLAN_IMPLEMENTATION.md`
+- 30/12 03:39 `frontend/src/test/monter.tsx`
+- 30/12 03:39 `frontend/src/test/misesAJour.ts`
+- 30/12 03:37 `frontend/src/ecrans/projets/SaisieTrimestre.tsx`
+- 30/12 03:36 `frontend/src/ecrans/projets/FicheProjet.tsx`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

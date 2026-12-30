@@ -940,7 +940,7 @@ Fait le 30/12/2026 pour les décaissements (migration `0012`). Règles fixées e
 
 ### Lot 17 — Composantes et résultats
 
-Composantes : **faites le 29/12/2026** avec le calcul de l'avancement (§7.4). Reste : indicateurs (départ, cible, mesuré), saisie dans la mise à jour trimestrielle. **Fini quand :** seule une mise à jour validée compte dans les résultats.
+Composantes : **faites le 29/12/2026** avec le calcul de l'avancement (§7.4). Indicateurs : **faits le 30/12/2026** (migration `0016`) — le départ est figé, la cible se révise par une ligne datée, le mesuré s'entre avec la mise à jour trimestrielle ; `v_indicateur` ne lit que les mises à jour validées. **Fini quand :** seule une mise à jour validée compte dans les résultats.
 
 ### Lot 18 — De l'appel d'offres à la tranche payée
 

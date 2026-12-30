@@ -167,7 +167,25 @@ export interface PageTrimestre extends Omit<MiseAJourDeProjet, "id" | "statut"> 
   decide_le: string | null;
   ptba_approuve: boolean;
   activites: LigneActivite[];
+  /** Les indicateurs du projet : le départ, la cible en vigueur, la mesure validée et la valeur de ce trimestre. */
+  indicateurs: LigneIndicateur[];
   avant: { avancement_global: string | null; annee: number; trimestre: number } | null;
+}
+
+/** La ligne d'un indicateur dans la mise à jour trimestrielle. */
+export interface LigneIndicateur {
+  indicateur_id: string;
+  numero: number;
+  intitule: string;
+  unite: string;
+  depart: string;
+  cible: string | null;
+  /** La dernière mesure d'une mise à jour validée. */
+  mesure: string | null;
+  annee_mesure: number | null;
+  trimestre_mesure: number | null;
+  /** Ce que porte cette mise à jour ; vide : rien de saisi. */
+  valeur: string | null;
 }
 
 export interface Trimestre {
@@ -218,6 +236,24 @@ export function useDroitsProjets() {
 
 export const cheminJalons = (projet: Projet) => `/projets/${projet.id}/jalons`;
 export const cheminComposantes = (projet: Pick<Projet, "id">) => `/projets/${projet.id}/composantes`;
+
+/** Un indicateur de résultats : départ figé, cible en vigueur, dernière mesure d'une mise à jour validée. */
+export interface Indicateur {
+  id: string;
+  projet_id: string;
+  composante_id: string | null;
+  numero: number;
+  intitule: string;
+  unite: string;
+  depart: string;
+  cible: string | null;
+  cible_le: string | null;
+  mesure: string | null;
+  annee_mesure: number | null;
+  trimestre_mesure: number | null;
+}
+
+export const cheminIndicateurs = (projet: Pick<Projet, "id">) => `/indicateurs?projet=${projet.id}`;
 export const cheminMisesAJour = (projet: Projet) => `/rapports?projet=${projet.id}`;
 
 export const useJalons = (projet: Projet) =>
