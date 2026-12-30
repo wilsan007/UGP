@@ -17,10 +17,13 @@ mise à jour trimestrielle — et seule une mise à jour **validée** compte.
   datée) ; la page d'un trimestre et la mise à jour portent `indicateurs` (départ, cible, mesure validée, valeur)
 - [x] Interface : onglet « Résultats » de la fiche projet (liste, « Nouvel indicateur », « Réviser la cible ») ;
   saisie des valeurs dans le formulaire trimestriel
-- [x] Tests serveur (4), vérification complète
+- [x] Tests serveur (4) ; 475 tests serveur, 562 tests d'interface, types, lint, construction ; CI verte (30/12)
 - [ ] Afficher les indicateurs dans la lecture d'une mise à jour (écran en lecture seule)
 - [ ] Tests d'interface de l'onglet Résultats et de la saisie trimestrielle
-- [ ] `0016` à jouer sur `ugp-db` : sauvegarde d'abord
+- [x] `0016` jouée sur `ugp-db` (30/12) : données inchangées (8 projets, 86 documents, 1 827 lignes d'audit),
+  `migrate --check` juste ; sauvegarde d'avant :
+  `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0016.dump`. Vérifié par requêtes : `/api/indicateurs` et
+  `/api/rapports/modele` en 200
 
 **Tableau dynamique des tâches : la tâche et ses actions** (30/12, demande du responsable du projet) : comme le
 tableau dynamique de Compta, chaque ligne porte ses deux parties — la tâche, puis ses actions : les étapes du
@@ -171,24 +174,15 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 09:28.
+Dernier changement relevé le 30/12/2026 à 09:29.
 
 - Branche : `main`
-- Dernier commit : `d42dbf2` du 30/12 03:16, Test : le tableau dynamique de Projets offre les colonnes au choix et le regroupement par ministère ou étape
-- Fichiers non commités : 19
+- Dernier commit : `44d062c` du 30/12 09:28, Lot 17 : les indicateurs de résultats (départ, cible datée, mesure validée)
+- Fichiers non commités : 1
 - Dernière migration : `0016_indicateurs.py`
 - Fichiers de tests : 36 serveur, 42 interface
 
-Derniers fichiers touchés (là où le travail en était) :
-
-- 30/12 09:28 `frontend/src/i18n/fr.json`
-- 30/12 09:27 `frontend/src/ecrans/administration/Audit.tsx`
-- 30/12 09:27 `backend/ugp/messages.py`
-- 30/12 03:46 `PLAN_IMPLEMENTATION.md`
-- 30/12 03:39 `frontend/src/test/monter.tsx`
-- 30/12 03:39 `frontend/src/test/misesAJour.ts`
-- 30/12 03:37 `frontend/src/ecrans/projets/SaisieTrimestre.tsx`
-- 30/12 03:36 `frontend/src/ecrans/projets/FicheProjet.tsx`
+Rien en attente : tout est commité.
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
