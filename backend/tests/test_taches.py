@@ -252,3 +252,68 @@ def test_le_plan_d_un_projet_ne_se_lit_pas_d_un_autre_ministere(sante, connecter
     eau = connecter("resp.eau")
     assert eau.get("/api/taches/plan", {"projet": P_SANTE}).status_code == 404
     assert eau.post("/api/taches/ptba", {"projet_id": P_SANTE}, format="json").status_code == 404
+
+
+def test_les_actions_d_une_tache_se_cochent_et_pesent_sur_l_avancement(sante):
+    """Les actions d'une tâche, comme dans Compta : on les ajoute, on les coche, on les retire ; leur poids donne
+    l'avancement. Elles ne terminent pas la tâche : seule sa pièce le fait."""
+    t = creer(sante)
+    assert (lire(sante, t)["actions"], lire(sante, t)["avancement"]) == ([], None)
+    premiere = sante.post(f"/api/taches/{t['id']}/actions",
+                          {"id": str(uuid.uuid4()), "intitule": "Préparer le PV", "poids": 50}, format="json")
+    assert premiere.status_code == 201, premiere.data
+    a1 = premiere.data
+    a2 = sante.post(f"/api/taches/{t['id']}/actions", {"id": str(uuid.uuid4()), "intitule": "Faire signer"},
+                    format="json").data
+    assert (a1["numero"], a1["poids"], a1["faite"]) == (1, 50, False)
+    assert (a2["numero"], a2["poids"]) == (2, 100)  # le poids par défaut : toute la part
+    assert sante.get(f"/api/taches/{t['id']}/actions").data["total"] == 2
+    assert lire(sante, t)["avancement"] == 0
+
+    cochee = sante.patch(f"/api/taches/{t['id']}/actions/{a1['id']}", {"faite": True}, format="json")
+    assert (cochee.status_code, cochee.data["faite"], cochee.data["faite_le"] is not None) == (200, True, True)
+    assert lire(sante, t)["avancement"] == 33  # 50 sur 150
+    assert [a["faite"] for a in lire(sante, t)["actions"]] == [True, False]
+    assert lire(sante, t)["statut"] == "a_faire"  # une action ne termine pas la tâche
+    # décocher efface la date du geste
+    assert sante.patch(f"/api/taches/{t['id']}/actions/{a1['id']}", {"faite": False},
+                       format="json").data["faite_le"] is None
+    # retirer la seconde : l'avancement se recalcule sur ce qui reste
+    assert sante.delete(f"/api/taches/{t['id']}/actions/{a2['id']}").status_code == 204
+    assert [a["intitule"] for a in lire(sante, t)["actions"]] == ["Préparer le PV"]
+    assert sante.patch(f"/api/taches/{t['id']}/actions/{a1['id']}", {"faite": True, "poids": 100},
+                       format="json").data["poids"] == 100
+    assert lire(sante, t)["avancement"] == 100
+
+
+def test_une_tache_fermee_ne_prend_plus_d_action(sante):
+    t = creer(sante)
+    action = sante.post(f"/api/taches/{t['id']}/actions", {"id": str(uuid.uuid4()), "intitule": "Préparer"},
+                        format="json").data
+    noter(sante, t, "annulee", note="Sans objet")
+    tard = {"id": str(uuid.uuid4()), "intitule": "Trop tard"}
+    assert refus(sante.post(f"/api/taches/{t['id']}/actions", tard, format="json")) == (409, "TACHE_FERMEE")
+    r = sante.patch(f"/api/taches/{t['id']}/actions/{action['id']}", {"faite": True}, format="json")
+    assert refus(r) == (409, "TACHE_FERMEE")
+    assert refus(sante.delete(f"/api/taches/{t['id']}/actions/{action['id']}")) == (409, "TACHE_FERMEE")
+
+
+def test_le_circuit_d_une_tache_dit_les_etapes_franchies(sante):
+    t = creer(sante)
+    assert [(e["cle"], e["fait"]) for e in t["circuit"]] == [("ouverte", True), ("echanges", False), ("preuve", False)]
+    noter(sante, t, "echange", note="Envoyé pour avis")
+    assert [e["fait"] for e in lire(sante, t)["circuit"]] == [True, True, False]
+    deposer(sante, t)
+    assert [e["fait"] for e in lire(sante, t)["circuit"]] == [True, True, True]
+
+
+def test_un_autre_ministere_ne_voit_ni_n_ecrit_les_actions(sante, connecter):
+    t = creer(sante)
+    action = sante.post(f"/api/taches/{t['id']}/actions", {"id": str(uuid.uuid4()), "intitule": "Préparer"},
+                        format="json").data
+    eau = connecter("resp.eau")
+    assert eau.get(f"/api/taches/{t['id']}/actions").status_code == 404
+    chez_eux = {"id": str(uuid.uuid4()), "intitule": "Chez eux"}
+    assert eau.post(f"/api/taches/{t['id']}/actions", chez_eux, format="json").status_code == 404
+    r = eau.patch(f"/api/taches/{t['id']}/actions/{action['id']}", {"faite": True}, format="json")
+    assert r.status_code == 404

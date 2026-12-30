@@ -26,8 +26,33 @@ export const TACHE: Tache = {
   document_nom: null,
   faite_le: null,
   bouge_le: "2026-01-10T08:00:00Z",
+  circuit: [
+    { cle: "ouverte", fait: true },
+    { cle: "echanges", fait: true },
+    { cle: "preuve", fait: false },
+  ],
+  actions: [
+    { id: "ac1", numero: 1, intitule: "Préparer le PV", poids: 60, faite: true, faite_le: "2026-01-05T08:00:00Z" },
+    { id: "ac2", numero: 2, intitule: "Faire signer", poids: 40, faite: false, faite_le: null },
+  ],
+  avancement: 60,
 };
-export const FAITE: Tache = { ...TACHE, statut: "faite", en_retard: false, evenements: 4, renvois: 1, document_id: "d2", document_nom: "pv-signe.pdf" };
+export const FAITE: Tache = {
+  ...TACHE,
+  statut: "faite",
+  en_retard: false,
+  evenements: 4,
+  renvois: 1,
+  document_id: "d2",
+  document_nom: "pv-signe.pdf",
+  circuit: [
+    { cle: "ouverte", fait: true },
+    { cle: "echanges", fait: true },
+    { cle: "preuve", fait: true },
+  ],
+  actions: TACHE.actions.map((action) => ({ ...action, faite: true, faite_le: "2026-01-06T08:00:00Z" })),
+  avancement: 100,
+};
 
 const echange = (numero: number, autres: Partial<Echange>): Echange => ({
   id: `e${numero}`,

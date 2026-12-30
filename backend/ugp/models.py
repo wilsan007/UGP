@@ -265,6 +265,27 @@ class TacheEvenement(models.Model):
         db_table = "tache_evenement"
 
 
+class TacheAction(models.Model):
+    """Une action d'une tâche : une étape qu'on coche avant sa finalisation (16_tache_actions.sql)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    tache_id = models.UUIDField()
+    numero = models.SmallIntegerField(default=0)  # donné par le déclencheur
+    intitule = models.TextField()
+    poids = models.SmallIntegerField(default=100)  # sa part dans l'avancement de la tâche
+    faite = models.BooleanField(default=False)
+    faite_le = models.DateTimeField(null=True)
+    faite_par = models.UUIDField(null=True)
+    cree_par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "tache_action"
+
+
 class DonAvenant(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()

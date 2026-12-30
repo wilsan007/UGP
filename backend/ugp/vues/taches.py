@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from ..acces import SessionComplete, roles, selon_methode
 from ..dates import aujourdhui
 from ..liste import lister
-from ..models import ActiviteVue, Document, Dossier, Entite, Projet, Tache, TacheEvenement, UtilisateurVue
+from ..models import ActiviteVue, Document, Dossier, Entite, Projet, Tache, TacheAction, TacheEvenement, UtilisateurVue
 from .documents import _uuid
 from .dossiers import CHEZ
 
@@ -55,9 +55,19 @@ def en_ordre(request):
     return requete
 
 
+class ActionLecture(serializers.ModelSerializer):
+    class Meta:
+        model = TacheAction
+        fields = ["id", "numero", "intitule", "poids", "faite", "faite_le"]
+
+
 def contexte(taches):
-    """Les noms d'une page, lus en une fois."""
+    """Les noms d'une page, ses actions et ses échanges, lus en une fois."""
     cles = {t.cle_activite for t in taches if t.cle_activite}
+    identifiants = [t.pk for t in taches]
+    actions = defaultdict(list)
+    for action in TacheAction.objects.filter(tache_id__in=identifiants).order_by("tache_id", "numero"):
+        actions[action.tache_id].append(ActionLecture(action).data)
     return {
         "entites": dict(Entite.objects.filter(pk__in={t.entite_id for t in taches}).values_list("id", "nom")),
         "pieces": dict(Document.objects.filter(pk__in={t.document_id for t in taches if t.document_id})
@@ -65,6 +75,10 @@ def contexte(taches):
         # une activité a une ligne par version du PTBA : la dernière lue, la plus récente, donne le nom
         "activites": dict(ActiviteVue.objects.filter(cle__in=cles).order_by("annee", "version")
                           .values_list("cle", "intitule")),
+        "actions": actions,
+        # une tâche a échangé dès qu'un échange a été noté : c'est une étape de son circuit
+        "echanges": set(TacheEvenement.objects.filter(tache_id__in=identifiants, genre="echange")
+                        .values_list("tache_id", flat=True)),
     }
 
 
@@ -74,6 +88,9 @@ class TacheLecture(serializers.ModelSerializer):
     entite_nom = serializers.SerializerMethodField()
     activite = serializers.SerializerMethodField()
     document_nom = serializers.SerializerMethodField()
+    actions = serializers.SerializerMethodField()
+    avancement = serializers.SerializerMethodField()
+    circuit = serializers.SerializerMethodField()
 
     def get_entite_nom(self, t):
         return self.context["entites"].get(t.entite_id, "")
@@ -84,12 +101,30 @@ class TacheLecture(serializers.ModelSerializer):
     def get_document_nom(self, t):
         return self.context["pieces"].get(t.document_id)
 
+    def get_actions(self, t):
+        return self.context["actions"].get(t.pk, [])
+
+    def get_avancement(self, t):
+        """La part des actions faites, pondérée par leur poids : vide quand la tâche n'a pas d'action."""
+        actions = self.context["actions"].get(t.pk, [])
+        poids = sum(action["poids"] for action in actions)
+        if not poids:
+            return None
+        return round(sum(action["poids"] for action in actions if action["faite"]) * 100 / poids)
+
+    def get_circuit(self, t):
+        """Les étapes d'une tâche avant sa finalisation, lues dans la tâche elle-même."""
+        return [{"cle": "ouverte", "fait": True},
+                {"cle": "echanges", "fait": t.pk in self.context["echanges"]},
+                {"cle": "preuve", "fait": t.document_id is not None}]
+
     class Meta:
         model = Tache
         fields = ["id", "entite_id", "entite_nom", "projet_id", "dossier_id", "rattachement", "cle_activite",
                   "activite", "intitule", "piece_attendue", "condition",
                   "responsable", "echeance", "en_retard", "statut", "chez",
-                  "evenements", "renvois", "document_id", "document_nom", "faite_le", "bouge_le"]
+                  "evenements", "renvois", "document_id", "document_nom", "faite_le", "bouge_le",
+                  "circuit", "actions", "avancement"]
 
 
 def _lire(request, id):
@@ -314,3 +349,59 @@ def tache_evenements(request, id):
                                par=request.user.pk, **{"chez": cible.chez} | saisie.validated_data)
     evenement.save(force_insert=True)
     return Response(_lire_evenements([TacheEvenement.objects.get(pk=evenement.pk)])[0], 201)
+
+
+class ActionSaisie(serializers.ModelSerializer):
+    id = serializers.UUIDField()
+    intitule = serializers.CharField(max_length=200)
+    poids = serializers.IntegerField(min_value=1, max_value=100, required=False, default=100)
+
+    class Meta:
+        model = TacheAction
+        fields = ["id", "intitule", "poids"]
+
+
+class ActionModification(serializers.ModelSerializer):
+    intitule = serializers.CharField(max_length=200, required=False)
+    poids = serializers.IntegerField(min_value=1, max_value=100, required=False)
+    faite = serializers.BooleanField(required=False)
+
+    class Meta:
+        model = TacheAction
+        fields = ["intitule", "poids", "faite"]
+
+
+@api_view(["GET", "POST"])
+@permission_classes([SUIVI])
+def tache_actions(request, id):
+    """Les actions d'une tâche : les étapes libres qu'on coche avant qu'elle soit finalisée. Une tâche fermée
+    n'en prend plus : la base le refuse. Ses actions ne la terminent pas, seule sa pièce le fait."""
+    tache = get_object_or_404(Tache, pk=id)
+    if request.method == "GET":
+        actions = list(TacheAction.objects.filter(tache_id=tache.id).order_by("numero"))
+        return Response({"lignes": ActionLecture(actions, many=True).data, "total": len(actions)})
+    saisie = ActionSaisie(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    action = TacheAction(org_id=tache.org_id, entite_id=tache.entite_id, tache_id=tache.id,
+                         cree_par=request.user.pk, **saisie.validated_data)
+    action.save(force_insert=True)  # la RLS et le déclencheur décident
+    return Response(ActionLecture(TacheAction.objects.get(pk=action.pk)).data, 201)
+
+
+@api_view(["GET", "PATCH", "DELETE"])
+@permission_classes([SUIVI])
+def tache_action(request, id, action):
+    """Une action : on la coche, on corrige son libellé ou son poids, on la retire tant que la tâche est ouverte."""
+    cible = get_object_or_404(TacheAction, pk=action, tache_id=id)
+    if request.method == "PATCH":
+        saisie = ActionModification(data=request.data, partial=True)
+        saisie.is_valid(raise_exception=True)
+        for champ, valeur in saisie.validated_data.items():
+            setattr(cible, champ, valeur)
+        if saisie.validated_data:
+            cible.save(update_fields=list(saisie.validated_data))
+            cible.refresh_from_db()  # la date et l'auteur du geste sont posés par la base
+    if request.method == "DELETE":
+        cible.delete()
+        return Response(status=204)
+    return Response(ActionLecture(cible).data)

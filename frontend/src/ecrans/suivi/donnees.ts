@@ -13,6 +13,23 @@ export const MOMENTS_ACCORD = ["entree_vigueur", "premier_versement", "engagemen
 export type Moment = (typeof MOMENTS_ACCORD)[number] | "execution";
 export type GenreEchange = "echange" | "faite" | "renvoyee" | "annulee";
 
+/** Une action d'une tâche : une étape qu'on coche avant sa finalisation (comme les actions de Compta). */
+export interface ActionTache {
+  id: string;
+  numero: number;
+  intitule: string;
+  /** Sa part dans l'avancement de la tâche, de 1 à 100. */
+  poids: number;
+  faite: boolean;
+  faite_le: string | null;
+}
+
+/** Une étape du circuit d'une tâche, lue dans la tâche elle-même. */
+export interface EtapeCircuit {
+  cle: "ouverte" | "echanges" | "preuve";
+  fait: boolean;
+}
+
 export interface Tache {
   id: string;
   entite_id: string;
@@ -38,6 +55,12 @@ export interface Tache {
   document_nom: string | null;
   faite_le: string | null;
   bouge_le: string;
+  /** Les étapes franchies : ouverte, échangée, pièce déposée. */
+  circuit: EtapeCircuit[];
+  /** Les actions libres de la tâche, dans leur ordre. */
+  actions: ActionTache[];
+  /** La part des actions faites, pondérée par leur poids ; vide quand la tâche n'a pas d'action. */
+  avancement: number | null;
 }
 
 export interface Echange {

@@ -411,6 +411,7 @@ Le Conseil des ministres précède le Parlement : confirmé par la loi n° 17/AN
 - **Une tâche n'est faite que si un document a été déposé pour elle.** La base refuse sinon (`PREUVE_ABSENTE`). À l'écran, déposer le document et terminer sont un seul geste.
 - Renvoyer pour correction revient à la gestion centrale, au décideur ou au responsable du ministère, avec un motif. Le document renvoyé reste lisible mais ne prouve plus rien : il en faut un nouveau.
 - La preuve d'une tâche de projet est déposée par le ministère qui le mène ; celle d'un dossier, par la gestion centrale.
+- Une tâche montre **ses deux parties**, comme le tableau dynamique de Compta : son **circuit** — les étapes lues dans ses événements : ouverte, échangée, pièce déposée — et ses **actions** libres (migration `0015`, table `tache_action`), cochées une à une avec leur poids, dont l'avancement se déduit. Une action ne termine rien : seule la pièce déposée fait la tâche faite ; une tâche close n'en prend plus (`TACHE_FERMEE`).
 - Le suivi **ne change aucun chiffre** : ni l'avancement, ni le feu, ni les montants.
 
 ### 7.2 quater Conditions de l'accord et mise en place du projet

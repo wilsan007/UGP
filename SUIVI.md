@@ -8,6 +8,19 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Tableau dynamique des tâches : la tâche et ses actions** (30/12, demande du responsable du projet) : comme le
+tableau dynamique de Compta, chaque ligne porte ses deux parties — la tâche, puis ses actions : les étapes du
+circuit lues dans la tâche (ouverte, échangée, pièce déposée) et des actions libres, cochées une à une avec leur
+poids, dont l'avancement découle. Migration `0015`, table `tache_action`.
+- [x] Base : `tache_action` (RLS `app_suit`, audit, numéro et geste par déclencheur, refus sur tâche fermée) ; une
+  action ne termine pas la tâche : seule sa pièce le fait
+- [x] API : `circuit`, `actions` et `avancement` dans la lecture d'une tâche ; `GET`/`POST /api/taches/<id>/actions`,
+  `PATCH` (cocher, poids, libellé) et `DELETE` d'une action
+- [x] Interface : colonnes « Avancement » et « Actions » du tableau (circuit + cases à cocher), section Actions de
+  la fiche (ajouter, cocher, retirer)
+- [x] Tests (4 serveur, 5 interface), plan amendé (§7.2 ter)
+- [ ] `0015` à jouer sur `ugp-db` : sauvegarde d'abord
+
 **Tâches tirées du PTBA, agencées comme dans Compta** (30/12, demande du responsable du projet) : la gestion des
 tâches reprend les activités du plan annuel d'un projet — une tâche par activité, dans l'ordre du PTBA — et les
 montre en groupes dépliables, comme le tableau dynamique de Compta. Aucune migration : les tables sont là.

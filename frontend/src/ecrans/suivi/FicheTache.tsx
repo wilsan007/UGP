@@ -14,6 +14,7 @@ import { Squelette } from "../../shared/ui/Squelette";
 import { CHEZ } from "../dossiers/donnees";
 import type { Echange, Tache } from "./donnees";
 import { fermee, useDroitsTaches, useEchanges } from "./donnees";
+import { ActionsDeLaTache } from "./ActionsDeLaTache";
 import { EtatDeLaTache } from "./EtatDeLaTache";
 import { Preuve } from "./Preuve";
 import { SaisieTache } from "./SaisieTache";
@@ -22,7 +23,7 @@ import "../dossiers/dossiers.css";
 import "./suivi.css";
 
 const TYPES = ["preuve", "pv_reception", "facture", "rapport", "convention", "texte_officiel", "autre"] as const;
-type Geste = "terminer" | "echange" | "renvoyee" | "annulee" | "modifier";
+type Geste = "terminer" | "echange" | "renvoyee" | "annulee" | "modifier" | "action";
 
 export function FicheTache() {
   const { t } = useTranslation();
@@ -126,6 +127,32 @@ function Fiche({ tache }: { tache: Tache }) {
           {tache.activite && <Info nom={t("tache.activite")}>{tache.activite}</Info>}
         </dl>
         {ouverte && <p className="muted">{t("tache.regle")}</p>}
+      </section>
+      <section className="card" aria-labelledby="tache-actions">
+        <h2 id="tache-actions" className="detail__titre">
+          {t("tache.actions")}
+        </h2>
+        <ActionsDeLaTache tache={tache} ecrit={suit} retirable />
+        {ouverte && suit && (
+          <div className="actions">
+            <Bouton variante="secondaire" aria-expanded={geste === "action"} onClick={() => saisie.ouvrir("action")}>
+              {t("tache.action_nouvelle")}
+            </Bouton>
+          </div>
+        )}
+        {geste === "action" && (
+          <Formulaire
+            titre={t("tache.action_nouvelle")}
+            chemin={`/taches/${tache.id}/actions`}
+            avecId
+            champs={[
+              { nom: "intitule", etiquette: t("tache.action_intitule"), genre: "texte", obligatoire: true, maximum: 200 },
+              { nom: "poids", etiquette: t("tache.action_poids_champ"), genre: "entier", aide: t("tache.action_poids_aide") },
+            ]}
+            onEnregistre={() => saisie.reussir(t("tache.action_ajoutee"))}
+            onFermer={saisie.fermer}
+          />
+        )}
       </section>
       <section className="card" aria-labelledby="tache-echanges">
         <h2 id="tache-echanges" className="detail__titre">

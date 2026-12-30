@@ -12,6 +12,7 @@ import { Bouton } from "../../shared/ui/Bouton";
 import { CHEZ } from "../dossiers/donnees";
 import type { Tache } from "./donnees";
 import { fermee, STATUTS, useBilan } from "./donnees";
+import { ActionsDeLaTache, AvancementDeLaTache } from "./ActionsDeLaTache";
 import { EtatDeLaTache } from "./EtatDeLaTache";
 import { PlanDuPtba } from "./PlanDuPtba";
 import { Preuve } from "./Preuve";
@@ -46,6 +47,8 @@ export function SuiviTaches({ projet, dossier, ecrit }: { projet?: string; dossi
     { cle: "echeance", titre: t("tache.echeance"), tri: "croissant", cellule: (x) => afficherDate(x.echeance, i18n.language) },
     { cle: "statut", titre: t("tache.etat"), cellule: (x) => <EtatDeLaTache tache={x} /> },
     { cle: "chez", titre: t("dossier.chez"), cellule: (x) => (fermee(x) ? t("commun.sans_objet") : t(`dossier.chez_${x.chez}`)) },
+    { cle: "avancement", titre: t("tache.avancement"), cellule: (x) => <AvancementDeLaTache tache={x} /> },
+    { cle: "actions", titre: t("tache.actions"), cellule: (x) => <ActionsDeLaTache tache={x} ecrit={ecrit} /> },
     {
       cle: "mouvement",
       titre: t("tache.colonne_echanges"),

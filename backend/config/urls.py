@@ -44,6 +44,8 @@ urlpatterns = [
     path("api/taches/ptba", taches.reprendre_ptba),
     path("api/taches/<uuid:id>", taches.tache),
     path("api/taches/<uuid:id>/evenements", taches.tache_evenements),
+    path("api/taches/<uuid:id>/actions", taches.tache_actions),
+    path("api/taches/<uuid:id>/actions/<uuid:action>", taches.tache_action),
     path("api/devises", dons.devises),
     path("api/donateurs", dons.donateurs),
     path("api/donateurs/<uuid:id>", dons.donateur),

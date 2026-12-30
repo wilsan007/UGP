@@ -105,6 +105,67 @@ describe("le plan du PTBA", () => {
   });
 });
 
+describe("les actions d'une tâche", () => {
+  it("montre dans le tableau les étapes franchies, les actions et leur avancement", async () => {
+    await ouvrir("/projets?vue=suivi");
+    const ligne = await screen.findByTestId("ligne");
+    for (const texte of ["Ouverte", "Échanges", "Pièce déposée", "Préparer le PV", "Faire signer", "60 %"]) {
+      expect(ligne).toHaveTextContent(texte);
+    }
+    expect(within(ligne).getByRole("checkbox", { name: "Échanges : franchie" })).toBeChecked();
+    expect(within(ligne).getByRole("checkbox", { name: "Pièce déposée : pas encore franchie" })).not.toBeChecked();
+    expect(within(ligne).getByRole("checkbox", { name: "Préparer le PV" })).toBeChecked();
+    expect(await violations(document.body)).toEqual([]);
+  });
+
+  it("coche une action depuis le tableau, et la liste se relit", async () => {
+    const m = await monter("/projets?vue=suivi", {
+      comptes: COMPTES,
+      connecteComme: "focal",
+      listes: listesTaches(TACHE),
+      modifications: { [`/taches/${TACHE.id}/actions/ac2`]: () => ({ corps: { id: "ac2", faite: true } }) },
+    });
+    const ligne = await screen.findByTestId("ligne");
+    await userEvent.click(within(ligne).getByRole("checkbox", { name: "Faire signer" }));
+    await waitFor(() => expect(m.serveur.appels.some((a) => a.methode === "PATCH")).toBe(true));
+    expect(m.serveur.appels.find((a) => a.methode === "PATCH")).toMatchObject({
+      url: `/api/taches/${TACHE.id}/actions/ac2`,
+      corps: { faite: true },
+    });
+  });
+
+  it("un lecteur voit les cases sans pouvoir les cocher", async () => {
+    await monter("/projets?vue=suivi", { comptes: COMPTES, connecteComme: "autre", listes: listesTaches(TACHE) });
+    const ligne = await screen.findByTestId("ligne");
+    expect(within(ligne).getByRole("checkbox", { name: "Faire signer" })).toBeDisabled();
+  });
+
+  it("ajoute une action depuis la fiche de la tâche", async () => {
+    const m = await fiche("focal", TACHE, { [`/taches/${TACHE.id}/actions`]: () => ({ statut: 201, corps: { id: "ac3" } }) });
+    await userEvent.click(bouton("Ajouter une action"));
+    const formulaire = within(await screen.findByRole("form"));
+    await userEvent.type(formulaire.getByLabelText("Action"), "Classer le dossier");
+    await userEvent.click(bouton("Enregistrer"));
+    await waitFor(() => expect(ecrits(m).some((a) => a.url === `/api/taches/${TACHE.id}/actions`)).toBe(true));
+    expect(ecrits(m).find((a) => a.url === `/api/taches/${TACHE.id}/actions`)?.corps).toMatchObject({
+      intitule: "Classer le dossier",
+    });
+  });
+
+  it("retire une action depuis la fiche de la tâche", async () => {
+    const m = await monter(`/projets/suivi/${TACHE.id}`, {
+      comptes: COMPTES,
+      connecteComme: "focal",
+      listes: listesTaches(TACHE),
+      suppressions: { [`/taches/${TACHE.id}/actions/ac2`]: () => ({ statut: 204, corps: null }) },
+    });
+    await screen.findAllByTestId("echange");
+    await userEvent.click(screen.getByRole("button", { name: "Retirer l'action Faire signer" }));
+    await waitFor(() => expect(m.serveur.appels.some((a) => a.methode === "DELETE")).toBe(true));
+    expect(m.serveur.appels.find((a) => a.methode === "DELETE")?.url).toBe(`/api/taches/${TACHE.id}/actions/ac2`);
+  });
+});
+
 describe("la tâche", () => {
   it("ne se termine que par le dépôt du document", async () => {
     const m = await fiche("focal", TACHE, { "/documents": () => ({ statut: 201, corps: { id: "d9" } }) });
