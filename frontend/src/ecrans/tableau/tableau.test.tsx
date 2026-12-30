@@ -90,7 +90,8 @@ describe("les chiffres", () => {
     expect(within(montants).queryByText("du montant accordé")).not.toBeInTheDocument();
     await userEvent.selectOptions(choix, "tout");
     await waitFor(() => expect(demandes.at(-1)).toBeNull());
-    expect((await within(montants).findAllByText("du montant accordé")).length).toBeGreaterThan(0);
+    expect(await within(montants).findAllByText("du montant accordé")).toHaveLength(1); // le reçu
+    expect(within(montants).getAllByText("du montant reçu")).toHaveLength(2); // en cours de paiement, décaissé
   });
 
   it("un taux manquant se dit : aucun total, jamais un zéro", async () => {

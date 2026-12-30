@@ -1175,6 +1175,7 @@
   "tableau.par_ministere": "Par ministère",
   "tableau.par_ministere_a_venir": "Demandes des ministères",
   "tableau.part_accorde": "du montant accordé",
+  "tableau.part_recu": "du montant reçu",
   "tableau.periode": "Période des montants",
   "tableau.periode_depuis_one": "Depuis {{annee}} (cette année)",
   "tableau.periode_depuis_other": "Depuis {{annee}} ({{count}} ans)",

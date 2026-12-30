@@ -658,7 +658,7 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 ### 10.2 Contenu
 
 **Tableau de bord**
-- Quatre chiffres : « Accordé », « Reçu », « En cours de paiement » (l'engagé) et « Décaissé » (le payé) ; chaque anneau donne la part « du montant accordé ». Ces cases suivent une période au choix, cinq ans par défaut (`?depuis=`) : accordé = dons signés depuis, reçu et décaissé = mouvements faits depuis, en cours de paiement = à ce jour ; l'anneau ne paraît que sur tout l'historique. Par devise, avec un total converti si les taux existent. Le reste à recevoir (accordé − reçu) n'a plus de case sur le tableau de bord (30/12/2026) ; la fiche d'un don le garde.
+- Quatre chiffres : « Accordé », « Reçu », « En cours de paiement » (l'engagé) et « Décaissé » (le payé) ; l'anneau du reçu donne sa part « du montant accordé », ceux de l'en cours et du décaissé leur part « du montant reçu » (30/12/2026). Ces cases suivent une période au choix, cinq ans par défaut (`?depuis=`) : accordé = dons signés depuis, reçu et décaissé = mouvements faits depuis, en cours de paiement = à ce jour ; l'anneau ne paraît que sur tout l'historique. Par devise, avec un total converti si les taux existent. Le reste à recevoir (accordé − reçu) n'a plus de case sur le tableau de bord (30/12/2026) ; la fiche d'un don le garde.
 - **Points de vigilance** (30/12/2026, [KPI](KPI_TABLEAU_DE_BORD.md)), chacun avec ses trois cas les plus pressants et leur lien : projets critiques et à surveiller ; versements prévus, passés, non reçus ; argent non payé des conventions finies ou finissant dans les 365 jours ; dossiers sans mouvement depuis 30 jours ou à 60 jours de leur date limite ; délai médian de l'envoi au paiement sur douze mois (un paiement daté avant son envoi ne compte pas) et demandes en attente ; cibles de résultats atteintes et indicateurs sans mesure validée.
 - Trois onglets, à la suite dans le rapport imprimé (lot 14 ter) :
   - **À venir** : par domaine, besoin, mobilisé et reste à mobiliser ; par ministère, besoins, requêtes de dons et de prêts (jamais additionnés) ; la liste des requêtes et des besoins.
@@ -667,7 +667,7 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 - Chaque projet et chaque requête mène à ses documents, avec leur nombre.
 - Répartition par donateur, ministère, domaine : barres horizontales triées, avec valeurs. Pas de camembert.
 - PTBA : taux d'exécution (argent) et réalisé (activités), liste des PTBA non approuvés.
-- « À faire » : ce qui attend **cet** utilisateur (signatures, validations, saisies).
+- « À faire » : ce qui attend **cet** utilisateur (signatures, validations, saisies). L'administrateur, qui ne valide ni ne saisit rien, y voit tout ce qui attend chacun, en lecture seule (30/12/2026).
 - Dossiers en cours, par étape, prêts et dons séparés (lot 14).
 - Bouton « Rapport de synthèse » : page d'impression.
 

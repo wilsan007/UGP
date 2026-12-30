@@ -8,6 +8,20 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Pourcentages sur le reçu** (30/12, demande du responsable du projet) : les anneaux « En cours de paiement » et
+« Décaissé » se rapportent au montant reçu (celui du « Reçu » reste sur l'accordé) ; ils ne paraissent que sur « Tout
+l'historique ». 573 tests d'interface, types, lint, construction. Commité et poussé sur `main`
+
+**Mise en ligne et vue de l'administrateur** (30/12, demande du responsable du projet) : commit `4ae1134` poussé et
+déployé sur Render (tableau de bord : vigilance, période ; lot 18a côté serveur).
+- [x] L'administrateur voit dans « À faire » tout ce qui attend chacun, en lecture seule (plan, §10.2) ; 492 tests
+  serveur, 573 tests d'interface, types, lint, construction
+- [x] `0017` jouée sur Supabase : données inchangées (9 projets, 146 documents, 72 décaissements, 2 283 lignes
+  d'audit) ; sauvegarde d'avant (restauration non essayée) : `~/Sauvegardes/ugp/supabase-2026-12-30-avant-0017.dump`
+- [ ] `0017` pas jouée sur `ugp-db`
+- [ ] Poser le seuil des marchés (5 000 000) sur les bases déjà amorcées : sans lui, aucune consultation ne se crée
+- [ ] Vu à l'écran en ligne avec le compte administrateur
+
 **Lot 18, 18a : la consultation (appel d'offres et offres reçues)** (30/12, sur accord ; migration `0017`, tables
 `seuil_passation`, `consultation`, `offre`) : de l'activité approuvée au choix du mieux-disant.
 - [x] Base : seuil daté (posé à l'amorçage : 5 000 000), la **procédure découle du seuil** — montant converti au taux
@@ -223,24 +237,20 @@ Demandé par le responsable du projet : **ne pas le remettre avant sa demande**,
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 17:09.
+Dernier changement relevé le 30/12/2026 à 17:19.
 
 - Branche : `main`
-- Dernier commit : `a261139` du 30/12 10:09, Lot 17 : indicateurs dans la lecture d une mise a jour, et tests d interface
-- Fichiers non commités : 38
+- Dernier commit : `4ae1134` du 30/12 17:11, Tableau de bord : vigilance, période des montants ; administrateur : vue de tout ce qui attend ; lot 18a (consultations, migration 0017)
+- Fichiers non commités : 5
 - Dernière migration : `0017_passation.py`
 - Fichiers de tests : 39 serveur, 42 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 16:57 `backend/ugp/vues/tableau.py`
-- 30/12 16:55 `backend/tests/test_lot10.py`
-- 30/12 16:51 `frontend/src/ecrans/tableau/AFaire.tsx`
-- 30/12 16:51 `frontend/src/i18n/fr.json`
-- 30/12 10:31 `PLAN_IMPLEMENTATION.md`
-- 30/12 10:28 `backend/tests/test_periode.py`
-- 30/12 10:24 `backend/tests/test_passation.py`
-- 30/12 10:23 `backend/ugp/migrations/sql/18_passation.sql`
+- 30/12 17:19 `PLAN_IMPLEMENTATION.md`
+- 30/12 17:19 `frontend/src/ecrans/tableau/tableau.test.tsx`
+- 30/12 17:19 `frontend/src/i18n/fr.json`
+- 30/12 17:19 `frontend/src/ecrans/tableau/Synthese.tsx`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

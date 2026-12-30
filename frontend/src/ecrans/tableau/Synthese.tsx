@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ECRANS } from "../../app/ecrans";
 import { afficherDate } from "../../shared/dates";
 import { useVue } from "../../shared/liste/vue";
-import { comparer, partDe } from "../../shared/money/montant";
+import { comparer, estNul, partDe } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Icon } from "../../shared/ui/icons";
 import type { IconName } from "../../shared/ui/icons";
@@ -181,12 +181,15 @@ function Argent({ tableau }: { tableau: Tableau }) {
   const montant = useMontant();
   const { chiffres, total_converti: total, devise_reference: reference, taux, devises_sans_taux: sansTaux } = tableau;
   const aConvertir = chiffres.some((c) => c.devise !== reference);
-  // L'anneau se rapporte au montant accordé : le total converti s'il existe, sinon l'unique devise.
+  // Le reçu se rapporte à l'accordé ; l'en cours de paiement et le décaissé, au reçu. Sur le total converti s'il
+  // existe, sinon sur l'unique devise.
   const base = total ?? (chiffres.length === 1 ? chiffres[0]! : null);
   const part = (cle: (typeof CHIFFRES)[number]) => {
-    // Sur une période, un paiement peut porter sur un don plus ancien : le rapporter à l'accordé n'aurait pas de sens.
+    // Sur une période, un mouvement peut porter sur un don ou un versement plus ancien : le rapport n'aurait pas de sens.
     if (!base || cle === "accorde" || tableau.periode.depuis !== null) return null;
-    const valeur = Number(partDe(base[cle], base.accorde));
+    const rapport = base[cle === "recu" ? "accorde" : "recu"];
+    if (estNul(rapport)) return null; // rien de reçu : pas de pourcentage, plutôt qu'un zéro trompeur
+    const valeur = Number(partDe(base[cle], rapport));
     return Number.isFinite(valeur) ? Math.round(valeur) : null;
   };
   return (
@@ -213,7 +216,7 @@ function Argent({ tableau }: { tableau: Tableau }) {
                 {t("tableau.soit")} {montant(total[cle], total.devise)}
               </p>
             )}
-            {part(cle) !== null && <Anneau part={part(cle)!} legende={t("tableau.part_accorde")} />}
+            {part(cle) !== null && <Anneau part={part(cle)!} legende={t(cle === "recu" ? "tableau.part_accorde" : "tableau.part_recu")} />}
           </div>
         ))}
       </div>
