@@ -8,6 +8,10 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Pourcentages au tableau de bord** (30/12, demande du responsable du projet) : les anneaux paraissent sur toute
+période, et trois taux s'ajoutent (avancement réel, plan de l'année exécuté, projets en alerte). Vu à l'écran sur base
+jetable (1024 px, sombre) ; 492 tests serveur, 573 tests d'interface, types, lint, construction. Commité et poussé sur `main`
+
 **Pourcentages sur le reçu** (30/12, demande du responsable du projet) : les anneaux « En cours de paiement » et
 « Décaissé » se rapportent au montant reçu (celui du « Reçu » reste sur l'accordé) ; ils ne paraissent que sur « Tout
 l'historique ». 573 tests d'interface, types, lint, construction. Commité et poussé sur `main`
@@ -237,20 +241,24 @@ Demandé par le responsable du projet : **ne pas le remettre avant sa demande**,
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 17:19.
+Dernier changement relevé le 30/12/2026 à 17:47.
 
 - Branche : `main`
-- Dernier commit : `4ae1134` du 30/12 17:11, Tableau de bord : vigilance, période des montants ; administrateur : vue de tout ce qui attend ; lot 18a (consultations, migration 0017)
-- Fichiers non commités : 5
+- Dernier commit : `ce3bd8a` du 30/12 17:21, Tableau de bord : en cours de paiement et décaissé rapportés au montant reçu
+- Fichiers non commités : 10
 - Dernière migration : `0017_passation.py`
 - Fichiers de tests : 39 serveur, 42 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 17:19 `PLAN_IMPLEMENTATION.md`
-- 30/12 17:19 `frontend/src/ecrans/tableau/tableau.test.tsx`
-- 30/12 17:19 `frontend/src/i18n/fr.json`
-- 30/12 17:19 `frontend/src/ecrans/tableau/Synthese.tsx`
+- 30/12 17:47 `frontend/src/ecrans/tableau/Synthese.tsx`
+- 30/12 17:47 `frontend/src/shared/money/montant.ts`
+- 30/12 17:44 `frontend/src/test/tableau.ts`
+- 30/12 17:40 `PLAN_IMPLEMENTATION.md`
+- 30/12 17:40 `frontend/src/ecrans/tableau/tableau.test.tsx`
+- 30/12 17:40 `frontend/src/i18n/fr.json`
+- 30/12 17:40 `frontend/src/ecrans/tableau/tableau.css`
+- 30/12 17:40 `frontend/src/ecrans/tableau/donnees.ts`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

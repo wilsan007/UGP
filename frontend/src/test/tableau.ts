@@ -39,7 +39,7 @@ export const VIDE: Tableau = {
   en_cours: { chiffres: [], total_converti: null },
   clos: { chiffres: [], total_converti: null },
   repartitions: { donateurs: [], ministeres: [], domaines: [] },
-  ptba: { execution: [], non_approuves: [] },
+  ptba: { execution: [], non_approuves: [], taux_execution: null },
   dossiers: [],
   a_faire: RIEN,
 };
@@ -101,6 +101,7 @@ export const TABLEAU: Tableau = {
     domaines: [],
   },
   ptba: {
+    taux_execution: "10.0",
     execution: [{ devise: "USD", budget: "1000.00", paye: "100.00", taux_execution: "10.0", realise: "40.0" }],
     non_approuves: [{ id: "p2", projet_id: PROJET.id, annee: 2026, version: 2, statut: "brouillon" }],
   },

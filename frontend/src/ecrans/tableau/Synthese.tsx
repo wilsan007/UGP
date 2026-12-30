@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ECRANS } from "../../app/ecrans";
 import { afficherDate } from "../../shared/dates";
 import { useVue } from "../../shared/liste/vue";
-import { comparer, estNul, partDe } from "../../shared/money/montant";
+import { comparer, estNul, partDe, pourcentDe } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Icon } from "../../shared/ui/icons";
 import type { IconName } from "../../shared/ui/icons";
@@ -82,7 +82,7 @@ function Anneau({ part, legende }: { part: number; legende: string }) {
           strokeDasharray={`${(portion / 100) * tour} ${tour}`}
         />
         <text className="tableau__anneau-valeur" x="32" y="37">
-          {portion} %
+          {part > 0 && part < 1 ? "< 1" : Math.round(part)} %
         </text>
       </svg>
       <span className="muted">{legende}</span>
@@ -119,6 +119,7 @@ export function Synthese({ tableau, entier = false, periode }: {
     <>
       {periode && <Periode tableau={tableau} {...periode} />}
       <Argent tableau={tableau} />
+      <TauxCles tableau={tableau} />
       <Vigilance tableau={tableau} />
       {entier ? (
         TEMPS.map((code) => (
@@ -175,6 +176,39 @@ function Periode({ tableau, depuis, choisir }: { tableau: Tableau } & ChoixPerio
   );
 }
 
+/** Trois taux d'aujourd'hui, à côté de ceux de l'argent : ce qui est fait, ce que le plan consomme, ce qui alerte. */
+function TauxCles({ tableau }: { tableau: Tableau }) {
+  const { t } = useTranslation();
+  const ouverts = tableau.projets.filter((p) => !estFerme(p));
+  const mesures = ouverts.flatMap((p) => (p.taux_physique === null ? [] : [Number(p.taux_physique)]));
+  const alertes = ouverts.filter((p) => p.feu.couleur !== "vert").length;
+  const execution = tableau.ptba.taux_execution;
+  const taux = [
+    { cle: "avancement", part: mesures.length ? mesures.reduce((a, b) => a + b, 0) / mesures.length : null },
+    { cle: "execution", part: execution === null ? null : Number(execution) },
+    { cle: "alertes", part: ouverts.length ? (100 * alertes) / ouverts.length : null },
+  ];
+  return (
+    <section aria-labelledby="tableau-taux" className="detail__zone">
+      <h2 id="tableau-taux" className="visually-hidden">
+        {t("tableau.taux_cles")}
+      </h2>
+      <div className="tableau__taux">
+        {taux.map(({ cle, part }) => (
+          <div key={cle} className="card tableau__taux-carte">
+            <h3 className="tableau__nom">{t(`tableau.taux_${cle}`)}</h3>
+            {part === null ? (
+              <p className="muted">{t("commun.sans_objet")}</p>
+            ) : (
+              <Anneau part={part} legende={t(`tableau.taux_${cle}_aide`, { nombre: alertes, total: ouverts.length })} />
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Quatre chiffres, devise par devise, puis le total converti : il n'existe que si tous les taux existent. */
 function Argent({ tableau }: { tableau: Tableau }) {
   const { t, i18n } = useTranslation();
@@ -185,12 +219,11 @@ function Argent({ tableau }: { tableau: Tableau }) {
   // existe, sinon sur l'unique devise.
   const base = total ?? (chiffres.length === 1 ? chiffres[0]! : null);
   const part = (cle: (typeof CHIFFRES)[number]) => {
-    // Sur une période, un mouvement peut porter sur un don ou un versement plus ancien : le rapport n'aurait pas de sens.
-    if (!base || cle === "accorde" || tableau.periode.depuis !== null) return null;
+    // Sur une période, un mouvement peut porter sur un don ou un versement plus ancien : la part peut passer 100 %.
+    if (!base || cle === "accorde") return null;
     const rapport = base[cle === "recu" ? "accorde" : "recu"];
     if (estNul(rapport)) return null; // rien de reçu : pas de pourcentage, plutôt qu'un zéro trompeur
-    const valeur = Number(partDe(base[cle], rapport));
-    return Number.isFinite(valeur) ? Math.round(valeur) : null;
+    return pourcentDe(base[cle], rapport);
   };
   return (
     <section aria-labelledby="tableau-argent" className="detail__zone">

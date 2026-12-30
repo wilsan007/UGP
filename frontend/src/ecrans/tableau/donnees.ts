@@ -150,6 +150,8 @@ export interface Tableau {
   clos: { chiffres: MontantsProjet[]; total_converti: MontantsProjet | null };
   repartitions: { donateurs: Part[]; ministeres: Part[]; domaines: Part[] };
   ptba: {
+    /** Payé sur budget approuvé de l'année, toutes devises converties ; vide si un taux manque. */
+    taux_execution: string | null;
     execution: { devise: string; budget: string; paye: string; taux_execution: string | null; realise: string | null }[];
     non_approuves: Required<Plan>[];
   };

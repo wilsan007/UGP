@@ -331,6 +331,8 @@ def tableau_de_bord(request):
         ligne["paye"] += activite.paye
         ligne["importance"] += activite.importance
         ligne["realise_pondere"] += activite.realise * activite.importance
+    budget = converti([(ligne["budget"], devise) for devise, ligne in execution.items()])
+    paye = converti([(ligne["paye"], devise) for devise, ligne in execution.items()])
     dernieres = {}
     for courant in ptbas:  # seule la dernière version d'un PTBA attend quelque chose
         cle = (courant.projet_id, courant.annee)
@@ -362,6 +364,8 @@ def tableau_de_bord(request):
             "ministeres": _repartition(allocations_entite, noms["entite"], reference, taux),
             "domaines": _repartition(allocations_domaine, noms["domaine"], reference, taux)},
         "ptba": {
+            # toutes devises ensemble ; vide quand un taux manque ou qu'aucun budget n'est approuvé
+            "taux_execution": str(round(100 * paye / budget, 1)) if budget and paye is not None else None,
             "execution": [{"devise": devise, "budget": str(ligne["budget"]), "paye": str(ligne["paye"]),
                            "taux_execution": str(round(100 * ligne["paye"] / ligne["budget"], 1))
                            if ligne["budget"] else None,

@@ -72,6 +72,11 @@ export function largeurJauge(rapport: string): string {
   return borne.toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed();
 }
 
+/** La part d'une valeur dans une autre, en pourcentage (une décimale), qui peut dépasser 100. */
+export function pourcentDe(valeur: string, base: string): number {
+  return lire(valeur).div(lire(base)).times(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toNumber();
+}
+
 /** La longueur d'une barre : la part d'une valeur dans la plus grande, de 0 à 100. */
 export function partDe(valeur: string, maximum: string): string {
   return estNul(maximum) ? "0" : largeurJauge(lire(valeur).div(lire(maximum)).toFixed());

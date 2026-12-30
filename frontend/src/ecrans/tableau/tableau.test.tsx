@@ -87,7 +87,9 @@ describe("les chiffres", () => {
     expect(demandes).toEqual([String(annee - 4)]);
     expect(within(choix).getAllByRole("option")).toHaveLength(10); // neuf années, puis tout
     const montants = screen.getByRole("region", { name: "Montants" });
-    expect(within(montants).queryByText("du montant accordé")).not.toBeInTheDocument();
+    expect(within(montants).getAllByText("du montant reçu")).toHaveLength(2); // aussi sur une période
+    const taux = screen.getByRole("region", { name: "Taux clés" });
+    expect(within(taux).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Avancement réel", "Plan de l'année exécuté", "Projets en alerte"]);
     await userEvent.selectOptions(choix, "tout");
     await waitFor(() => expect(demandes.at(-1)).toBeNull());
     expect(await within(montants).findAllByText("du montant accordé")).toHaveLength(1); // le reçu

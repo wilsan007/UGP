@@ -544,3 +544,14 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Les trois taux : un par ligne sur téléphone, côte à côte ensuite. */
+.tableau__taux {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--s3);
+}
+.tableau__taux > .card {
+  margin: 0;
+  text-align: center;
+}
