@@ -47,7 +47,7 @@ describe("la liste des projets", () => {
     expect(cellules).toEqual({
       Code: "P-1",
       Intitulé: "Forages ruraux",
-      "Ministère ou entité": "Ministère de l'Eau",
+      "Ministère ou entité": "Ministère de l'Environnement",
       Étape: "Exécution",
       Situation: "Critique",
       Avancement: "35,0 %",
@@ -117,7 +117,7 @@ describe("le tableau dynamique de l'écran Projets", () => {
     // Le regroupement : par ministère (ou par étape), chaque groupe dépliable.
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Regrouper par" }), "Ministère ou entité");
     await waitFor(() => expect(m.rendu.container.querySelectorAll(".liste__groupe")).toHaveLength(1));
-    expect(net(m.rendu.container.querySelector(".liste__groupe-resume")!.textContent)).toBe("Ministère de l'Eau 1 ligne");
+    expect(net(m.rendu.container.querySelector(".liste__groupe-resume")!.textContent)).toBe("Ministère de l'Environnement 1 ligne");
   });
 });
 
@@ -142,7 +142,7 @@ describe("le kanban", () => {
     const m = await ouvrir("/projets?vue=kanban");
     const carte = await screen.findByTestId("carte");
     expect(within(carte).getByRole("link", { name: "P-1 — Forages ruraux" })).toHaveAttribute("href", `/projets/${PROJET.id}`);
-    expect(net(carte.textContent)).toContain("Ministère de l'Eau");
+    expect(net(carte.textContent)).toContain("Ministère de l'Environnement");
     expect(net(carte.textContent)).toContain("Critique");
     expect(net(carte.textContent)).toContain("35,0 %");
     expect(screen.getAllByRole("heading", { level: 2 }).map((titre) => net(titre.textContent))).toEqual([
@@ -259,7 +259,7 @@ describe("la fiche d'un projet", () => {
         [`/projets/${PROJET.id}`]: (c) =>
           c.confirmer
             ? { corps: PROJET }
-            : { statut: 422, corps: { code: "CONFIRMATION_REQUISE", champ: "entite_id", message: "Le projet passera de Ministère de l'Eau à Ministère de la Santé. Confirmez." } },
+            : { statut: 422, corps: { code: "CONFIRMATION_REQUISE", champ: "entite_id", message: "Le projet passera de Ministère de l'Environnement à Ministère de la Santé. Confirmez." } },
       },
     });
     await userEvent.click(bouton("Changer de ministère"));
@@ -267,7 +267,7 @@ describe("la fiche d'un projet", () => {
     await userEvent.click(await screen.findByRole("option", { name: /SAN/ }));
     await valider();
     const question = await screen.findByRole("alertdialog");
-    expect(question).toHaveTextContent("de Ministère de l'Eau à Ministère de la Santé");
+    expect(question).toHaveTextContent("de Ministère de l'Environnement à Ministère de la Santé");
     expect(within(question).getByRole("button", { name: "Non, revenir" })).toHaveFocus();
     await userEvent.click(within(question).getByRole("button", { name: "Changer le ministère" }));
     expect(await screen.findByText("Le projet a changé de ministère.")).toBeInTheDocument();

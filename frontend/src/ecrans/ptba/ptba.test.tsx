@@ -54,7 +54,7 @@ describe("la liste des plans", () => {
     const groupe = nom.closest("details")!;
     // Fermé par défaut : le résumé dit l'essentiel, le détail s'ouvre au besoin.
     expect(groupe.open).toBe(false);
-    expect(net(groupe.querySelector("summary")!.textContent)).toBe("P-1 — Forages ruraux Ministère de l'Eau 2 plans");
+    expect(net(groupe.querySelector("summary")!.textContent)).toBe("P-1 — Forages ruraux Ministère de l'Environnement 2 plans");
     await userEvent.click(nom);
     expect(groupe.open).toBe(true);
     const liens = within(groupe).getAllByRole("link");

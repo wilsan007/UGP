@@ -48,7 +48,7 @@ describe("la liste", () => {
     const lu = Object.fromEntries([...ligne.querySelectorAll("td[data-label]")].map((c) => [c.getAttribute("data-label"), net(c.textContent)]));
     expect(lu).toMatchObject({
       Numéro: "D-2026-00001", Objet: "Acompte forage", Bénéficiaire: "Fournisseur fictif", Projet: "P-1",
-      "Ministère ou entité": "Ministère de l'Eau", Montant: "120,50USD", État: "En signatureAttend : Gestionnaire",
+      "Ministère ou entité": "Ministère de l'Environnement", Montant: "120,50USD", État: "En signatureAttend : Gestionnaire",
     });
     expect(await violations(m.rendu.container)).toEqual([]);
   });

@@ -33,7 +33,7 @@ export const BROUILLON: FicheDemande = {
   id: "aaaaaaaa-1111-4111-8111-111111111111",
   numero: "D-2026-00001",
   entite_id: "e-ministere",
-  entite_nom: "Ministère de l'Eau",
+  entite_nom: "Ministère de l'Environnement",
   projet_id: PROJET.id,
   projet_code: "P-1",
   projet_intitule: "Forages ruraux",

@@ -11,7 +11,7 @@ export const VIERGE: PageTrimestre = {
   projet_intitule: "Forages ruraux",
   projet_statut: "actif",
   entite_id: PROJET.entite_id,
-  entite_nom: "Ministère de l'Eau",
+  entite_nom: "Ministère de l'Environnement",
   annee: 2026,
   trimestre: 3,
   statut: null,

@@ -64,9 +64,9 @@ from ...vues.projets import EN_EXECUTION
 REFERENCE = date(2026, 9, 30)
 
 MINISTERES = [("SAN", "Ministère de la Santé"), ("EDU", "Ministère de l'Éducation"),
-              ("EAU", "Ministère de l'Eau"), ("AGR", "Ministère de l'Agriculture")]
-DOMAINES = {"SAN": "Santé", "EDU": "Éducation", "EAU": "Eau et assainissement", "AGR": "Agriculture"}
-BESOINS = {"SAN": 900_000_000, "EDU": 600_000_000, "EAU": 450_000_000, "AGR": 300_000_000}
+              ("ENV", "Ministère de l'Environnement"), ("AGR", "Ministère de l'Agriculture")]
+DOMAINES = {"SAN": "Santé", "EDU": "Éducation", "ENV": "Eau et assainissement", "AGR": "Agriculture"}
+BESOINS = {"SAN": 900_000_000, "EDU": 600_000_000, "ENV": 450_000_000, "AGR": 300_000_000}
 DONATEURS = [("BM", "Banque mondiale (fictive)", "multilateral", "US"),
              ("UE", "Union européenne (fictive)", "bilateral", "BE"),
              ("FD", "Fondation Delta (fictive)", "fondation", "DJ"),
@@ -87,15 +87,15 @@ DOSSIERS = [
     ("FIN-EDU-01", "don", "EDU", "BM", "Manuels scolaires", "USD", "1500000", 5, "centrale", "F"),
     ("FIN-AGR-03", "don", "AGR", "UE", "Pistes rurales", "EUR", "1800000", 42, "ministere", "FF"),
     ("FIN-SAN-03", "pret", "SAN", "BM", "Hôpital régional", "USD", "7000000", 15, "bailleur", "FFF"),
-    ("FIN-EAU-01", "don", "EAU", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFFFRFRF"),
+    ("FIN-EAU-01", "don", "ENV", "UE", "Forages ruraux", "EUR", "2200000", 12, "bailleur", "FFFFRFRF"),
     ("FIN-EDU-03", "don", "EDU", "FD", "Cantines scolaires", "USD", "600000", 18, "bailleur", "FFFFF"),
     ("FIN-AGR-01", "pret", "AGR", "BM", "Périmètres irrigués", "USD", "6000000", 8, "centrale", "FFFFFF"),
     ("FIN-SAN-02", "don", "SAN", "UE", "Vaccination", "EUR", "750000", 5, "gouvernement", "FFFFFFF"),
     ("FIN-EDU-02", "pret", "EDU", "BM", "Lycées techniques", "USD", "9000000", 35, "parlement", "FFFFFFFF"),
-    ("FIN-EAU-02", "pret", "EAU", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFFFFF"),
+    ("FIN-EAU-02", "pret", "ENV", "BM", "Station de dessalement", "USD", "12000000", 6, "presidence", "FFFFFFFFF"),
     ("FIN-SAN-04", "pret", "SAN", "BM", "Centres de santé", "USD", "4000000", 7, "centrale", "FFFFFFFFFF"),
     ("FIN-AGR-02", "don", "AGR", "FD", "Semences améliorées", "DJF", "80000000", 9, "bailleur", "FFFFFFFNNNN"),
-    ("FIN-EAU-03", "pret", "EAU", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFFFFFF"),
+    ("FIN-EAU-03", "pret", "ENV", "UE", "Réseau d'assainissement", "EUR", "5000000", 20, "centrale", "FFFFFFFFFFFF"),
 ]
 PIECES_DOSSIER = {"requete": "requete", "approbation": "approbation", "signature": "convention",
                   "parlement": "texte_officiel", "avis_juridique": "avis_juridique",
@@ -165,9 +165,9 @@ PROJETS = [
      "2024-06-01", "2028-06-30", "execution"),
     ("P-SAN-2", "SAN", "SAN", "Santé maternelle et infantile", "DON-ONG-SAN", "200000",
      "2026-02-01", "2027-02-28", "passation"),
-    ("P-EAU-1", "EAU", "EAU", "Adduction d'eau rurale", "DON-UE-EAU", "2500000",
+    ("P-EAU-1", "ENV", "ENV", "Adduction d'eau rurale", "DON-UE-EAU", "2500000",
      "2024-09-01", "2027-06-30", "execution"),
-    ("P-EAU-2", "EAU", "EAU", "Assainissement scolaire", "DON-UE-EAU", "500000",
+    ("P-EAU-2", "ENV", "ENV", "Assainissement scolaire", "DON-UE-EAU", "500000",
      "2026-03-01", "2027-09-30", "passation"),
     ("P-EDU-1", "EDU", "EDU", "Écoles primaires", "DON-BM-EDU", "1500000",
      "2025-04-01", "2029-03-31", "execution"),

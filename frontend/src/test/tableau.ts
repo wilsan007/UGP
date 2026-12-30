@@ -63,7 +63,7 @@ export const TABLEAU: Tableau = {
       id: PROJET.id,
       code: "P-1",
       intitule: "Forages ruraux",
-      entite: "Ministère de l'Eau",
+      entite: "Ministère de l'Environnement",
       etape: "execution",
       statut: "actif",
       taux_physique: "35.00",
@@ -79,12 +79,12 @@ export const TABLEAU: Tableau = {
   a_venir: {
     domaines: [{ id: "dom-1", nom: "Eau", besoin: "900000.00", mobilise: "300000.00", reste: "600000.00", taux_couverture: "33.3" }],
     ministeres: [
-      { id: "e1", nom: "Ministère de l'Eau", besoins: { nombre: 1, montant: "900000.00" }, dons: { nombre: 1, montant: "177721.00" }, prets: { nombre: 1, montant: null } },
+      { id: "e1", nom: "Ministère de l'Environnement", besoins: { nombre: 1, montant: "900000.00" }, dons: { nombre: 1, montant: "177721.00" }, prets: { nombre: 1, montant: null } },
       { id: null, nom: null, besoins: { nombre: 2, montant: "50000.00" }, dons: { nombre: 0, montant: "0" }, prets: { nombre: 0, montant: "0" } },
     ],
     besoins: [{ id: "b1", intitule: "Plan eau", domaine: "Eau", domaine_id: "dom-1", entite: null, annee_debut: 2027, annee_fin: 2029, montant: "900000.00" }],
     requetes: [
-      { id: "dos-1", code: "FIN-1", intitule: "Forages", nature: "don", entite: "Ministère de l'Eau", donateur: "Banque fictive", etape: "negociation", montant: "1000.00", devise: "USD", documents: 2 },
+      { id: "dos-1", code: "FIN-1", intitule: "Forages", nature: "don", entite: "Ministère de l'Environnement", donateur: "Banque fictive", etape: "negociation", montant: "1000.00", devise: "USD", documents: 2 },
     ],
   },
   en_cours: {

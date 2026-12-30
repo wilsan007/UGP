@@ -8,6 +8,13 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Ministère de l'Eau → de l'Environnement** (30/12, demande du responsable du projet : le ministère de l'Eau n'existe
+pas) : le domaine « Eau et assainissement » et les codes `P-EAU-*` restent. Comptes : `focal.env@demo.dj`, `resp.env@demo.dj`
+- [x] Démonstration, tests (492 serveur, 573 interface) et base `ugp-db` ; sauvegarde d'avant :
+  `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-environnement.dump`
+- [x] En ligne (sur accord) : Supabase renommée (9 projets, 146 documents, 72 décaissements inchangés), code poussé sur
+  `main` ; sauvegarde d'avant (restauration non essayée) : `~/Sauvegardes/ugp/supabase-2026-12-30-avant-environnement.dump`
+
 **Pourcentages au tableau de bord** (30/12, demande du responsable du projet) : les anneaux paraissent sur toute
 période, et trois taux s'ajoutent (avancement réel, plan de l'année exécuté, projets en alerte). Vu à l'écran sur base
 jetable (1024 px, sombre) ; 492 tests serveur, 573 tests d'interface, types, lint, construction. Commité et poussé sur `main`
@@ -241,24 +248,24 @@ Demandé par le responsable du projet : **ne pas le remettre avant sa demande**,
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 17:47.
+Dernier changement relevé le 30/12/2026 à 23:14.
 
 - Branche : `main`
-- Dernier commit : `ce3bd8a` du 30/12 17:21, Tableau de bord : en cours de paiement et décaissé rapportés au montant reçu
-- Fichiers non commités : 10
+- Dernier commit : `0aeb2e4` du 30/12 18:12, Tableau de bord : pourcentages sur toute période et trois taux (avancement, plan de l'année, alertes)
+- Fichiers non commités : 11
 - Dernière migration : `0017_passation.py`
 - Fichiers de tests : 39 serveur, 42 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 17:47 `frontend/src/ecrans/tableau/Synthese.tsx`
-- 30/12 17:47 `frontend/src/shared/money/montant.ts`
-- 30/12 17:44 `frontend/src/test/tableau.ts`
-- 30/12 17:40 `PLAN_IMPLEMENTATION.md`
-- 30/12 17:40 `frontend/src/ecrans/tableau/tableau.test.tsx`
-- 30/12 17:40 `frontend/src/i18n/fr.json`
-- 30/12 17:40 `frontend/src/ecrans/tableau/tableau.css`
-- 30/12 17:40 `frontend/src/ecrans/tableau/donnees.ts`
+- 30/12 23:14 `frontend/src/ecrans/administration/administration.test.tsx`
+- 30/12 23:11 `frontend/src/ecrans/ptba/ptba.test.tsx`
+- 30/12 23:11 `frontend/src/ecrans/projets/projets.test.tsx`
+- 30/12 23:11 `frontend/src/ecrans/decaissements/decaissements.test.tsx`
+- 30/12 23:11 `frontend/src/test/projets.ts`
+- 30/12 23:11 `frontend/src/test/tableau.ts`
+- 30/12 23:11 `frontend/src/test/ptba.ts`
+- 30/12 23:11 `frontend/src/test/decaissements.ts`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

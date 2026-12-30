@@ -12,7 +12,7 @@ export const JALONS: Jalon[] = [
 export const PROJET: Projet = {
   id: "44444444-4444-4444-8444-444444444444",
   entite_id: "e-ministere",
-  entite_nom: "Ministère de l'Eau",
+  entite_nom: "Ministère de l'Environnement",
   code: "P-1",
   intitule: "Forages ruraux",
   description: "Vingt forages.",
@@ -50,7 +50,7 @@ export const COMPOSANTES: Composante[] = [
 ];
 
 export const ENTITES = [
-  { id: "e-ministere", code: "EAU", nom: "Ministère de l'Eau" },
+  { id: "e-ministere", code: "ENV", nom: "Ministère de l'Environnement" },
   { id: "77777777-7777-4777-8777-777777777777", code: "SAN", nom: "Ministère de la Santé" },
 ];
 

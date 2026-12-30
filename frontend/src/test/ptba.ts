@@ -13,7 +13,7 @@ export const PLAN: Ptba = {
   projet_id: PROJET.id,
   projet_code: "P-1",
   projet_intitule: "Forages ruraux",
-  entite_nom: "Ministère de l'Eau",
+  entite_nom: "Ministère de l'Environnement",
   annee: AN,
   version: 1,
   statut: "approuve",
