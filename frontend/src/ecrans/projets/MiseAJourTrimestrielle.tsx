@@ -194,6 +194,28 @@ function Lecture({ page }: { page: PageTrimestre }) {
           </tbody>
         </table>
       </div>
+      {page.indicateurs.length > 0 && (
+        <>
+          <h3 className="titre-section">{t("maj.indicateurs")}</h3>
+          <ul className="maj__indicateurs">
+            {page.indicateurs.map((ind) => (
+              <li key={ind.indicateur_id} data-testid="indicateur">
+                <strong>
+                  {ind.numero}. {ind.intitule}
+                </strong>{" "}
+                <span>{ind.valeur === null ? t("commun.non_renseigne") : `${ind.valeur}${ind.unite ? ` ${ind.unite}` : ""}`}</span>{" "}
+                <span className="muted">
+                  {t("maj.indicateur_repere", {
+                    depart: ind.depart,
+                    cible: ind.cible ?? t("commun.sans_objet"),
+                    mesure: ind.mesure ?? t("commun.sans_objet"),
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <dl className="projet__suivi">
         <Info nom={t("maj.realisations")}>
           <span className="projet__texte">{page.realisations || t("commun.non_renseigne")}</span>

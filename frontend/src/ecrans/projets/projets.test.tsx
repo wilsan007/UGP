@@ -406,3 +406,68 @@ describe("les documents d'un projet", () => {
     expect(within(champ("Type")).queryByRole("option", { name: "Convention avec un partenaire" })).not.toBeInTheDocument();
   });
 });
+
+describe("les résultats du projet", () => {
+  const INDICATEUR = {
+    id: "ind-1",
+    projet_id: PROJET.id,
+    composante_id: null,
+    numero: 1,
+    intitule: "Taux d'accès à l'eau",
+    unite: "%",
+    depart: "12.00",
+    cible: "75.00",
+    cible_le: "2026-01-01",
+    mesure: "40.00",
+    annee_mesure: 2026,
+    trimestre_mesure: 2,
+  };
+  const listes = () =>
+    listesProjets(PROJET, { "/indicateurs": () => ({ corps: { lignes: [INDICATEUR], total: 1 } }) });
+
+  it("montre le départ, la cible en vigueur et la dernière mesure validée", async () => {
+    await fiche("resultats", "gestion", PROJET, { listes: listes() });
+    const ligne = await screen.findByTestId("ligne");
+    for (const texte of ["Taux d'accès à l'eau", "12.00 %", "75.00 %", "40.00 %"]) {
+      expect(ligne).toHaveTextContent(texte);
+    }
+  });
+
+  it("ajoute un indicateur, puis révise sa cible par une ligne datée", async () => {
+    const m = await fiche("resultats", "gestion", PROJET, {
+      listes: listes(),
+      creations: {
+        "/indicateurs": () => ({ statut: 201, corps: INDICATEUR }),
+        [`/indicateurs/${INDICATEUR.id}/cibles`]: () => ({ statut: 201, corps: INDICATEUR }),
+      },
+    });
+    await screen.findByTestId("ligne");
+    await userEvent.click(bouton("Nouvel indicateur"));
+    await userEvent.type(champ("Indicateur"), "Nombre de forages");
+    await userEvent.type(champ("Départ"), "3");
+    await valider();
+    await waitFor(() => expect(ecrits(m).some((a) => a.url === "/api/indicateurs")).toBe(true));
+    expect(ecrits(m).find((a) => a.url === "/api/indicateurs")?.corps).toMatchObject({
+      projet_id: PROJET.id,
+      intitule: "Nombre de forages",
+      depart: "3",
+    });
+    await userEvent.click(bouton(/Réviser la cible/));
+    await userEvent.type(champ("Date d'effet"), "2026-06-01");
+    await userEvent.type(champ("Cible"), "80");
+    await valider();
+    await waitFor(() => expect(ecrits(m).some((a) => a.url === `/api/indicateurs/${INDICATEUR.id}/cibles`)).toBe(true));
+    expect(ecrits(m).find((a) => a.url === `/api/indicateurs/${INDICATEUR.id}/cibles`)?.corps).toMatchObject({
+      date_effet: "2026-06-01",
+      valeur: "80",
+    });
+  });
+
+  it("un lecteur lit les résultats sans pouvoir les modifier", async () => {
+    await fiche("resultats", "lecteur", PROJET, { listes: listes() });
+    await screen.findByTestId("ligne");
+    absent("Nouvel indicateur");
+    absent(/Réviser la cible/);
+  });
+});
+

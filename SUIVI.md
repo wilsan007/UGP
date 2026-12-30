@@ -8,6 +8,24 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Déploiement Render raté** (30/12) : service `srv-dcqafbrrjlhs73fnijfg`, déploiement `dep-dcqakfg473hc73af0r8g`
+- [x] Render connecté, journaux lus. Cause : **aucune variable d'environnement** sur le service (`SECRET_KEY` manque au démarrage)
+- [x] Huit variables non secrètes posées sur Render (30/12, sur accord, sans déployer)
+- [ ] `SECRET_KEY` et `DATABASE_URL` à saisir par le responsable
+- [x] `0016` jouée sur Supabase (30/12, sur accord) : données inchangées (9 projets, 146 documents, 72 décaissements,
+  2 283 lignes d'audit) ; sauvegarde d'avant (schéma `ugp`, restauration non essayée) :
+  `~/Sauvegardes/ugp/supabase-2026-12-30-avant-0016.dump`
+- [ ] Redéployer et vérifier `/api/sante`
+- À régler ensuite : pas de disque (pièces jointes perdues à chaque déploiement), 512 Mo trop peu pour ClamAV
+
+**Tableau de bord : onglets sans rechargement, case « reste » retirée, liste des KPI** (30/12, demande du responsable du projet)
+- [x] Onglets : la page ne se rechargeait pas, elle remontait en haut ; corrigé (`resetScroll: false`, aussi sur
+  les onglets des fiches et de l'administration), avec un test
+- [x] Case « Reste à recevoir » retirée du tableau de bord et de `/api/tableau-de-bord` (la fiche d'un don la garde) ; plan §10.2
+- [x] Vu à l'écran (base jetable, sombre, 375, 768, 1280 px) ; 475 tests serveur, 564 tests d'interface, types, lint, construction. **Non commité**
+- [x] KPI proposés : [KPI_TABLEAU_DE_BORD.md](KPI_TABLEAU_DE_BORD.md)
+- [ ] Attend l'accord du responsable avant de coder des KPI
+
 **Lot 17, reste : les indicateurs de résultats** (30/12, sur accord ; migration `0016`, tables `indicateur` et
 `mesure`) : le départ est figé, la cible se révise par une ligne datée (jamais sur place), le mesuré s'entre avec la
 mise à jour trimestrielle — et seule une mise à jour **validée** compte.
@@ -17,9 +35,11 @@ mise à jour trimestrielle — et seule une mise à jour **validée** compte.
   datée) ; la page d'un trimestre et la mise à jour portent `indicateurs` (départ, cible, mesure validée, valeur)
 - [x] Interface : onglet « Résultats » de la fiche projet (liste, « Nouvel indicateur », « Réviser la cible ») ;
   saisie des valeurs dans le formulaire trimestriel
-- [x] Tests serveur (4) ; 475 tests serveur, 562 tests d'interface, types, lint, construction ; CI verte (30/12)
-- [ ] Afficher les indicateurs dans la lecture d'une mise à jour (écran en lecture seule)
-- [ ] Tests d'interface de l'onglet Résultats et de la saisie trimestrielle
+- [x] Tests serveur (4) ; 475 tests serveur, 572 tests d'interface, types, lint, construction ; CI verte (30/12)
+- [x] Afficher les indicateurs dans la lecture d'une mise à jour (écran en lecture seule) : la valeur du trimestre,
+      avec le repère départ / cible / dernière mesure validée
+- [x] Tests d'interface : onglet Résultats (liste, ajout, révision de cible, lecteur en lecture seule) et mise à jour
+      trimestrielle (saisie partie avec elle, valeur refusée si ce n'est pas un nombre, lecture)
 - [x] `0016` jouée sur `ugp-db` (30/12) : données inchangées (8 projets, 86 documents, 1 827 lignes d'audit),
   `migrate --check` juste ; sauvegarde d'avant :
   `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0016.dump`. Vérifié par requêtes : `/api/indicateurs` et
@@ -174,15 +194,24 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 09:29.
+Dernier changement relevé le 30/12/2026 à 10:09.
 
 - Branche : `main`
-- Dernier commit : `44d062c` du 30/12 09:28, Lot 17 : les indicateurs de résultats (départ, cible datée, mesure validée)
-- Fichiers non commités : 1
+- Dernier commit : `ba3de48` du 30/12 09:51, Déploiement : nginx transmet l'hôte demandé (Render) et freshclam ne notifie plus clamd
+- Fichiers non commités : 23
 - Dernière migration : `0016_indicateurs.py`
-- Fichiers de tests : 36 serveur, 42 interface
+- Fichiers de tests : 37 serveur, 42 interface
 
-Rien en attente : tout est commité.
+Derniers fichiers touchés (là où le travail en était) :
+
+- 30/12 10:07 `frontend/src/ecrans/projets/projets.test.tsx`
+- 30/12 10:07 `backend/tests/test_vigilance.py`
+- 30/12 10:07 `frontend/src/i18n/fr.json`
+- 30/12 10:07 `backend/ugp/vigilance.py`
+- 30/12 10:06 `frontend/src/ecrans/projets/misesAJour.test.tsx`
+- 30/12 10:05 `frontend/src/ecrans/tableau/tableau.test.tsx`
+- 30/12 10:05 `frontend/src/test/tableau.ts`
+- 30/12 10:05 `frontend/src/ecrans/tableau/donnees.ts`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

@@ -38,6 +38,48 @@ const taper = async (etiquette: string, texte: string) => {
 };
 const accord = async () => userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Envoyer pour validation" }));
 
+describe("les indicateurs de résultats", () => {
+  const INDICATEUR = VIERGE.indicateurs[0]!;
+  const page = (valeur: string | null): PageTrimestre => ({
+    ...VIERGE,
+    indicateurs: [{ ...INDICATEUR, valeur }],
+  });
+
+  it("se mesurent dans le formulaire du trimestre et partent avec lui", async () => {
+    const modifications: FauxServeur["modifications"] = {};
+    const m = await ouvrir(page(null), "focal", {
+      creations: {
+        "/rapports": (corps) => {
+          modifications[`/rapports/${String(corps.id)}`] = () => ({ corps: CALCULEE });
+          return { statut: 201, corps: CALCULEE };
+        },
+      },
+      modifications,
+    });
+    expect(screen.getByText("Départ 12.00 · cible 75.00 · dernière mesure validée 40.00")).toBeInTheDocument();
+    await taper("1. Taux d'accès à l'eau (%)", "55");
+    await userEvent.dblClick(bouton("Enregistrer le brouillon"));
+    await screen.findByText("Brouillon enregistré.");
+    expect(ecrits(m)[0]?.corps).toMatchObject({ indicateurs: [{ indicateur_id: "i1", valeur: "55" }] });
+  });
+
+  it("refuse une valeur qui n'est pas un nombre", async () => {
+    const m = await ouvrir(page(null), "focal");
+    await taper("1. Taux d'accès à l'eau (%)", "beaucoup");
+    await userEvent.dblClick(bouton("Enregistrer le brouillon"));
+    expect(await screen.findByText("Un nombre, avec deux décimales au plus.")).toBeInTheDocument();
+    expect(ecrits(m)).toEqual([]);
+  });
+
+  it("la lecture d'une mise à jour envoyée montre la mesure de chaque indicateur", async () => {
+    await ouvrir({ ...SOUMISE, indicateurs: [{ ...INDICATEUR, valeur: "55.00" }] }, "focal");
+    const ligne = await screen.findByTestId("indicateur");
+    expect(ligne).toHaveTextContent("Taux d'accès à l'eau");
+    expect(ligne).toHaveTextContent("55.00 %");
+    expect(ligne).toHaveTextContent("Départ 12.00 · cible 75.00 · dernière mesure validée 40.00");
+  });
+});
+
 describe("les trimestres à remplir", () => {
   it("vont du début du projet au trimestre en cours, sans dépasser sa fin", () => {
     expect(trimestresCommences("2025-11-15", "2027-12-31", "2026-04-01")).toEqual([
