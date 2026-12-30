@@ -105,6 +105,22 @@ describe("la liste des projets", () => {
   });
 });
 
+describe("le tableau dynamique de l'écran Projets", () => {
+  it("offre les colonnes au choix et le regroupement par ministère ou étape", async () => {
+    const m = await ouvrir("/projets");
+    await screen.findByTestId("ligne");
+    // Les colonnes : un menu à cocher, mémorisé par liste.
+    await userEvent.click(screen.getByText("Colonnes", { selector: "summary" }));
+    expect(screen.getByRole("checkbox", { name: "Intitulé" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Intitulé" }));
+    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Intitulé" })).not.toBeInTheDocument());
+    // Le regroupement : par ministère (ou par étape), chaque groupe dépliable.
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Regrouper par" }), "Ministère ou entité");
+    await waitFor(() => expect(m.rendu.container.querySelectorAll(".liste__groupe")).toHaveLength(1));
+    expect(net(m.rendu.container.querySelector(".liste__groupe-resume")!.textContent)).toBe("Ministère de l'Eau 1 ligne");
+  });
+});
+
 describe("la frise", () => {
   it("s'ouvre par l'onglet, garde la recherche, et dit en texte ce que le dessin montre", async () => {
     const m = await ouvrir("/projets?q=eau");
