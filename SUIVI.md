@@ -19,7 +19,11 @@ poids, dont l'avancement découle. Migration `0015`, table `tache_action`.
 - [x] Interface : colonnes « Avancement » et « Actions » du tableau (circuit + cases à cocher), section Actions de
   la fiche (ajouter, cocher, retirer)
 - [x] Tests (4 serveur, 5 interface), plan amendé (§7.2 ter)
-- [ ] `0015` à jouer sur `ugp-db` : sauvegarde d'abord
+- [x] `0015` jouée sur `ugp-db` (30/12) : données inchangées (8 projets, 86 documents, 70 décaissements, 1 827 lignes
+  d'audit), `migrate --check` juste ; sauvegarde d'avant :
+  `~/Sauvegardes/ugp/ugp-db-2026-12-30-avant-0015.dump`. Vérifié par requêtes : `/api/taches` et `/api/taches/bilan`
+  en 200. Les 468 tests serveur et 562 tests d'interface passent
+- [ ] Vu à l'écran : cocher une action dans le tableau, en ajouter une sur la fiche d'une tâche
 
 **Tâches tirées du PTBA, agencées comme dans Compta** (30/12, demande du responsable du projet) : la gestion des
 tâches reprend les activités du plan annuel d'un projet — une tâche par activité, dans l'ordre du PTBA — et les
@@ -153,19 +157,15 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 02:35.
+Dernier changement relevé le 30/12/2026 à 03:08.
 
 - Branche : `main`
-- Dernier commit : `ea1ae3b` du 30/12 02:16, Tâches : le plan d'un projet tiré du PTBA, groupé par année comme dans Compta
-- Fichiers non commités : 4
-- Dernière migration : `0014_avis_ptba.py`
+- Dernier commit : `aa37ad7` du 30/12 03:04, Tâches : la tâche et ses actions — circuit, actions libres à cocher, avancement (migration 0015) ; suivi et plan à jour
+- Fichiers non commités : 1
+- Dernière migration : `0015_tache_actions.py`
 - Fichiers de tests : 35 serveur, 42 interface
 
-Derniers fichiers touchés (là où le travail en était) :
-
-- 30/12 02:35 `frontend/src/app/parcours.test.tsx`
-- 30/12 02:35 `frontend/src/shared/api/erreurs.test.ts`
-- 30/12 02:34 `frontend/src/i18n/fr.json`
+Rien en attente : tout est commité.
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
