@@ -18,6 +18,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nginx clamav ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
+    && sed -i '/^NotifyClamd/d' /etc/clamav/freshclam.conf \
     && (freshclam --quiet || true)
 
 WORKDIR /app/backend
