@@ -10,9 +10,11 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from ugp.models import CircuitEtape, Devise, Entite, Organisation, Utilisateur
+from ugp.models import CircuitEtape, Devise, Entite, Organisation, SeuilPassation, Utilisateur
 
 DEVISES = [("DJF", "Franc de Djibouti", 0), ("USD", "Dollar des États-Unis", 2), ("EUR", "Euro", 2)]
+# Le seuil des marchés (plan, §7.7) : une donnée datée, pas une constante du code. Posé à l'amorçage.
+SEUIL_PASSATION = ("2000-01-01", "5000000")
 CIRCUIT = [
     (1, "Responsable du ministère", "entite", "responsable_entite"),
     (2, "Contrôle de la centrale", "centrale", "gestionnaire"),
@@ -48,6 +50,8 @@ class Command(BaseCommand):
                                 role="administrateur")
             admin.set_password(mdp)
             admin.save(force_insert=True)
+            SeuilPassation.objects.create(org_id=org.id, date_effet=SEUIL_PASSATION[0], montant=SEUIL_PASSATION[1],
+                                           par=admin.id)
         self.stdout.write(self.style.SUCCESS("Organisation créée."))
         self.stdout.write(f"Administrateur : {courriel}")
         self.stdout.write(f"Mot de passe provisoire (affiché une seule fois) : {mdp}")

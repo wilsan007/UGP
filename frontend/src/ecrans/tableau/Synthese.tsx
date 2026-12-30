@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,15 +16,18 @@ import { Pastille } from "../../shared/ui/Pastille";
 import { usePourcent } from "../projets/Etats";
 import type { LigneProjet, Part, Tableau } from "./donnees";
 import { DossiersEnCours } from "./DossiersEnCours";
+import { ANNEES_PAR_DEFAUT } from "./periode";
 import { AVenir, Bilan, Clos, DocumentsDuProjet, estFerme, Sommes, useMontant } from "./TroisTemps";
+import { Vigilance } from "./Vigilance";
 import "../../shared/liste/liste.css";
+import "../../shared/ui/ui.css";
 
-const CHIFFRES = ["accorde", "recu", "depense", "reste_a_recevoir"] as const;
+const CHIFFRES = ["accorde", "recu", "engage", "depense"] as const;
 const ICONES: Record<(typeof CHIFFRES)[number], IconName> = {
   accorde: "dons",
   recu: "check",
+  engage: "clock",
   depense: "decaissements",
-  reste_a_recevoir: "clock",
 };
 const FEUX = { vert: "succes", orange: "attention", rouge: "alerte" } as const;
 const PROJETS_VISIBLES = 10;
@@ -88,7 +91,11 @@ function Anneau({ part, legende }: { part: number; legende: string }) {
 }
 
 /** L'ensemble, puis les trois temps. L'écran en montre un à la fois ; la page d'impression, les trois à la suite. */
-export function Synthese({ tableau, entier = false }: { tableau: Tableau; entier?: boolean }) {
+export function Synthese({ tableau, entier = false, periode }: {
+  tableau: Tableau;
+  entier?: boolean;
+  periode?: ChoixPeriode;
+}) {
   const { t } = useTranslation();
   const [temps, choisir] = useVue(TEMPS, "en_cours");
   const contenu = {
@@ -110,7 +117,9 @@ export function Synthese({ tableau, entier = false }: { tableau: Tableau; entier
   };
   return (
     <>
+      {periode && <Periode tableau={tableau} {...periode} />}
       <Argent tableau={tableau} />
+      <Vigilance tableau={tableau} />
       {entier ? (
         TEMPS.map((code) => (
           <section key={code} className="detail__zone" aria-labelledby={`tableau-${code}`}>
@@ -134,6 +143,38 @@ export function Synthese({ tableau, entier = false }: { tableau: Tableau; entier
   );
 }
 
+type ChoixPeriode = { depuis: number | null; choisir: (depuis: number | null) => void };
+
+/** Jusqu'où remontent les montants : de l'année en cours à la plus ancienne enregistrée, ou tout. */
+function Periode({ tableau, depuis, choisir }: { tableau: Tableau } & ChoixPeriode) {
+  const { t } = useTranslation();
+  const id = useId();
+  const annee = new Date().getFullYear();
+  const plusAncienne = Math.min(tableau.periode.premiere_annee ?? annee, depuis ?? annee, annee - ANNEES_PAR_DEFAUT + 1);
+  const annees = Array.from({ length: annee - plusAncienne + 1 }, (_, i) => annee - i);
+  return (
+    <div className="tableau__periode">
+      <label className="champ__etiquette" htmlFor={id}>
+        {t("tableau.periode")}
+      </label>
+      <select
+        id={id}
+        className="champ__saisie"
+        value={depuis ?? "tout"}
+        onChange={(e) => choisir(e.target.value === "tout" ? null : Number(e.target.value))}
+      >
+        {annees.map((debut) => (
+          <option key={debut} value={debut}>
+            {t("tableau.periode_depuis", { annee: debut, count: annee - debut + 1 })}
+          </option>
+        ))}
+        <option value="tout">{t("tableau.periode_tout")}</option>
+      </select>
+      {depuis !== null && <p className="muted">{t("tableau.periode_aide")}</p>}
+    </div>
+  );
+}
+
 /** Quatre chiffres, devise par devise, puis le total converti : il n'existe que si tous les taux existent. */
 function Argent({ tableau }: { tableau: Tableau }) {
   const { t, i18n } = useTranslation();
@@ -143,7 +184,8 @@ function Argent({ tableau }: { tableau: Tableau }) {
   // L'anneau se rapporte au montant accordé : le total converti s'il existe, sinon l'unique devise.
   const base = total ?? (chiffres.length === 1 ? chiffres[0]! : null);
   const part = (cle: (typeof CHIFFRES)[number]) => {
-    if (!base || cle === "accorde") return null;
+    // Sur une période, un paiement peut porter sur un don plus ancien : le rapporter à l'accordé n'aurait pas de sens.
+    if (!base || cle === "accorde" || tableau.periode.depuis !== null) return null;
     const valeur = Number(partDe(base[cle], base.accorde));
     return Number.isFinite(valeur) ? Math.round(valeur) : null;
   };

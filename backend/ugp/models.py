@@ -588,6 +588,124 @@ class IndicateurVue(models.Model):
         db_table = "v_indicateur"
 
 
+class SeuilPassation(models.Model):
+    """Le seuil des marchés, daté : à partir de lui, la commission vise le dossier (plan, §7.7, lot 18a)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    date_effet = models.DateField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    par = models.UUIDField(null=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "seuil_passation"
+
+
+class Consultation(models.Model):
+    """Un achat : une activité du PTBA, un montant estimé, une procédure qui découle du seuil."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    cle_activite = models.UUIDField()
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    montant_estime = models.DecimalField(max_digits=20, decimal_places=2)
+    devise = models.CharField(max_length=3)
+    date_tdr = models.DateField()
+    procedure = models.TextField()
+    publie_le = models.DateField(null=True)
+    date_limite = models.DateField(null=True)
+    poids_technique = models.SmallIntegerField(null=True)
+    poids_financier = models.SmallIntegerField(null=True)
+    statut = models.TextField()
+    cree_par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "consultation"
+
+
+class ConsultationVue(models.Model):
+    """`v_consultation` : la consultation avec son montant converti et le compte de ses offres."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    cle_activite = models.UUIDField()
+    numero = models.SmallIntegerField()
+    intitule = models.TextField()
+    montant_estime = models.DecimalField(max_digits=20, decimal_places=2)
+    devise = models.CharField(max_length=3)
+    date_tdr = models.DateField()
+    procedure = models.TextField()
+    publie_le = models.DateField(null=True)
+    date_limite = models.DateField(null=True)
+    poids_technique = models.SmallIntegerField(null=True)
+    poids_financier = models.SmallIntegerField(null=True)
+    statut = models.TextField()
+    montant_reference = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    offres = models.IntegerField()
+    offres_evaluees = models.IntegerField()
+
+    class Meta:
+        managed = False
+        db_table = "v_consultation"
+
+
+class Offre(models.Model):
+    """Une offre reçue : son montant, sa note technique, et si elle est retenue (la moins chère a 100 en financier)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    consultation_id = models.UUIDField()
+    soumissionnaire = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    devise = models.CharField(max_length=3)
+    recue_le = models.DateField()
+    hors_delai = models.BooleanField(default=False)
+    note_technique = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    retenue = models.BooleanField(default=False)
+    motif = models.TextField(default="")
+    par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "offre"
+
+
+class OffreVue(models.Model):
+    """`v_offre` : l'offre avec sa note financière (au prorata de la moins chère) et sa note totale pondérée."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    projet_id = models.UUIDField()
+    consultation_id = models.UUIDField()
+    soumissionnaire = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    devise = models.CharField(max_length=3)
+    recue_le = models.DateField()
+    hors_delai = models.BooleanField()
+    note_technique = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    note_financiere = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    note_totale = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    retenue = models.BooleanField()
+    motif = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "v_offre"
+
+
 class Rapport(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     org_id = models.UUIDField()

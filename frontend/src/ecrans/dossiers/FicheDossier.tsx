@@ -64,7 +64,7 @@ function Fiche({ dossier }: { dossier: Dossier }) {
   ];
   const choisirOnglet = (vue: string) => {
     saisie.oublier();
-    void naviguer({ to: ".", search: { vue } as never, replace: true });
+    void naviguer({ to: ".", search: { vue } as never, replace: true, resetScroll: false });
   };
   return (
     <>

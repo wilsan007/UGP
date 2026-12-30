@@ -6,6 +6,7 @@ from io import BytesIO
 
 from openpyxl import load_workbook
 
+from .test_lot2 import admin  # noqa: F401 — le compte administrateur du jeu de test
 from .test_lot4 import ORG_A, corps_don, en_proprietaire
 
 DONATEUR = "00000000-0000-0000-0000-0000000000d0"
@@ -31,8 +32,8 @@ def test_les_totaux_du_tableau_de_bord_egalent_la_somme_des_listes(connecter):
         de_la_devise = [don for don in dons if don["devise"] == chiffre["devise"]]
         assert Decimal(chiffre["accorde"]) == sum(Decimal(don["montant"]) for don in de_la_devise)
         assert Decimal(chiffre["recu"]) == sum(Decimal(don["recu"]) for don in de_la_devise)
+        assert Decimal(chiffre["engage"]) == sum(Decimal(don["engage"]) for don in de_la_devise)
         assert Decimal(chiffre["depense"]) == sum(Decimal(don["paye"]) for don in de_la_devise)
-        assert Decimal(chiffre["reste_a_recevoir"]) == Decimal(chiffre["accorde"]) - Decimal(chiffre["recu"])
     assert len(tableau["projets"]) == gestion.get("/api/projets").data["total"]
 
 
@@ -106,3 +107,12 @@ def test_les_autres_exports_repondent(connecter):
         assert r.status_code == 200
         assert load_workbook(BytesIO(r.content)).active.title == feuille
     assert gestion.get("/api/exports/inconnu.xlsx").status_code == 404
+
+
+def test_l_administrateur_voit_tout_ce_qui_attend_sans_pouvoir_agir(admin, connecter):  # noqa: F811
+    admin = connecter("admin").get("/api/tableau-de-bord").data["a_faire"]
+    for nom in ("gestion", "decideur", "resp.sante"):
+        autre = connecter(nom).get("/api/tableau-de-bord").data["a_faire"]
+        for groupe, lignes in autre.items():
+            vues = {str(ligne.get("id", ligne.get("projet_id"))) for ligne in admin[groupe]}
+            assert {str(ligne.get("id", ligne.get("projet_id"))) for ligne in lignes} <= vues, (nom, groupe)

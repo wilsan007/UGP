@@ -25,12 +25,16 @@ LECTURE = """SELECT
      FROM v_document GROUP BY 1) x)::text"""
 
 
-def lire():
-    """(domaines, besoins, nombre de pièces lisibles par rattachement), sous la RLS du lecteur."""
+def lire(en_plus=()):
+    """(domaines, besoins, nombre de pièces lisibles par rattachement), sous la RLS du lecteur.
+
+    `en_plus` : d'autres sous-requêtes rendant du JSON en texte, lues dans le même aller-retour ; leurs listes
+    suivent les trois premières valeurs.
+    """
     with connection.cursor() as c:
-        c.execute(LECTURE)
-        domaines, besoins, pieces = (json.loads(valeur) if valeur else None for valeur in c.fetchone())
-    return domaines or [], besoins or [], Counter(pieces or {})
+        c.execute(",\n".join((LECTURE, *en_plus)))
+        domaines, besoins, pieces, *reste = (json.loads(valeur) if valeur else None for valeur in c.fetchone())
+    return domaines or [], besoins or [], Counter(pieces or {}), *(valeur or [] for valeur in reste)
 
 
 def _texte(montant):

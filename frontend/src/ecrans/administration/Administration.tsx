@@ -25,7 +25,7 @@ export function Administration() {
   const [vue] = useVue(VUES, "comptes");
   const naviguer = useNavigate();
   // La recherche et la page d'une liste ne suivent pas d'un onglet à l'autre.
-  const choisir = (choisie: (typeof VUES)[number]) => void naviguer({ to: "/administration", search: { vue: choisie }, replace: true });
+  const choisir = (choisie: (typeof VUES)[number]) => void naviguer({ to: "/administration", search: { vue: choisie }, replace: true, resetScroll: false });
   return (
     <>
       <PageEntete titre={t("ecran.administration")} />

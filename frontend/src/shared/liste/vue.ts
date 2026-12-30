@@ -16,6 +16,8 @@ export function useVue<T extends string>(valeurs: readonly T[], defaut: T | ""):
     void naviguer({
       search: ((precedent: Record<string, unknown>) => ({ ...precedent, vue: choisie || undefined })) as never,
       replace: true,
+      // Changer d'onglet n'est pas changer de page : sans cela, le routeur remonte tout en haut.
+      resetScroll: false,
     });
   return [courante, choisir];
 }

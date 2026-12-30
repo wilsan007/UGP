@@ -125,12 +125,17 @@ const validerVue = (brut: Record<string, unknown>): RechercheListe & { vue?: str
   ...validerRecherche(brut),
   vue: typeof brut.vue === "string" ? brut.vue : undefined,
 });
+// `depuis` : l'année de départ des montants, ou « tout ».
+const validerTableau = (brut: Record<string, unknown>): RechercheListe & { vue?: string | undefined; depuis?: number | "tout" | undefined } => ({
+  ...validerVue(brut),
+  depuis: brut.depuis === "tout" ? "tout" : Number.isInteger(Number(brut.depuis)) && brut.depuis ? Number(brut.depuis) : undefined,
+});
 const besoins = createRoute({ getParentRoute: () => protege, path: "/besoins", beforeLoad: garde("/besoins"), component: Besoins });
 const tauxDeChange = createRoute({ getParentRoute: () => protege, path: "/besoins/taux", validateSearch: validerRecherche, beforeLoad: garde("/besoins"), component: EcranTaux });
 const ficheDomaine = createRoute({ getParentRoute: () => protege, path: "/besoins/$id", beforeLoad: garde("/besoins"), component: FicheDomaine });
 const administration = createRoute({ getParentRoute: () => protege, path: "/administration", validateSearch: validerVue, beforeLoad: garde("/administration"), component: Administration });
 const notifications = createRoute({ getParentRoute: () => protege, path: "/notifications", component: Notifications });
-const tableau = createRoute({ getParentRoute: () => protege, path: "/tableau-de-bord", validateSearch: validerVue, component: TableauDeBord });
+const tableau = createRoute({ getParentRoute: () => protege, path: "/tableau-de-bord", validateSearch: validerTableau, component: TableauDeBord });
 const synthese = createRoute({ getParentRoute: () => protege, path: "/tableau-de-bord/rapport", component: RapportDeSynthese });
 const dons = createRoute({ getParentRoute: () => protege, path: "/dons", validateSearch: validerRecherche, component: Dons });
 const dossiers = createRoute({ getParentRoute: () => protege, path: "/dons/dossiers", validateSearch: validerRecherche, component: Dossiers });

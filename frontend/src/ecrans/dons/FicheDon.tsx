@@ -69,7 +69,7 @@ function Fiche({ don }: { don: Don }) {
   const choisirOnglet = (vue: string) => {
     definirRefus(null); // « Joignez la convention » n'a plus lieu d'être une fois qu'on y va
     saisie.oublier();
-    void naviguer({ to: ".", search: { vue } as never, replace: true });
+    void naviguer({ to: ".", search: { vue } as never, replace: true, resetScroll: false });
   };
 
   function demander(geste: Geste) {

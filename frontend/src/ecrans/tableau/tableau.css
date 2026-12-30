@@ -492,3 +492,55 @@
   inline-size: fit-content;
   font-size: var(--t-sm);
 }
+
+/* ---------- Points de vigilance : le bord signale ce qui demande une action, le texte le dit aussi ---------- */
+.tableau__vigilance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--s3);
+}
+.tableau__point {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+  margin: 0;
+  border-inline-start: 4px solid var(--line-strong);
+}
+.tableau__point > * {
+  margin: 0;
+}
+.tableau__point--attention {
+  border-inline-start-color: var(--warn-line);
+}
+.tableau__point--alerte {
+  border-inline-start-color: var(--crit-line);
+}
+.tableau__point-valeur {
+  font-size: var(--t-xl);
+  font-weight: 700;
+}
+.tableau__point ul {
+  padding: 0;
+  list-style: none;
+}
+.tableau__point li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+  align-items: baseline;
+}
+
+/* La période des montants. */
+.tableau__periode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.tableau__periode select {
+  width: auto;
+}
+.tableau__periode p {
+  flex-basis: 100%;
+  margin: 0;
+}

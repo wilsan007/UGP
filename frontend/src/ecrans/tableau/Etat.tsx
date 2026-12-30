@@ -11,9 +11,13 @@ import { useTableau } from "./donnees";
 import "../../shared/gabarits/detail.css";
 
 /** L'attente et l'erreur, communes au tableau de bord et au rapport. */
-export function ChargerTableau({ titre, children }: { titre: string; children: (tableau: Tableau) => ReactNode }) {
+export function ChargerTableau({ titre, depuis, children }: {
+  titre: string;
+  depuis?: number | null;
+  children: (tableau: Tableau) => ReactNode;
+}) {
   const { t } = useTranslation();
-  const { data, error, refetch } = useTableau();
+  const { data, error, refetch } = useTableau(depuis);
   if (data) return children(data);
   return (
     <>

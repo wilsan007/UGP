@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django.db import connection
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .. import trois_temps
@@ -28,6 +29,7 @@ from ..models import (
     TauxChange,
 )
 from ..signataires import demandes_sans_accord, demandes_signables
+from ..vigilance import LECTURES, vigilance
 from .decaissements import SAISIE_ENTITE
 from .dossiers import ETAPES
 from .ptba import avis_attendus
@@ -71,29 +73,66 @@ def _converti(valeurs, reference, taux):
     return total
 
 
-def _chiffres(dons):
-    par_devise = {}
+CHAMPS = ("accorde", "recu", "engage", "depense")
+
+# Les mouvements d'une période, par don ; lus avec le reste, sous la RLS du lecteur (`trois_temps.lire`).
+PREMIERE_ANNEE = """(SELECT jsonb_build_array(extract(year FROM LEAST(
+     (SELECT min(COALESCE(date_signature, date_debut)) FROM don WHERE statut NOT IN ('brouillon','annule')),
+     (SELECT min(date_recue) FROM versement), (SELECT min(paye_le) FROM decaissement WHERE statut='paye')))))::text"""
+
+
+def _lectures_periode(debut):
+    jour = f"DATE '{debut.isoformat()}'"  # une date construite ici, jamais un texte reçu
+    return (
+        f"""(SELECT jsonb_object_agg(don_id, total) FROM (SELECT don_id, sum(montant_recu)::text AS total
+             FROM versement WHERE date_recue >= {jour} GROUP BY don_id) x)::text""",  # noqa: S608 — `jour` est une date construite ici
+        f"""(SELECT jsonb_object_agg(don_id, total) FROM (SELECT don_id, sum(montant)::text AS total
+             FROM decaissement WHERE statut='paye' AND paye_le >= {jour} GROUP BY don_id) x)::text""")  # noqa: S608 — `jour` est une date construite ici
+
+
+def _depuis(request, jour):
+    """L'année de départ demandée (`?depuis=2022`) ; `None` : tout l'historique."""
+    brut = request.query_params.get("depuis")
+    if brut is None:
+        return None
+    if not (brut.isdecimal() and 1900 <= int(brut) <= jour.year):
+        raise ValidationError({"depuis": "Une année, au plus celle d'aujourd'hui."})
+    return int(brut)
+
+
+def _mouvements(dons, debut, recus, payes):
+    """Pour chaque don, ce qui compte dans les cases. Sur une période : l'accordé des dons signés depuis, les
+    versements reçus et les paiements faits depuis, même sur un don plus ancien. « En cours de paiement » est
+    l'état du jour : il n'a pas d'historique."""
+    recus, payes = dict(recus), dict(payes)  # une lecture vide arrive en liste
+    lignes = []
     for don in dons:
-        ligne = par_devise.setdefault(don.devise, {"devise": don.devise, "accorde": Decimal(0),
-                                                   "recu": Decimal(0), "depense": Decimal(0)})
-        ligne["accorde"] += don.montant
-        ligne["recu"] += don.recu
-        ligne["depense"] += don.paye
-    return [{"devise": ligne["devise"], "accorde": str(ligne["accorde"]), "recu": str(ligne["recu"]),
-             "depense": str(ligne["depense"]),
-             "reste_a_recevoir": str(ligne["accorde"] - ligne["recu"])} for ligne in par_devise.values()]
+        if debut is None:
+            accorde, recu, paye = don.montant, don.recu, don.paye
+        else:
+            accorde = don.montant if (don.date_signature or don.date_debut) >= debut else Decimal(0)
+            recu, paye = Decimal(recus.get(str(don.id), 0)), Decimal(payes.get(str(don.id), 0))
+        lignes.append({"devise": don.devise, "accorde": accorde, "recu": recu, "engage": don.engage, "depense": paye})
+    return lignes
 
 
-def _total_converti(dons, reference, taux):
+def _chiffres(lignes):
+    par_devise = {}
+    for ligne in lignes:
+        total = par_devise.setdefault(ligne["devise"], dict.fromkeys(CHAMPS, Decimal(0)))
+        for champ in CHAMPS:
+            total[champ] += ligne[champ]
+    return [{"devise": devise} | {champ: str(total[champ]) for champ in CHAMPS} for devise, total in par_devise.items()]
+
+
+def _total_converti(lignes, reference, taux):
     if reference is None:
         return None
-    accorde = _converti([(don.montant, don.devise) for don in dons], reference, taux)
-    recu = _converti([(don.recu, don.devise) for don in dons], reference, taux)
-    depense = _converti([(don.paye, don.devise) for don in dons], reference, taux)
-    if accorde is None or recu is None or depense is None:
+    total = {champ: _converti([(ligne[champ], ligne["devise"]) for ligne in lignes], reference, taux)
+             for champ in CHAMPS}
+    if None in total.values():
         return None  # un taux manque : pas de total, jamais un zéro
-    return {"devise": reference, "accorde": str(accorde), "recu": str(recu), "depense": str(depense),
-            "reste_a_recevoir": str(accorde - recu)}
+    return {"devise": reference} | {champ: str(valeur) for champ, valeur in total.items()}
 
 
 def _repartition(entrees, noms, reference, taux):
@@ -125,7 +164,7 @@ def _dossiers_par_etape(dossiers):
 def _dossiers_a_suivre(moi, dossiers, jour):
     """Au gestionnaire : ceux qui attendent la centrale, ceux que plus personne n'a fait bouger, et ceux dont la
     date limite approche ou est dépassée."""
-    if not (moi.est_centrale and moi.role == "gestionnaire"):
+    if not (moi.est_centrale and moi.role in ("gestionnaire", "administrateur")):
         return []
     limite = jour - timedelta(days=JOURS_DOSSIER_IMMOBILE)
     proche = jour + timedelta(days=JOURS_LIMITE_PROCHE)
@@ -138,17 +177,19 @@ def _dossiers_a_suivre(moi, dossiers, jour):
 
 def _a_faire(request, projets, rapports, dernieres, donnees, devises):
     """Ce qui attend CE compte : les signatures, les validations qu'il peut donner (jamais sur ce qu'il a
-    préparé, la base le refuserait), puis les saisies de son ministère."""
+    préparé, la base le refuserait), puis les saisies de son ministère. L'administrateur ne valide ni ne saisit
+    rien : il voit tout ce qui attend chacun (demande du responsable du projet, 30/12/2026)."""
     moi, role = request.user, request.user.role
     central = moi.est_centrale
     valideur = central and role in ("gestionnaire", "decideur")
     decideur = central and role == "decideur"
     saisit = role in SAISIE_ENTITE
+    tout = central and role == "administrateur"  # lecture seule : les actes restent refusés
 
     statuts = set()
-    if central and role == "gestionnaire":
+    if tout or (central and role == "gestionnaire"):
         statuts |= {"signe", "en_signature"}
-    if saisit or decideur:
+    if tout or saisit or decideur:
         statuts.add("brouillon")
     lues = Decaissement.objects.filter(statut__in=statuts).order_by("date_operation", "numero")
     demandes = list(lues) if statuts else []
@@ -156,7 +197,7 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
     sans_accord, jour = demandes_sans_accord() if "en_signature" in statuts else {}, date.today()
     attendus = sorted((d for d in demandes if sans_accord.get(d.id)), key=lambda d: sans_accord[d.id])
     derogations = []
-    if decideur:
+    if decideur or tout:
         brouillons = {d.id: d for d in demandes if d.statut == "brouillon" and d.cree_par != moi.pk}
         vues = set()
         en_attente = Derogation.objects.filter(statut="demandee", decaissement_id__in=brouillons)
@@ -168,8 +209,8 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
                 derogations.append(_demande(demande, devises))
 
     mises_a_jour, ptba_a_finir = [], []
-    if saisit:
-        miens = [p for p in projets if p.entite_id == moi.entite_id and p.statut not in ("clos", "annule")]
+    if saisit or tout:
+        miens = [p for p in projets if (tout or p.entite_id == moi.entite_id) and p.statut not in ("clos", "annule")]
         identifiants = {p.id for p in miens}
         connues = {(r.projet_id, r.annee, r.trimestre) for r in rapports}
         attendu = (donnees["annee"], donnees["trimestre"])
@@ -185,25 +226,27 @@ def _a_faire(request, projets, rapports, dernieres, donnees, devises):
                         if p.projet_id in identifiants and p.statut in ("brouillon", "rejete")]
 
     a_approuver = [p for p in dernieres.values()
-                   if decideur and p.statut == "soumis" and moi.pk not in (p.cree_par, p.soumis_par)]
+                   if p.statut == "soumis" and (tout or (decideur and moi.pk not in (p.cree_par, p.soumis_par)))]
     avis = avis_attendus([p.id for p in a_approuver])  # rien à décider tant qu'un avis est attendu
 
     return {
-        "signatures": [_a_signer_ligne(d, devises) for d in demandes_signables(moi)],
+        "signatures": [_demande(d, devises) for d in demandes if d.statut == "en_signature" and d.id not in sans_accord]
+        if tout else [_a_signer_ligne(d, devises) for d in demandes_signables(moi)],
         "paiements": [_demande(d, devises) for d in demandes if d.statut == "signe" and d.id not in sans_accord],
         "avis_a_demander": [_demande(d, devises) for d in demandes if d.id in sans_accord and not sans_accord[d.id]],
         "avis_en_attente": [_demande(d, devises) | {"jours": (jour - sans_accord[d.id]).days} for d in attendus],
         "derogations": derogations,
         "rapports_a_valider": [{"id": r.id, "projet_id": r.projet_id, "annee": r.annee, "trimestre": r.trimestre}
-                               for r in rapports if valideur and r.statut == "soumis" and r.cree_par != moi.pk],
+                               for r in rapports
+                               if r.statut == "soumis" and (tout or (valideur and r.cree_par != moi.pk))],
         "ptba_a_approuver": [{"id": p.id, "projet_id": p.projet_id, "annee": p.annee, "version": p.version}
                              for p in a_approuver
-                             if all(a == "favorable" for *_, a in avis[p.id])
+                             if tout or all(a == "favorable" for *_, a in avis[p.id])
                              or any(a == "defavorable" for *_, a in avis[p.id])],
         "mises_a_jour": mises_a_jour,
         "ptba_a_finir": ptba_a_finir,
-        "demandes_a_finir": [_demande(d, devises) for d in demandes
-                             if saisit and d.statut == "brouillon" and d.entite_id == moi.entite_id],
+        "demandes_a_finir": [_demande(d, devises) for d in demandes if d.statut == "brouillon"
+                             and (tout or (saisit and d.entite_id == moi.entite_id))],
     }
 
 
@@ -216,6 +259,8 @@ def _a_signer_ligne(d, devises):
 @permission_classes([SessionComplete])
 def tableau_de_bord(request):
     jour = date.today()
+    depuis = _depuis(request, jour)
+    debut = None if depuis is None else date(depuis, 1, 1)
     central = request.user.est_centrale
     dons = list(DonVue.objects.all())
     dossiers = list(Dossier.objects.filter(statut="en_cours").order_by("depuis", "code"))
@@ -245,7 +290,10 @@ def tableau_de_bord(request):
         parts_du_projet[part.projet_id].append(part)
     en_attente = {don.id for don in dons if don.statut in NON_ACCORDES}  # signé, pas encore en vigueur
     fermes = {projet.id for projet in projets if projet.statut in trois_temps.FERMES}
-    domaines, besoins, pieces = trois_temps.lire()
+    periode = () if debut is None else _lectures_periode(debut)
+    domaines, besoins, pieces, *lus = trois_temps.lire((*LECTURES, PREMIERE_ANNEE, *periode))
+    lus, annees, mouvements_lus = lus[:len(LECTURES)], lus[len(LECTURES)], lus[len(LECTURES) + 1:]
+    mouvements = _mouvements(accordes, debut, *(mouvements_lus or ({}, {})))
     documents_du_projet = trois_temps.documents_par_projet(pieces, parts)
 
     finances = {allocation.projet_id for allocation in donnees["allocations"]}
@@ -293,14 +341,17 @@ def tableau_de_bord(request):
         "date_taux": date_taux,
         "perimetre": "Tous les ministères" if central else noms["entite"].get(str(request.user.entite_id)),
         "devise_reference": reference,
-        "chiffres": _chiffres(accordes),
-        "total_converti": _total_converti(accordes, reference, taux),
+        "periode": {"depuis": depuis, "premiere_annee": int(annees[0]) if annees and annees[0] else None},
+        "chiffres": _chiffres(mouvements),
+        "total_converti": _total_converti(mouvements, reference, taux),
         # D'où vient le total converti : les taux employés, et les devises qui n'en ont pas.
         "taux": [{"devise": devise, "taux": format(valeur.normalize(), "f"), "date_taux": dates_taux[devise]}
                  for devise, valeur in sorted(taux.items()) if devise != reference],
         "devises_sans_taux": sorted({don.devise for don in accordes
                                      if don.devise != reference and don.devise not in taux}),
         "projets": lignes_projets,
+        "vigilance": vigilance(jour, lus=lus, dons=dons, dossiers=dossiers, projets=projets,
+                               lignes_projets=lignes_projets, converti=converti),
         "a_venir": trois_temps.a_venir(domaines, besoins, dossiers, noms, pieces, converti),
         "en_cours": trois_temps.en_cours([p for p in parts if p.projet_id not in fermes and p.don_id not in en_attente],
                                          dons, reference, converti),

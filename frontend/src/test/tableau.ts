@@ -17,6 +17,7 @@ const RIEN: Tableau["a_faire"] = {
 };
 
 export const VIDE: Tableau = {
+  periode: { depuis: null, premiere_annee: null },
   date: "2026-12-29",
   date_taux: null,
   perimetre: "Tous les ministères",
@@ -26,6 +27,14 @@ export const VIDE: Tableau = {
   taux: [],
   devises_sans_taux: [],
   projets: [],
+  vigilance: {
+    projets: { rouge: 0, orange: 0, lignes: [] },
+    versements: { nombre: 0, montant: "0", lignes: [] },
+    echeances: { nombre: 0, montant: "0", lignes: [] },
+    dossiers: { nombre: 0, lignes: [] },
+    paiements: { delai_median: null, payes: 0, en_attente: 0, lignes: [] },
+    resultats: { total: 0, atteints: 0, sans_mesure: 0, lignes: [] },
+  },
   a_venir: { domaines: [], ministeres: [], besoins: [], requetes: [] },
   en_cours: { chiffres: [], total_converti: null },
   clos: { chiffres: [], total_converti: null },
@@ -38,8 +47,16 @@ export const VIDE: Tableau = {
 export const TABLEAU: Tableau = {
   ...VIDE,
   date_taux: "2026-01-01",
-  chiffres: [{ devise: "USD", accorde: "1000.00", recu: "600.00", depense: "250.00", reste_a_recevoir: "400.00" }],
-  total_converti: { devise: "DJF", accorde: "177721.00", recu: "106632.60", depense: "44430.25", reste_a_recevoir: "71088.40" },
+  vigilance: {
+    projets: { rouge: 1, orange: 0, lignes: [{ id: PROJET.id, code: "P-1", mot: "Critique" }] },
+    versements: { nombre: 1, montant: "35544.20", lignes: [{ don_id: "don-1", code: "DON-1", jours: 12, montant: "200.00", devise: "USD" }] },
+    echeances: { nombre: 1, montant: null, lignes: [{ don_id: "don-2", code: "DON-2", jours: -3, montant: "400.00", devise: "USD" }] },
+    dossiers: { nombre: 1, lignes: [{ id: "dos-1", code: "FIN-1", jours: 45, jours_limite: null }] },
+    paiements: { delai_median: 9, payes: 4, en_attente: 1, lignes: [{ id: "dec-1", numero: "D-2026-00001", jours: 1 }] },
+    resultats: { total: 3, atteints: 1, sans_mesure: 1, lignes: [{ id: "ind-1", projet_id: PROJET.id, code: "P-1", intitule: "Forages en service" }] },
+  },
+  chiffres: [{ devise: "USD", accorde: "1000.00", recu: "600.00", engage: "100.00", depense: "250.00" }],
+  total_converti: { devise: "DJF", accorde: "177721.00", recu: "106632.60", engage: "17772.10", depense: "44430.25" },
   taux: [{ devise: "USD", taux: "177.721", date_taux: "2026-01-01" }],
   projets: [
     {

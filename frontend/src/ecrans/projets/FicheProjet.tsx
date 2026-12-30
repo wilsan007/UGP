@@ -76,7 +76,7 @@ function Fiche({ projet }: { projet: Projet }) {
   const choisirOnglet = (vue: string) => {
     definirRefus(null);
     saisie.oublier();
-    void naviguer({ to: ".", search: { vue } as never, replace: true });
+    void naviguer({ to: ".", search: { vue } as never, replace: true, resetScroll: false });
   };
   const ouvrir = (quoi: "modifier" | "ministere" | Geste) => {
     definirRefus(null);

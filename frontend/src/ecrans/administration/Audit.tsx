@@ -18,7 +18,7 @@ const TABLES = [
   "utilisateur", "entite", "circuit_etape", "don", "don_avenant", "versement", "don_obligation", "donateur", "projet", "projet_don", "jalon",
   "ptba", "ptba_activite", "rapport", "rapport_activite", "decaissement", "decaissement_etape", "signature", "derogation", "document",
   "domaine", "besoin", "taux_change", "dossier", "dossier_evenement", "composante", "indicateur", "mesure", "tache", "tache_evenement", "tache_action",
-  "avis_bailleur", "projet_membre", "compte_projet", "ptba_avis",
+  "avis_bailleur", "projet_membre", "compte_projet", "ptba_avis", "seuil_passation", "consultation", "offre",
   "document_convention", "document_bailleur", "document_partenariat", "document_ptba", "document_tdr", "document_dao",
   "document_decaissement", "document_projet",
 ];

@@ -61,7 +61,7 @@ describe("la liste des dons", () => {
       Montant: "1000,00USD",
       Reçu: "600,00USD",
       Réparti: "700,00USD",
-      Dépensé: "50,50USD",
+      "Décaissé": "50,50USD",
       Fin: "31/12/2027",
       État: "Actif",
     });
@@ -101,7 +101,7 @@ describe("la liste des dons", () => {
   it("dit à un ministère que les chiffres ne sont que sa part, et ne lui offre aucune saisie", async () => {
     await ouvrir("/dons", "focal");
     expect(await screen.findByRole("columnheader", { name: "Réparti (votre part)" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Dépensé (votre part)" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Décaissé (votre part)" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Réparti" })).not.toBeInTheDocument();
     absent("Nouveau don");
   });
@@ -230,7 +230,7 @@ describe("la fiche d'un don : chiffres clés", () => {
   it("à un ministère, montre « Votre part », jamais un « disponible » qui serait faux", async () => {
     await fiche("", "focal");
     expect(screen.getByRole("heading", { name: "Votre part" })).toBeInTheDocument();
-    expect(chiffre("Engagé")).toBe("150,00USD");
+    expect(chiffre("En cours de paiement")).toBe("150,00USD");
     for (const nom of ["Disponible", "Non réparti"]) expect(screen.queryByText(nom)).not.toBeInTheDocument();
     expect(screen.getByText(/Seuls vos projets sont listés/)).toBeInTheDocument();
   });

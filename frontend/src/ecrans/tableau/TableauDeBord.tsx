@@ -7,16 +7,18 @@ import { PageEntete } from "../../shared/ui/PageEntete";
 import { AFaire } from "./AFaire";
 import { useTableau } from "./donnees";
 import { ChargerTableau } from "./Etat";
+import { usePeriode } from "./periode";
 import { Synthese } from "./Synthese";
 import "./tableau.css";
 
 /** L'accueil : ce qui attend la personne, puis les chiffres de son périmètre (plan, §10.2). */
 export function TableauDeBord() {
   const { t, i18n } = useTranslation();
-  const { refetch, dataUpdatedAt } = useTableau();
+  const [depuis, choisirDepuis] = usePeriode();
+  const { refetch, dataUpdatedAt } = useTableau(depuis);
   const heure = new Date(dataUpdatedAt).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" });
   return (
-    <ChargerTableau titre={t("ecran.tableau")}>
+    <ChargerTableau titre={t("ecran.tableau")} depuis={depuis}>
       {(tableau) => (
         <>
           <div className="tableau__hero">
@@ -42,7 +44,7 @@ export function TableauDeBord() {
               </Link>
             </section>
           ) : (
-            <Synthese tableau={tableau} />
+            <Synthese tableau={tableau} periode={{ depuis, choisir: choisirDepuis }} />
           )}
         </>
       )}

@@ -19,6 +19,7 @@ MODELES = ["Devise", "Organisation", "Entite", "Utilisateur", "Domaine", "Besoin
            "Signature", "Derogation", "Document", "Notification", "JournalAudit", "Dossier",
            "DossierEvenement", "Tache", "TacheEvenement", "TacheAction", "ProjetMembre", "CompteProjet", "PtbaAvis",
            "Composante", "ComposanteVue", "AvisBailleur", "Indicateur", "Mesure", "IndicateurVue",
+           "SeuilPassation", "Consultation", "ConsultationVue", "Offre", "OffreVue",
            "UtilisateurVue", "DocumentVue", "ProjetDonVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue"]
 
 

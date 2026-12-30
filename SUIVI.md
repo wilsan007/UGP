@@ -8,6 +8,20 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Lot 18, 18a : la consultation (appel d'offres et offres reçues)** (30/12, sur accord ; migration `0017`, tables
+`seuil_passation`, `consultation`, `offre`) : de l'activité approuvée au choix du mieux-disant.
+- [x] Base : seuil daté (posé à l'amorçage : 5 000 000), la **procédure découle du seuil** — montant converti au taux
+  de la date du TDR, taux absent : refus ; offre refusée avant la date limite ; offre en retard « hors délai » et non
+  évaluée ; note financière au prorata de la moins chère ; note totale pondérée ; mieux-disant = meilleure note, un
+  autre choix se motive ; un seul choix par consultation ; poids figés dès qu'une offre est enregistrée
+- [x] API : `/api/consultations` (liste par projet, création), `/api/consultations/<id>` (détail et offres, dates et
+  poids), `/api/consultations/<id>/offres`, `/api/offres/<id>` (note, choix)
+- [x] Tests serveur (4) ; audit et catalogue des messages complétés
+- [ ] Écran de la consultation : onglet du projet, appels d'offres, offres, choix
+- [ ] 18b, contrat : titulaires, contrat, avenants, garanties, livrables, tranches, budget réservé
+- [ ] 18c, paiement : décaissement né d'une tranche, facture en double refusée, prévisions par mois
+- [ ] `0017` à jouer sur `ugp-db` : sauvegarde d'abord
+
 **Déploiement Render raté** (30/12) : service `srv-dcqafbrrjlhs73fnijfg`, déploiement `dep-dcqakfg473hc73af0r8g`
 - [x] Render connecté, journaux lus. Cause : **aucune variable d'environnement** sur le service (`SECRET_KEY` manque au démarrage)
 - [x] Huit variables non secrètes posées sur Render (30/12, sur accord, sans déployer)
@@ -24,7 +38,19 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 - [x] Case « Reste à recevoir » retirée du tableau de bord et de `/api/tableau-de-bord` (la fiche d'un don la garde) ; plan §10.2
 - [x] Vu à l'écran (base jetable, sombre, 375, 768, 1280 px) ; 475 tests serveur, 564 tests d'interface, types, lint, construction. **Non commité**
 - [x] KPI proposés : [KPI_TABLEAU_DE_BORD.md](KPI_TABLEAU_DE_BORD.md)
-- [ ] Attend l'accord du responsable avant de coder des KPI
+- [x] KPI choisis et affichés (30/12, sur demande) : case « Engagé » et six points de vigilance ; libellés des cases : « En cours de paiement », « Décaissé », « du montant accordé » (les deux premiers aussi sur la fiche d'un don, la liste des dons et l'onglet Financements d'un projet)
+  (`backend/ugp/vigilance.py`, `frontend/src/ecrans/tableau/Vigilance.tsx`) ; aucune migration ; le tableau de bord
+  reste sous 15 requêtes ; 480 tests serveur, 572 tests d'interface, types, lint, construction ; vu sur base jetable
+  (1280 px sombre, 375 px sombre et clair). **Non commité**
+- [ ] La démonstration n'a aucun indicateur de résultat ni délai de paiement mesurable : ces deux points y sont vides
+
+**Période des cases du tableau de bord** (30/12, demande du responsable du projet) : 5 ans par défaut, année de départ
+ajustable jusqu'à tout l'historique ; on compte les mouvements de la période (choix du responsable)
+- [x] API `?depuis=AAAA` sur `/api/tableau-de-bord` (sans paramètre : tout l'historique, comme le rapport imprimé)
+- [x] Sélecteur « Période des montants » à l'écran, tests ; l'anneau ne reste que sur « Tout l'historique »
+- [x] 573 tests d'interface, types, lint, construction ; vu sur base jetable (sombre, écran étroit). **Non commité**
+- [ ] Tests serveur : 481 sur 482 sur une copie sans le travail « passation » d'une autre session ; à rejouer
+  dans le dossier quand il est fini (là, tout échoue à la mise en place)
 
 **Lot 17, reste : les indicateurs de résultats** (30/12, sur accord ; migration `0016`, tables `indicateur` et
 `mesure`) : le départ est figé, la cible se révise par une ligne datée (jamais sur place), le mesuré s'entre avec la
@@ -171,11 +197,14 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
   de projet bordées selon le feu avec barres de progression, puces aux couleurs des écrans. Vu à
   375 px et 1280 px, clair et sombre (compte point focal, base jetable). `axe` non rejoué.
 
-### Code à usage unique désactivé en local (29/12, à la demande du responsable du projet)
+### Code à usage unique désactivé, en local (29/12) et sur Render (30/12)
 
-- [ ] **À remettre quand il sera demandé** : retirer `DOUBLE_FACTEUR=0` de la configuration `ugp-api`
-  dans `.claude/launch.json` (non commité), puis relancer le serveur. Le défaut du code, Fly et
-  `backend/.env` n'ont pas été touchés.
+Demandé par le responsable du projet : **ne pas le remettre avant sa demande**, y compris lors d'une mise en production.
+
+- [ ] **À remettre seulement sur sa demande** :
+  - Render (service `UGP`, https://ugp.onrender.com) : ôter la variable `DOUBLE_FACTEUR=0`, puis redéployer ;
+  - local : retirer `DOUBLE_FACTEUR=0` des configurations de `.claude/launch.json` (non commité), relancer le serveur.
+  - Le défaut du code, Fly et `backend/.env` n'ont pas été touchés.
 
 - [x] **Lot 14 bis, suivi des tâches** (29/12, branche `lot-14b-suivi-taches`, copie `.claude/worktrees/suivi-taches`) :
   repris de Compta, une tâche n'est faite qu'avec son document déposé ; migration `0009_suivi_taches.py`, API `/taches`
@@ -194,24 +223,24 @@ La **vague 2** est faite : import Excel/CSV, puis filtres de colonne. Les graphi
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 10:09.
+Dernier changement relevé le 30/12/2026 à 17:09.
 
 - Branche : `main`
-- Dernier commit : `ba3de48` du 30/12 09:51, Déploiement : nginx transmet l'hôte demandé (Render) et freshclam ne notifie plus clamd
-- Fichiers non commités : 23
-- Dernière migration : `0016_indicateurs.py`
-- Fichiers de tests : 37 serveur, 42 interface
+- Dernier commit : `a261139` du 30/12 10:09, Lot 17 : indicateurs dans la lecture d une mise a jour, et tests d interface
+- Fichiers non commités : 38
+- Dernière migration : `0017_passation.py`
+- Fichiers de tests : 39 serveur, 42 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 10:07 `frontend/src/ecrans/projets/projets.test.tsx`
-- 30/12 10:07 `backend/tests/test_vigilance.py`
-- 30/12 10:07 `frontend/src/i18n/fr.json`
-- 30/12 10:07 `backend/ugp/vigilance.py`
-- 30/12 10:06 `frontend/src/ecrans/projets/misesAJour.test.tsx`
-- 30/12 10:05 `frontend/src/ecrans/tableau/tableau.test.tsx`
-- 30/12 10:05 `frontend/src/test/tableau.ts`
-- 30/12 10:05 `frontend/src/ecrans/tableau/donnees.ts`
+- 30/12 16:57 `backend/ugp/vues/tableau.py`
+- 30/12 16:55 `backend/tests/test_lot10.py`
+- 30/12 16:51 `frontend/src/ecrans/tableau/AFaire.tsx`
+- 30/12 16:51 `frontend/src/i18n/fr.json`
+- 30/12 10:31 `PLAN_IMPLEMENTATION.md`
+- 30/12 10:28 `backend/tests/test_periode.py`
+- 30/12 10:24 `backend/tests/test_passation.py`
+- 30/12 10:23 `backend/ugp/migrations/sql/18_passation.sql`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { violations } from "../../test/accessibilite";
@@ -58,7 +58,7 @@ describe("les chiffres", () => {
     const m = await ouvrir();
     const zone = screen.getByRole("region", { name: "Montants" });
     expect(net(zone.textContent)).toContain("Accordé1 000,00USDAu total 177 721,00DJF");
-    expect(net(zone.textContent)).toContain("Reste à recevoir400,00USD");
+    expect(within(zone).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Accordé", "Reçu", "En cours de paiement", "Décaissé"]);
     expect(net(screen.getByTestId("projet").textContent)).toContain("CritiqueJalon « Livraison » en retard de 900 jours.900,00USD250,00USD7,2 %35,0 %1 sur 4 Activités terminées");
     expect(screen.getByText("Banque fictive").closest("li")?.querySelector<HTMLElement>(".tableau__jauge > span")?.style.inlineSize).toBe("100%");
     expect(screen.getByText("Fonds fictif").closest("li")?.querySelector<HTMLElement>(".tableau__jauge > span")?.style.inlineSize).toBe("25%");
@@ -66,6 +66,31 @@ describe("les chiffres", () => {
     expect(net(screen.getByTestId("execution").textContent)).toContain("10,0 %");
     expect(screen.getByRole("heading", { name: "PTBA non approuvés (1)" })).toBeInTheDocument();
     expect(await violations(m.rendu.container)).toEqual([]);
+  });
+
+  it("compte cinq ans par défaut, et laisse remonter plus loin ou tout prendre", async () => {
+    const annee = new Date().getFullYear();
+    const demandes: (string | null)[] = [];
+    await monter("/tableau-de-bord", {
+      comptes: [unCompte("amina")],
+      connecteComme: "amina",
+      listes: {
+        "/tableau-de-bord": (recherche) => {
+          demandes.push(recherche.get("depuis"));
+          const depuis = recherche.get("depuis");
+          return { corps: { ...TABLEAU, periode: { depuis: depuis ? Number(depuis) : null, premiere_annee: annee - 8 } } };
+        },
+      },
+    });
+    const choix = await screen.findByRole("combobox", { name: "Période des montants" });
+    expect(choix).toHaveValue(String(annee - 4));
+    expect(demandes).toEqual([String(annee - 4)]);
+    expect(within(choix).getAllByRole("option")).toHaveLength(10); // neuf années, puis tout
+    const montants = screen.getByRole("region", { name: "Montants" });
+    expect(within(montants).queryByText("du montant accordé")).not.toBeInTheDocument();
+    await userEvent.selectOptions(choix, "tout");
+    await waitFor(() => expect(demandes.at(-1)).toBeNull());
+    expect((await within(montants).findAllByText("du montant accordé")).length).toBeGreaterThan(0);
   });
 
   it("un taux manquant se dit : aucun total, jamais un zéro", async () => {
@@ -84,6 +109,31 @@ describe("les chiffres", () => {
     const zone = screen.getByRole("region", { name: "Montants" });
     await userEvent.click(within(zone).getByText("Taux de change appliqués"));
     expect(within(zone).getByText("1 USD = 177.721 DJF (taux du 01/01/2026)")).toBeInTheDocument();
+  });
+});
+
+describe("les points de vigilance", () => {
+  it("donne six points, chacun avec le chemin pour agir", async () => {
+    const m = await ouvrir();
+    const zone = screen.getByRole("region", { name: "Points de vigilance" });
+    expect(within(zone).getAllByTestId("point")).toHaveLength(6);
+    expect(within(zone).getByRole("link", { name: "DON-1" })).toHaveAttribute("href", "/dons/don-1?vue=versements");
+    expect(within(zone).getByRole("link", { name: "FIN-1" })).toHaveAttribute("href", "/dons/dossiers/dos-1");
+    expect(within(zone).getByRole("link", { name: "D-2026-00001" })).toHaveAttribute("href", "/decaissements/dec-1");
+    expect(within(zone).getByRole("link", { name: "P-1 — Forages en service" })).toHaveAttribute("href", `/projets/${PROJET.id}?vue=resultats`);
+    expect(net(zone.textContent)).toContain("12 jours de retard");
+    expect(net(zone.textContent)).toContain("finie depuis 3 jours");
+    expect(net(zone.textContent)).toContain("Taux de change manquant"); // jamais un zéro à la place d'un total inconnu
+    expect(net(zone.textContent)).toContain("33,3 %");
+    expect(await violations(m.rendu.container)).toEqual([]);
+  });
+
+  it("le dit quand il n'y a rien à signaler, sans inventer de taux", async () => {
+    await ouvrir({ ...TABLEAU, vigilance: VIDE.vigilance });
+    const zone = screen.getByRole("region", { name: "Points de vigilance" });
+    expect(within(zone).getAllByText("Rien à signaler")).toHaveLength(4);
+    expect(within(zone).getByText("Aucun indicateur de résultat saisi")).toBeInTheDocument();
+    expect(within(zone).queryByRole("link")).not.toBeInTheDocument();
   });
 });
 
@@ -124,6 +174,20 @@ describe("les trois temps", () => {
     expect(net(screen.getByTestId("bilan").textContent)).toContain("Réalloué50,00USDTaux de change manquant");
     expect(screen.queryByTestId("projet")).not.toBeInTheDocument();
     expect(await violations(m.rendu.container)).toEqual([]);
+  });
+
+  it("changer de temps garde la page là où elle est : ni retour en haut ni nouvelle demande", async () => {
+    const m = await ouvrir(COMPLET);
+    const demandes = () => m.serveur.appels.filter((a) => a.url.includes("/tableau-de-bord")).length;
+    const avant = demandes();
+    const remonter = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    for (const nom of ["À venir", "Clos", "En cours"]) {
+      await userEvent.click(screen.getByRole("tab", { name: nom }));
+      await waitFor(() => expect(screen.getByRole("tab", { name: nom })).toHaveAttribute("aria-selected", "true"));
+    }
+    expect(remonter).not.toHaveBeenCalled();
+    expect(demandes()).toBe(avant);
+    remonter.mockRestore();
   });
 
   it("le rapport imprimé montre les trois à la suite", async () => {

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { appeler } from "../../shared/api/client";
 import type { Chez, EtapeDossier } from "../dossiers/donnees";
@@ -9,8 +9,9 @@ export interface Chiffres {
   devise: string;
   accorde: string;
   recu: string;
+  /** En cours de signature ou signé, pas encore payé. */
+  engage: string;
   depense: string;
-  reste_a_recevoir: string;
 }
 
 /** L'argent d'un projet, dans une devise. `mobilise` compte aussi ce qu'il a rendu depuis. */
@@ -113,6 +114,23 @@ export interface TauxApplique {
   date_taux: string;
 }
 
+/** Les trois cas les plus pressants d'un point de vigilance, et leur nombre total. */
+export interface Vigilances {
+  projets: { rouge: number; orange: number; lignes: { id: string; code: string; mot: string }[] };
+  versements: ArgentSignale;
+  echeances: ArgentSignale;
+  dossiers: { nombre: number; lignes: { id: string; code: string; jours: number; jours_limite: number | null }[] };
+  paiements: { delai_median: number | null; payes: number; en_attente: number; lignes: { id: string; numero: string; jours: number }[] };
+  resultats: { total: number; atteints: number; sans_mesure: number; lignes: { id: string; projet_id: string; code: string; intitule: string }[] };
+}
+
+export interface ArgentSignale {
+  nombre: number;
+  /** En devise de référence ; vide quand un taux manque. */
+  montant: string | null;
+  lignes: { don_id: string; code: string; jours: number; montant: string; devise: string }[];
+}
+
 export interface Tableau {
   date: string;
   date_taux: string | null;
@@ -125,6 +143,8 @@ export interface Tableau {
   /** Les devises sans taux : tant qu'il en manque une, il n'y a pas de total converti. */
   devises_sans_taux: string[];
   projets: LigneProjet[];
+  periode: { depuis: number | null; premiere_annee: number | null };
+  vigilance: Vigilances;
   a_venir: AVenir;
   en_cours: { chiffres: EnCours[]; total_converti: EnCours | null };
   clos: { chiffres: MontantsProjet[]; total_converti: MontantsProjet | null };
@@ -152,8 +172,11 @@ export interface Tableau {
 }
 
 /** La clé commence par « liste » : toute écriture réussie ailleurs périme ces chiffres. */
-export const useTableau = () =>
+/** `depuis` : l'année de départ des cases « Accordé », « Reçu » et « Décaissé » ; `null` : tout l'historique. */
+export const useTableau = (depuis: number | null = null) =>
   useQuery({
-    queryKey: ["liste", "/tableau-de-bord"],
-    queryFn: ({ signal }) => appeler<Tableau>("/tableau-de-bord", { signal }),
+    queryKey: ["liste", "/tableau-de-bord", depuis],
+    queryFn: ({ signal }) => appeler<Tableau>(`/tableau-de-bord${depuis === null ? "" : `?depuis=${depuis}`}`, { signal }),
+    // Changer de période garde l'écran en place pendant la lecture.
+    placeholderData: keepPreviousData,
   });

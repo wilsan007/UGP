@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { afficherDate } from "../../shared/dates";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Montant } from "../../shared/ui/Montant";
+import { aRole } from "../../shared/session/droits";
+import { useMoi } from "../../shared/session/moi";
 import { useDevises } from "../dons/donnees";
 import type { Demande, Plan, Saisie, Tableau } from "./donnees";
 
@@ -17,6 +19,7 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
   const { t, i18n } = useTranslation();
   const { decimales } = useDevises();
   const a = tableau.a_faire;
+  const vueDEnsemble = aRole(useMoi().data, "administrateur");
   const projets = new Map(tableau.projets.map((p) => [p.id, p]));
   const nomDuProjet = (id: string) => {
     const p = projets.get(id);
@@ -101,6 +104,7 @@ export function AFaire({ tableau }: { tableau: Tableau }) {
           </span>
         )}
       </div>
+      {vueDEnsemble && <p className="muted">{t("tableau.vue_d_ensemble")}</p>}
       {groupes.length === 0 ? (
         <p className="muted">{t("tableau.rien_a_faire")}</p>
       ) : (

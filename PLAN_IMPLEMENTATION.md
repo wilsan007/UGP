@@ -658,7 +658,8 @@ Un nouveau code dans `03_regles.sql` sans texte dans `messages.py` fait échouer
 ### 10.2 Contenu
 
 **Tableau de bord**
-- Quatre chiffres : accordé, reçu, dépensé, reste à recevoir. Par devise, avec un total converti si les taux existent.
+- Quatre chiffres : « Accordé », « Reçu », « En cours de paiement » (l'engagé) et « Décaissé » (le payé) ; chaque anneau donne la part « du montant accordé ». Ces cases suivent une période au choix, cinq ans par défaut (`?depuis=`) : accordé = dons signés depuis, reçu et décaissé = mouvements faits depuis, en cours de paiement = à ce jour ; l'anneau ne paraît que sur tout l'historique. Par devise, avec un total converti si les taux existent. Le reste à recevoir (accordé − reçu) n'a plus de case sur le tableau de bord (30/12/2026) ; la fiche d'un don le garde.
+- **Points de vigilance** (30/12/2026, [KPI](KPI_TABLEAU_DE_BORD.md)), chacun avec ses trois cas les plus pressants et leur lien : projets critiques et à surveiller ; versements prévus, passés, non reçus ; argent non payé des conventions finies ou finissant dans les 365 jours ; dossiers sans mouvement depuis 30 jours ou à 60 jours de leur date limite ; délai médian de l'envoi au paiement sur douze mois (un paiement daté avant son envoi ne compte pas) et demandes en attente ; cibles de résultats atteintes et indicateurs sans mesure validée.
 - Trois onglets, à la suite dans le rapport imprimé (lot 14 ter) :
   - **À venir** : par domaine, besoin, mobilisé et reste à mobiliser ; par ministère, besoins, requêtes de dons et de prêts (jamais additionnés) ; la liste des requêtes et des besoins.
   - **En cours** : mobilisé, reçu, décaissé ; projets avec nom, ministère, étape, feu et raisons, mobilisé, décaissé, % dépensé, % avancement.
