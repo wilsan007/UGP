@@ -8,6 +8,18 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Mise en ligne du 01/01/2027** (demande du responsable du projet : « commiter et pousser et deployer ») : faite.
+- [x] Commit `f5c0259` sur `main`, poussé ; 559 tests serveur, 588 tests d'interface, types, lint, construction, gitleaks
+- [x] Sauvegarde de Supabase (schéma `ugp`) : `~/Sauvegardes/ugp/supabase-2027-01-01-avant-0018-0024.dump`, restaurée sur une base
+  jetable (retirer les lignes `pg_attver`, propres à Supabase) ; migrations répétées sur cette copie avant l'original
+- [x] `0018` à `0024` jouées sur Supabase : comptes de lignes inchangés (9 projets, 146 documents, 72 décaissements,
+  2 286 lignes d'audit), chaîne d'audit intacte
+- [x] Render (`ugp.onrender.com`, encore dans l'Ohio) : déploiement `dep-dcrt9v8jo6nc73bmmcrg` en service ; `/api/sante` répond
+- [ ] **Changer les mots de passe de `backend/.env.supabase`** : ils se sont affichés en clair dans une session de Claude le 01/01 ;
+  puis mettre à jour `DATABASE_URL` sur Render
+- [ ] Vérifier à l'écran en ligne (connexion, tableau de bord, un projet)
+- Les lignes « sur accord » ou « Non commité » plus bas sur `0018` à `0024` sont dépassées
+
 **Historique par objet et journal des connexions** (01/01/2027, demande du responsable du projet) : « qui a fait
 quoi et quand » pour chaque projet et chaque tâche, et journal de qui s'est connecté, quand, d'où, combien de
 temps, et ce qu'il a fait. La base écrit déjà tout (`journal_audit`, chaîné) ; on l'expose sans le dupliquer.
@@ -372,24 +384,15 @@ Demandé par le responsable du projet : **ne pas le remettre avant sa demande**,
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 01/01/2027 à 18:54.
+Dernier changement relevé le 01/01/2027 à 19:38.
 
 - Branche : `main`
-- Dernier commit : `4789fae` du 30/12 23:18, Démonstration : le ministère de l'Eau devient le ministère de l'Environnement
-- Fichiers non commités : 126
+- Dernier commit : `f5c0259` du 01/01 19:26, Multi-tenant et tenant PIP 2025, vitesse, codes, financements, historique et connexions (migrations 0018 à 0024)
+- Fichiers non commités : 1
 - Dernière migration : `0024_historique_connexions.py`
 - Fichiers de tests : 44 serveur, 44 interface
 
-Derniers fichiers touchés (là où le travail en était) :
-
-- 01/01 18:54 `frontend/src/ecrans/dossiers/dossiers.test.tsx`
-- 01/01 18:54 `frontend/src/ecrans/dossiers/TableauDossiers.tsx`
-- 01/01 18:54 `frontend/src/ecrans/dossiers/tableau/PanneauRedimensionnable.tsx`
-- 01/01 18:52 `frontend/src/ecrans/dossiers/Dossiers.tsx`
-- 01/01 18:51 `frontend/src/i18n/fr.json`
-- 01/01 18:51 `frontend/src/ecrans/dossiers/tableau/tableau.css`
-- 01/01 18:50 `frontend/src/ecrans/dossiers/tableau/ColonnesAction.tsx`
-- 01/01 18:49 `frontend/src/ecrans/dossiers/tableau/ColonnesDossier.tsx`
+Rien en attente : tout est commité.
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
