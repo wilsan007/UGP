@@ -16,6 +16,7 @@ import type { Dossier } from "./donnees";
 import { CHEZ, ETAPES, NATURES, STATUTS } from "./donnees";
 import { EtatDuDossier } from "./EtatDuDossier";
 import { SaisieDossier } from "./SaisieDossier";
+import { TableauDossiers } from "./TableauDossiers";
 import { VuesFinancement } from "./VuesFinancement";
 import "../../shared/gabarits/detail.css";
 
@@ -111,6 +112,8 @@ export function Dossiers() {
           chercher={t("don.chercher")}
           filtres={filtres}
           vide={ecrit ? t("dossier.vide_gestion") : t("dossier.vide")}
+          // Le tableau dynamique repris de Compta : colonnes du dossier à gauche, une colonne par action à droite.
+          rendu={(lignes) => <TableauDossiers lignes={lignes} ecrit={ecrit} onNouveau={() => saisie.ouvrir(true)} />}
         />
       </section>
     </>

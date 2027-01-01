@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from .. import fichiers
 from ..acces import SessionComplete, roles
-from ..contexte import verrou_differe, verrouiller_ecriture
+from ..contexte import journaliser_lecture, verrou_differe, verrouiller_ecriture
 from ..dates import date_passee
 from ..erreurs import reponse as erreur
 from ..liste import lister
@@ -37,10 +37,10 @@ from ..models import (
 GESTION = roles("gestionnaire", centrale=True)
 TYPES = ["convention", "avenant", "preuve", "facture", "pv_reception", "ptba", "rapport", "autre",
          "requete", "evaluation", "approbation", "texte_officiel", "avis_juridique", "entree_vigueur",
-         "correspondance", "convention_partenaire", "tdr", "dao", "non_objection"]
+         "correspondance", "convention_partenaire", "tdr", "dao", "non_objection", "portefeuille"]
 DE_PROJET = {"convention_partenaire", "tdr", "dao"}  # sans projet, ils ne disent rien
 # Une table par famille, avec ses droits (migration 0011). La base range chaque pièce d'après son type.
-FAMILLES = ["convention", "bailleur", "partenariat", "ptba", "tdr", "dao", "decaissement", "projet"]
+FAMILLES = ["convention", "bailleur", "partenariat", "ptba", "tdr", "dao", "decaissement", "projet", "portefeuille"]
 SAISIE = ("gestionnaire", "responsable_entite", "point_focal")
 
 
@@ -101,6 +101,10 @@ class AvisSaisie(serializers.Serializer):
 
 def _rattachement(request, don_id, projet_id, decaissement_id, dossier_id, ptba=None):
     """(organisation, entité) de la pièce si ce compte peut la déposer, sinon le refus."""
+    if not (don_id or dossier_id or projet_id):  # portefeuille : la pièce de l'organisation entière
+        if not (request.user.role == "gestionnaire" and request.user.est_centrale):
+            return None, erreur(403, "ROLE_NON_AUTORISE")
+        return (request.user.org_id, None), None
     if don_id or dossier_id:  # requête, convention, avenant, etc. : pièces de l'administration centrale
         vue = get_object_or_404(DonVue, pk=don_id) if don_id else get_object_or_404(Dossier, pk=dossier_id)
         if not (request.user.role == "gestionnaire" and request.user.est_centrale):
@@ -169,7 +173,10 @@ def _deposer(request):
         saisie = ReponseSaisie(data=donnees)
         saisie.is_valid(raise_exception=True)
         reponse = saisie.validated_data
-    if [bool(don_id), bool(projet_id), bool(dossier_id)].count(True) != 1:
+    rattachements = [bool(don_id), bool(projet_id), bool(dossier_id)].count(True)
+    if type_document == "portefeuille" and (rattachements or tache or ptba or avis):
+        raise serializers.ValidationError({"type": ["Un portefeuille se joint à l'organisation, à rien d'autre."]})
+    if rattachements != (0 if type_document == "portefeuille" else 1):
         raise serializers.ValidationError({"projet_id": ["Joignez le document à un dossier, un don ou un projet."]})
     if type_document in DE_PROJET and not projet_id:
         raise serializers.ValidationError({"type": ["Ce type de document se joint à un projet."]})
@@ -244,4 +251,5 @@ def document(request, id):
         return erreur(404, "INTROUVABLE")
     flux = FileResponse(chemin.open("rb"), as_attachment=True, filename=doc.nom, content_type=doc.mime)
     flux["X-Content-Type-Options"] = "nosniff"
+    journaliser_lecture("document", doc.id, {"intitule": doc.nom})  # qui a lu quelle pièce
     return flux

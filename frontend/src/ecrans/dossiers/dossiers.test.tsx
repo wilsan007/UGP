@@ -30,7 +30,7 @@ describe("la liste des dossiers", () => {
     await ouvrir("/dons/dossiers");
     const ligne = await screen.findByTestId("ligne");
     const cellules = within(ligne).getAllByRole("cell").map((c) => c.textContent!.replace(/\s/g, " "));
-    expect(cellules).toEqual(["FIN-1 — Vaccination", "Fonds fictif", "Don", expect.stringContaining("900,00"), "Négociation", "Bailleur", "12 jours", "Sans objet"]);
+    expect(cellules).toEqual(["FIN-1 — Vaccination", "Don", expect.stringContaining("900,00"), "Négociation", "Bailleur", "12 jours", "Sans objet", "Sans objet"]);
     expect(within(ligne).getByRole("link")).toHaveAttribute("href", `/dons/dossiers/${DOSSIER.id}`);
     expect(screen.getByRole("link", { name: "Financements" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Dossiers de financement" })).toHaveAttribute("aria-current", "page");

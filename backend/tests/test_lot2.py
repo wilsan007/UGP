@@ -109,6 +109,18 @@ def test_la_limite_compte_aussi_les_connexions_reussies():
     assert [c.post("/api/connexion", corps, format="json").status_code for _ in range(9)] == [204] * 8 + [429]
 
 
+def test_la_page_de_connexion_reste_joignable_apres_huit_visites():
+    """Le jeton CSRF (GET /api/connexion) n'est pas une tentative : la limite par compte ne le compte pas.
+
+    Sans cela, la clé vide serait partagée par tous les comptes et huit visites de la page bloqueraient la
+    connexion de toute l'application pendant une heure.
+    """
+    c = Client()
+    assert [c.get("/api/connexion").status_code for _ in range(12)] == [204] * 12
+    assert c.post("/api/connexion", {"mot_de_passe": "x"}, format="json").status_code == 401  # envoi sans courriel
+    assert c.get("/api/connexion").status_code == 204
+
+
 def test_le_journal_ne_contient_ni_mot_de_passe_ni_courriel(caplog, connecter):
     with caplog.at_level(logging.INFO, logger="ugp.securite"):
         Client().post("/api/connexion", {"courriel": "gestion@test.dj", "mot_de_passe": "faux"}, format="json")

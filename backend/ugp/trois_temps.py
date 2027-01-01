@@ -22,7 +22,8 @@ LECTURE = """SELECT
      'annee_debut', annee_debut, 'annee_fin', annee_fin, 'montant', montant::text)
      ORDER BY besoin.montant DESC, intitule) FROM besoin WHERE actif)::text,
   (SELECT jsonb_object_agg(cle, nombre) FROM (SELECT COALESCE(projet_id, don_id, dossier_id) AS cle, count(*) AS nombre
-     FROM v_document GROUP BY 1) x)::text"""
+     -- une pièce du portefeuille n'est rattachée à rien
+     FROM v_document GROUP BY 1) x WHERE cle IS NOT NULL)::text"""
 
 
 def lire(en_plus=()):

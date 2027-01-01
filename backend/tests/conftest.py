@@ -16,14 +16,18 @@ MDP = "un-mot-de-passe-de-test"
 DONNEES = Path(__file__).parent / "donnees.sql"
 
 
+def fermer_contexte():
+    with connection.cursor() as c:
+        c.execute("SELECT set_config(k, '', true) FROM unnest(ARRAY['app.org_id','app.user_id',"
+                  "'app.entite_id','app.role','app.portee','app.ip']) k")
+
+
 class Client(APIClient):
     """En production le contexte meurt avec la transaction. Ici le test entier est UNE transaction : on
     efface donc le contexte avant chaque requête, sinon celui de la requête précédente resterait posé."""
 
     def request(self, **kwargs):
-        with connection.cursor() as c:
-            c.execute("SELECT set_config(k, '', true) FROM unnest(ARRAY['app.org_id','app.user_id',"
-                      "'app.entite_id','app.role','app.portee','app.ip']) k")
+        fermer_contexte()
         return super().request(**kwargs)
 
 
@@ -63,6 +67,7 @@ def connecter():
     """connecter("gestion") → client dont la session est complète, double facteur compris."""
 
     def _(nom):
+        fermer_contexte()  # sinon les comptes d'une autre organisation sont invisibles
         u = Utilisateur.objects.get(courriel=f"{nom}@test.dj")
         client = Client()
         corps = {"courriel": u.courriel, "mot_de_passe": MDP}

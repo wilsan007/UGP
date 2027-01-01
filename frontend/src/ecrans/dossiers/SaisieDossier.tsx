@@ -15,7 +15,7 @@ export function SaisieDossier({ dossier, onEnregistre, onFermer }: { dossier?: D
   const { t, i18n } = useTranslation();
   const { devises } = useDevises();
   const champs: ChampSaisie[] = [
-    { nom: "code", etiquette: t("dossier.code"), genre: "texte", obligatoire: true, maximum: 30, aide: t("dossier.code_aide") },
+    { nom: "code", etiquette: t("dossier.code"), genre: "texte", maximum: 30, aide: t("dossier.code_aide") },
     { nom: "intitule", etiquette: t("dossier.intitule"), genre: "texte", obligatoire: true, maximum: 300 },
     ...(dossier
       ? []

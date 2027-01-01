@@ -90,6 +90,22 @@ def _lectures_periode(debut):
              FROM decaissement WHERE statut='paye' AND paye_le >= {jour} GROUP BY don_id) x)::text""")  # noqa: S608 — `jour` est une date construite ici
 
 
+def _lecture_portefeuille(debut):
+    """Les dons du dernier PIP déposé, tant que l'organisation n'a aucun don enregistré : jamais comptés deux fois."""
+    annee = 0 if debut is None else debut.year
+    # le cumul saisi n'a pas d'année : il ne vaut que sur tout l'historique
+    depense = "COALESCE(k.decaisse_cumule, f.depense, 0)" if debut is None else "COALESCE(f.depense, 0)"
+    return f"""(SELECT jsonb_agg(jsonb_build_object('donateur', c.donateur_id, 'domaine', c.domaine_id,
+         'accorde', c.montant::text, 'annee', f.annee, 'depense', ({depense})::text))
+     FROM portefeuille_convention c LEFT JOIN portefeuille_complement k ON k.id=c.id LEFT JOIN LATERAL (
+       SELECT min(annee) AS annee, sum(montant) FILTER (WHERE annee >= {annee}) AS depense
+       FROM portefeuille_flux WHERE convention_id=c.id AND genre='realise') f ON true
+     WHERE c.nature='don' AND NOT EXISTS (SELECT 1 FROM don WHERE statut NOT IN ('brouillon','annule'))
+       AND c.document_id=(SELECT d.id FROM document d WHERE EXISTS (
+         SELECT 1 FROM portefeuille_convention p WHERE p.document_id=d.id)
+         ORDER BY d.depose_le DESC, d.nom LIMIT 1))::text"""  # noqa: S608 — `annee` est un entier construit ici
+
+
 def _depuis(request, jour):
     """L'année de départ demandée (`?depuis=2022`) ; `None` : tout l'historique."""
     brut = request.query_params.get("depuis")
@@ -291,9 +307,14 @@ def tableau_de_bord(request):
     en_attente = {don.id for don in dons if don.statut in NON_ACCORDES}  # signé, pas encore en vigueur
     fermes = {projet.id for projet in projets if projet.statut in trois_temps.FERMES}
     periode = () if debut is None else _lectures_periode(debut)
-    domaines, besoins, pieces, *lus = trois_temps.lire((*LECTURES, PREMIERE_ANNEE, *periode))
-    lus, annees, mouvements_lus = lus[:len(LECTURES)], lus[len(LECTURES)], lus[len(LECTURES) + 1:]
+    domaines, besoins, pieces, *lus = trois_temps.lire((*LECTURES, PREMIERE_ANNEE, _lecture_portefeuille(debut),
+                                                               *periode))
+    n = len(LECTURES)
+    lus, annees, du_pip, mouvements_lus = lus[:n], lus[n], lus[n + 1], lus[n + 2:]
     mouvements = _mouvements(accordes, debut, *(mouvements_lus or ({}, {})))
+    mouvements += [{"devise": reference, "accorde": Decimal(x["accorde"]), "recu": Decimal(0), "engage": Decimal(0),
+                    "depense": Decimal(x["depense"])} for x in du_pip]
+    annees = [a for a in (*annees, *(x["annee"] for x in du_pip)) if a]
     documents_du_projet = trois_temps.documents_par_projet(pieces, parts)
 
     finances = {allocation.projet_id for allocation in donnees["allocations"]}
@@ -314,10 +335,11 @@ def tableau_de_bord(request):
             "feu": resultat.en_json()})
     lignes_projets.sort(key=lambda ligne: (ORDRE_FEU[ligne["feu"]["couleur"]], ligne["code"]))
 
+    dons_par_id = {don.id: don for don in dons}
     allocations_entite, allocations_domaine = [], []
     for allocation in donnees["allocations"]:
         projet = par_projet.get(allocation.projet_id)
-        don = next((d for d in dons if d.id == allocation.don_id), None)
+        don = dons_par_id.get(allocation.don_id)
         if projet is None or don is None or don.statut in NON_ACCORDES:  # signé, mais pas encore en vigueur
             continue
         allocations_entite.append((projet.entite_id, allocation.alloue, don.devise))
@@ -343,7 +365,9 @@ def tableau_de_bord(request):
         "date_taux": date_taux,
         "perimetre": "Tous les ministères" if central else noms["entite"].get(str(request.user.entite_id)),
         "devise_reference": reference,
-        "periode": {"depuis": depuis, "premiere_annee": int(annees[0]) if annees and annees[0] else None},
+        "periode": {"depuis": depuis, "premiere_annee": int(min(annees)) if annees else None},
+        # un PIP ne dit ni ce que le bailleur a versé, ni ce qui est en cours de paiement : inconnu, pas zéro
+        "non_renseignes": ["recu", "engage"] if du_pip else [],
         "chiffres": _chiffres(mouvements),
         "total_converti": _total_converti(mouvements, reference, taux),
         # D'où vient le total converti : les taux employés, et les devises qui n'en ont pas.
@@ -359,10 +383,13 @@ def tableau_de_bord(request):
                                          dons, reference, converti),
         "clos": trois_temps.clos([p for p in parts if p.projet_id in fermes], reference, converti),
         "repartitions": {
-            "donateurs": _repartition([(don.donateur_id, don.montant, don.devise) for don in accordes],
+            "donateurs": _repartition([(don.donateur_id, don.montant, don.devise) for don in accordes]
+                                      + [(x["donateur"], Decimal(x["accorde"]), reference) for x in du_pip],
                                       noms["donateur"], reference, taux),
             "ministeres": _repartition(allocations_entite, noms["entite"], reference, taux),
-            "domaines": _repartition(allocations_domaine, noms["domaine"], reference, taux)},
+            "domaines": _repartition(allocations_domaine
+                                     + [(x["domaine"], Decimal(x["accorde"]), reference) for x in du_pip],
+                                     noms["domaine"], reference, taux)},
         "ptba": {
             # toutes devises ensemble ; vide quand un taux manque ou qu'aucun budget n'est approuvé
             "taux_execution": str(round(100 * paye / budget, 1)) if budget and paye is not None else None,

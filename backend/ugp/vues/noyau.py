@@ -17,7 +17,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..acces import Connecte, ParCompte, ParIP, SessionComplete, etape_manquante
+from ..contexte import fermer_session, noter_refus, ouvrir_session
 from ..erreurs import reponse
+from ..models import Organisation
 
 journal = logging.getLogger("ugp.securite")
 NB_CODES_SECOURS = 10
@@ -42,9 +44,10 @@ class Connexion(APIView):
 
     @method_decorator(csrf_protect)
     def post(self, request):
-        user = authenticate(request, username=str(request.data.get("courriel", "")).strip().lower(),
-                            password=str(request.data.get("mot_de_passe", "")))
+        courriel = str(request.data.get("courriel", "")).strip().lower()
+        user = authenticate(request, username=courriel, password=str(request.data.get("mot_de_passe", "")))
         if user is None:
+            noter_refus(request, courriel, "IDENTIFIANTS_INVALIDES")
             journal.warning("connexion refusée")
             return reponse(401, "IDENTIFIANTS_INVALIDES")
         facteurs = list(devices_for_user(user, confirmed=True))
@@ -52,14 +55,17 @@ class Connexion(APIView):
         if facteurs:  # application d'authentification ou code de secours : le premier qui répond
             code = str(request.data.get("code", "")).strip()
             if not code:
+                noter_refus(request, courriel, "CODE_REQUIS")
                 return reponse(401, "CODE_REQUIS")
             facteur = next((f for f in facteurs if f.verify_token(code)), None)
             if facteur is None:
+                noter_refus(request, courriel, "CODE_REFUSE")
                 journal.warning("code refusé pour %s", user.pk)
                 return reponse(401, "IDENTIFIANTS_INVALIDES")
         login(request._request, user)
         if facteur is not None:
             valider_facteur(request._request, facteur)
+        ouvrir_session(request, user)  # la ligne du journal des connexions, liée à cette session
         journal.info("connexion de %s", user.pk)
         return Response(status=204)  # l'écran appelle ensuite /api/moi, qui dit l'étape suivante
 
@@ -70,6 +76,7 @@ connexion = Connexion.as_view()
 @api_view(["POST"])
 @permission_classes([Connecte])
 def deconnexion(request):
+    fermer_session(request)  # la durée de la session s'arrête ici
     logout(request._request)
     return Response(status=204)
 
@@ -79,6 +86,7 @@ def deconnexion(request):
 def moi(request):
     u = request.user
     return Response({"id": u.pk, "nom": u.nom_complet, "fonction": u.fonction, "role": u.role,
+                     "organisation": Organisation.objects.values_list("nom", flat=True).first(),  # RLS : la sienne
                      "langue": u.langue, "centrale": u.est_centrale, "entite_id": u.entite_id,
                      "etape": etape_manquante(u)})
 

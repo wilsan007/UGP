@@ -130,6 +130,18 @@ export function Combo({
   }
   const options = lignes.flatMap((l) => (l.genre === "element" ? [l.option] : []));
   const deplie = ouvert && lignes.length > 0;
+  // Sans place en dessous (la liste mesure au plus 16rem), elle s'ouvre par-dessus le champ : jamais coupée.
+  const champ = useRef<HTMLDivElement>(null);
+  const [versLeHaut, definirVersLeHaut] = useState(false);
+  function ouvrir() {
+    const zone = champ.current;
+    if (zone) {
+      const boite = zone.getBoundingClientRect();
+      const dessous = window.innerHeight - boite.bottom;
+      definirVersLeHaut(dessous < 260 && boite.top > dessous);
+    }
+    definirOuvert(true);
+  }
   const rang = Math.min(actif, Math.max(lignes.length - 1, 0));
   const ligneActive = lignes[rang];
 
@@ -183,7 +195,7 @@ export function Combo({
     if (lectureSeule) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (!ouvert) definirOuvert(true);
+      if (!ouvert) ouvrir();
       else if (lignes.length > 0) {
         const suivant = (rang + (e.key === "ArrowDown" ? 1 : lignes.length - 1)) % lignes.length;
         definirActif(suivant);
@@ -217,7 +229,7 @@ export function Combo({
 
   const decrit = [aide ? `${id}-aide` : null, erreur ? `${id}-erreur` : null].filter(Boolean).join(" ");
   return (
-    <div className="champ combo">
+    <div className="champ combo" ref={champ}>
       <label className="champ__etiquette" htmlFor={id}>
         {etiquette}
       </label>
@@ -239,12 +251,13 @@ export function Combo({
         value={valeur.texte}
         onChange={(e) => {
           onChange({ texte: e.target.value, choix: null });
-          definirOuvert(e.target.value.trim() !== "" || parcourir);
+          if (e.target.value.trim() !== "" || parcourir) ouvrir();
+          else definirOuvert(false);
           attendue.current = null;
           definirActif(0);
         }}
         onClick={() => {
-          if (parcourir && !lectureSeule) definirOuvert(true);
+          if (parcourir && !lectureSeule) ouvrir();
         }}
         onKeyDown={auClavier}
         onBlur={enQuittant}
@@ -253,7 +266,7 @@ export function Combo({
         id={`${id}-liste`}
         role={enArbre ? "tree" : "listbox"}
         aria-label={etiquette}
-        className="combo__liste"
+        className={versLeHaut ? "combo__liste combo__liste--haut" : "combo__liste"}
         hidden={!deplie}
       >
         {lignes.map((ligne, i) =>

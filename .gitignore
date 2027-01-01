@@ -29,3 +29,6 @@ fichiers/
 
 # Réglages locaux de Claude : chemins absolus de cette machine, non partagés.
 .claude/launch.json
+
+# Mots de passe provisoires d'un nouveau tenant
+.tenant-*.txt

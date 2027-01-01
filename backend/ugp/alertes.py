@@ -169,10 +169,11 @@ def _ptba_suivants(jour):
 def _mises_a_jour(jour):
     """Le trimestre écoulé, 30 jours après sa fin, doit avoir sa mise à jour."""
     fin, annee, trimestre = trimestre_attendu(jour)
+    envoyees = set(Rapport.objects.filter(annee=annee, trimestre=trimestre, statut__in=["soumis", "valide"])
+                   .values_list("projet_id", flat=True))  # une seule mise à jour par projet et trimestre
     alertes = []
     for projet in Projet.objects.filter(statut="actif", date_debut__lte=fin):
-        rapport = Rapport.objects.filter(projet_id=projet.id, annee=annee, trimestre=trimestre).first()
-        if rapport is not None and rapport.statut in ("soumis", "valide"):
+        if projet.id in envoyees:
             continue
         alertes.append({"type": "RAPPORT", "cle": f"RAP:{projet.id}:{annee}:{trimestre}",
                         "lien": f"/projets/{projet.id}/mise-a-jour?annee={annee}&trimestre={trimestre}", "message":

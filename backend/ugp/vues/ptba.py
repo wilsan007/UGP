@@ -156,7 +156,8 @@ def _comparee(ptba):
 
 
 def _lignes(activites, dons, jour, composantes):
-    return [dict(ActiviteLecture(a).data) | {
+    lecture = ActiviteLecture()
+    return [lecture.to_representation(a) | {
         "composante": composantes.get(a.composante_id), "don_code": dons[a.don_id].code,
         "don_intitule": dons[a.don_id].intitule, "etat": etat_activite(a, jour),
         "paye_plus_que_realise": paye_plus_que_realise(a)} for a in activites]

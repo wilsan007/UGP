@@ -19,6 +19,8 @@ const TABLES = [
   "ptba", "ptba_activite", "rapport", "rapport_activite", "decaissement", "decaissement_etape", "signature", "derogation", "document",
   "domaine", "besoin", "taux_change", "dossier", "dossier_evenement", "composante", "indicateur", "mesure", "tache", "tache_evenement", "tache_action",
   "avis_bailleur", "projet_membre", "compte_projet", "ptba_avis", "seuil_passation", "consultation", "offre",
+  "action_financement", "dossier_action",
+  "document_portefeuille", "portefeuille_convention", "portefeuille_flux", "portefeuille_complement",
   "document_convention", "document_bailleur", "document_partenariat", "document_ptba", "document_tdr", "document_dao",
   "document_decaissement", "document_projet",
 ];

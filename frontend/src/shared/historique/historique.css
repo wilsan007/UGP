@@ -1,0 +1,23 @@
+/* L'historique d'un projet ou d'une tâche : une ligne par geste, la plus récente en tête. */
+.historique {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.historique > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding-block: var(--s3);
+  border-block-end: 1px solid var(--line);
+}
+.historique > li:last-child {
+  border-block-end: 0;
+}
+.historique__note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.historique__plus {
+  margin-block-start: var(--s3);
+}

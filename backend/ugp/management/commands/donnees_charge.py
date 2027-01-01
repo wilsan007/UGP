@@ -88,6 +88,8 @@ class Command(BaseCommand):
         org = Organisation.objects.first()
         if org is None:
             raise CommandError("Lancez d'abord `amorcer`.")
+        if Organisation.objects.count() > 1:
+            raise CommandError("Plusieurs organisations : la charge se mesure sur une base qui n'en a qu'une.")
         params = {"org": org.id, "gestion": Utilisateur.objects.filter(role="gestionnaire").first().pk,
                   "donateur": Donateur.objects.first().pk, "domaine": Domaine.objects.first().pk,
                   "entite": Entite.objects.filter(type="ministere").first().pk}

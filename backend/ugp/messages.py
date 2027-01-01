@@ -124,5 +124,15 @@ MESSAGES = {
     "CONFIRMATION_REQUISE": "Confirmez le changement avant de l'enregistrer.",
     "PROJET_PAS_ACTIF": "Le projet auquel ce rattachement se rapporte n'est pas actif.",
     "ALLOCATION_INCONNUE": "Cette allocation n'existe pas.",
+    "CUMUL_DEPASSE_ACCORDE": "Les décaissements cumulés dépassent le montant accordé.",
+    "CUMUL_SOUS_LE_CONNU": "Les décaissements cumulés sont inférieurs à ce que le PIP dit déjà décaissé.",
     "CONFORMITE_REQUISE": "Pour approuver, cochez « conforme au PTBA » et « conforme à la convention ».",
+    # Codes attribués par la base (01/01/2027)
+    "CODE_DEJA_ATTRIBUE": "Ce code est déjà pris : un code attribué ne sert jamais deux fois.",
+    "CODE_FIGE": "Le circuit a commencé : le code ne change plus.",
+    "CODE_INTROUVABLE": "Aucun code libre n'a pu être trouvé pour ce préfixe.",
+    "PREUVE_MANQUANTE": "Joignez d'abord la pièce qui atteste cette action : sans preuve, la case ne se coche pas.",
+    # Journal des connexions et lectures sensibles (01/01/2027)
+    "CONTEXTE_FERME": "Cette lecture demande une session ouverte.",
+    "UTILISATEUR_INCONNU": "Ce compte n'existe pas ou n'est plus actif.",
 }

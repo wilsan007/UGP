@@ -7,9 +7,11 @@ export HOME=/tmp   # l'utilisateur `ugp` n'a pas de répertoire personnel (gunic
 
 python manage.py check --database default --fail-level ERROR
 
+# Une demande passe surtout son temps à attendre la base : quatre fils par processus en servent d'autres pendant ce temps.
 gunicorn config.wsgi:application \
   --bind 127.0.0.1:8000 \
   --workers "${GUNICORN_WORKERS:-3}" \
+  --threads "${GUNICORN_THREADS:-4}" \
   --timeout 60 \
   --access-logfile - \
   --error-logfile - &

@@ -9,7 +9,7 @@ from ugp.models import Document
 
 from .test_lot5 import DON_A, ENTITE_EAU, ENTITE_SANTE, ORG_A, P_SANTE, dossier, en_proprietaire, ouvrir, televerser  # noqa: F401
 
-FAMILLES = {"convention", "bailleur", "partenariat", "ptba", "decaissement", "tdr", "dao", "projet"}
+FAMILLES = {"convention", "bailleur", "partenariat", "ptba", "decaissement", "tdr", "dao", "projet", "portefeuille"}
 DU_DON = {"convention": "convention", "avenant": "convention", "correspondance": "bailleur", "rapport": "bailleur"}
 DU_PROJET = {"convention_partenaire": "partenariat", "ptba": "ptba", "facture": "decaissement",
              "pv_reception": "decaissement", "tdr": "tdr", "dao": "dao", "preuve": "projet", "autre": "projet"}
@@ -44,7 +44,7 @@ def test_chaque_type_se_range_dans_la_table_de_sa_famille(dossier, connecter):  
             assert c.fetchone() == (P_SANTE, ENTITE_SANTE)
 
 
-def test_les_huit_tables_ont_leur_rls_et_ne_se_modifient_pas():
+def test_les_neuf_tables_ont_leur_rls_et_ne_se_modifient_pas():
     with connection.cursor() as c:
         c.execute("""SELECT relname FROM pg_class WHERE relname LIKE 'document\\_%%' AND relkind='r'
                      AND relrowsecurity AND relforcerowsecurity""")
@@ -59,6 +59,7 @@ def test_sans_contexte_ou_d_un_autre_ministere_aucune_table_ne_montre_rien(dossi
     gestion, resp = connecter("gestion"), connecter("resp.sante")
     televerser(gestion)
     televerser(gestion, type="correspondance")
+    assert televerser(gestion, type="portefeuille", don_id=None).status_code == 201
     for genre in DU_PROJET:
         assert sur_projet(resp, genre).status_code == 201
     tables = ["document", *(f"document_{f}" for f in FAMILLES)]
@@ -67,7 +68,7 @@ def test_sans_contexte_ou_d_un_autre_ministere_aucune_table_ne_montre_rien(dossi
             c.execute("SELECT set_config('app.org_id','',true), set_config('app.entite_id','',true)")
         if courriel:
             ouvrir(courriel)
-        assert [compter(t) for t in tables] == [0] * 9, courriel
+        assert [compter(t) for t in tables] == [0] * 10, courriel
     ouvrir("gestion@test.dj")
     assert all(compter(t) for t in tables)
 

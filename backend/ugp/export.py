@@ -20,16 +20,16 @@ def neutraliser(valeur):
     return "'" + valeur if valeur.startswith(DANGEREUX) else valeur
 
 
-def classeur(nom_feuille, entetes, lignes, nom_fichier):
-    """Rend une réponse HTTP `.xlsx` téléchargeable."""
-    classeur_xlsx = Workbook()
-    feuille = classeur_xlsx.active
-    feuille.title = nom_feuille[:31]
+def classeur(nom_feuille, entetes, lignes, nom_fichier, total=None):
+    """Rend une réponse HTTP `.xlsx` téléchargeable. `total` : le compte entier, quand `lignes` est déjà coupée."""
+    total = len(lignes) if total is None else total
+    classeur_xlsx = Workbook(write_only=True)  # écrit au fil de l'eau : moins de temps et de mémoire
+    feuille = classeur_xlsx.create_sheet(nom_feuille[:31])
     feuille.append([neutraliser(valeur) for valeur in entetes])
     for ligne in lignes[:MAX_LIGNES]:
         feuille.append([neutraliser(valeur) for valeur in ligne])
-    if len(lignes) > MAX_LIGNES:  # une liste coupée sans le dire ferait croire à un total complet
-        feuille.append([f"Export limité à {MAX_LIGNES} ligne{'s' if MAX_LIGNES > 1 else ''} sur {len(lignes)} : "
+    if total > MAX_LIGNES:  # une liste coupée sans le dire ferait croire à un total complet
+        feuille.append([f"Export limité à {MAX_LIGNES} ligne{'s' if MAX_LIGNES > 1 else ''} sur {total} : "
                         "affinez la recherche."])
     flux = BytesIO()
     classeur_xlsx.save(flux)

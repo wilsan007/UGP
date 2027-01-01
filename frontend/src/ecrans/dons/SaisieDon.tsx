@@ -29,7 +29,7 @@ export function SaisieDon({ don, onEnregistre, onFermer }: { don?: Don; onEnregi
   // Un don né d'un dossier a les valeurs de sa convention : elles se corrigent dans le dossier.
   const duDossier = !!don?.dossier_id;
   const champs: ChampSaisie[] = [
-    { nom: "code", etiquette: t("don.code"), genre: "texte", obligatoire: true, maximum: 30 },
+    { nom: "code", etiquette: t("don.code"), genre: "texte", maximum: 30, aide: t("don.code_aide") },
     { nom: "intitule", etiquette: t("don.intitule"), genre: "texte", obligatoire: true, maximum: 300 },
     ...(duDossier
       ? []
@@ -70,6 +70,8 @@ export function SaisieDon({ don, onEnregistre, onFermer }: { don?: Don; onEnregi
           { nom: "date_debut", etiquette: t("don.debut"), genre: "date", obligatoire: true },
           { nom: "date_fin", etiquette: t("don.fin"), genre: "date", obligatoire: true },
         ] satisfies ChampSaisie[])),
+    { nom: "ugp", etiquette: t("don.ugp"), genre: "texte", maximum: 200, videVaut: "" },
+    { nom: "agence_execution", etiquette: t("don.agence_execution"), genre: "texte", maximum: 200, videVaut: "" },
   ];
   return (
     <Formulaire
@@ -92,6 +94,8 @@ export function SaisieDon({ don, onEnregistre, onFermer }: { don?: Don; onEnregi
               date_signature: don.date_signature ?? "",
               date_debut: don.date_debut,
               date_fin: don.date_fin,
+              ugp: don.ugp,
+              agence_execution: don.agence_execution,
             }
           : { nature: "financier" }
       }

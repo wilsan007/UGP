@@ -43,8 +43,8 @@ ETATS_DON = ["actif", "suspendu", "clos", "annule"]
 FILTRES_DONS = {"statut": ("choix", "statut", ("brouillon", *ETATS_DON)), "devise": ("devise", "devise")}
 FILTRES_DONATEURS = {"type": ("choix", "type", TYPES_DONATEUR), "actif": ("booleen", "actif")}
 TRIS_DONS = {"code": "code", "intitule": "intitule", "montant": "-montant", "recu": "-recu",
-             "alloue": "-alloue", "engage": "-engage", "paye": "-paye", "fin": "date_fin_courante",
-             "statut": "statut"}
+             "alloue": "-alloue", "engage": "-engage", "paye": "-paye", "debut": "date_debut",
+             "fin": "date_fin_courante", "statut": "statut"}
 
 RECHERCHE = ("code", "intitule")
 
@@ -144,7 +144,8 @@ def _verifier_dates(debut, fin):
 
 class DonSaisie(serializers.ModelSerializer):
     id = serializers.UUIDField()  # choisi par l'écran : un double clic donne 409, jamais un doublon
-    code = serializers.CharField(max_length=30)
+    # vide : la base l'attribue (DON-AAAA-0001) ; le gestionnaire peut proposer le sien
+    code = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     intitule = serializers.CharField(max_length=300)
     donateur_id = serializers.UUIDField()
     nature = serializers.ChoiceField(choices=NATURES, required=False)
@@ -155,11 +156,13 @@ class DonSaisie(serializers.ModelSerializer):
     date_fin = serializers.DateField()
     # facultatif ici : la base l'exige à l'activation (`DON_SANS_DOSSIER`)
     sans_dossier_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    ugp = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    agence_execution = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
     class Meta:
         model = Don
         fields = ["id", "code", "intitule", "donateur_id", "nature", "devise", "montant_initial",
-                  "date_signature", "date_debut", "date_fin", "sans_dossier_motif"]
+                  "date_signature", "date_debut", "date_fin", "sans_dossier_motif", "ugp", "agence_execution"]
 
     def validate(self, donnees):
         verifier_montant(donnees["montant_initial"], donnees["devise"], "montant_initial")
@@ -183,7 +186,9 @@ class DonModification(serializers.ModelSerializer):
     date_debut = serializers.DateField(required=False)
     date_fin = serializers.DateField(required=False)
     sans_dossier_motif = serializers.CharField(max_length=500, required=False, allow_blank=True)
-    # se règle encore sur un don signé : la convention l'exige, un avenant ne le dit pas
+    # ces quatre-là se règlent encore sur un don signé : un avenant ne les dit pas
+    ugp = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    agence_execution = serializers.CharField(max_length=200, required=False, allow_blank=True)
     accord_bailleur = serializers.ChoiceField(choices=["jamais", "seuil", "toujours"], required=False)
     accord_seuil = serializers.DecimalField(max_digits=20, decimal_places=2, required=False, allow_null=True,
                                             coerce_to_string=True)
@@ -192,7 +197,7 @@ class DonModification(serializers.ModelSerializer):
         model = Don
         fields = ["code", "intitule", "donateur_id", "nature", "devise", "montant_initial",
                   "date_signature", "date_debut", "date_fin", "sans_dossier_motif", "accord_bailleur", "accord_seuil",
-                  "statut"]
+                  "ugp", "agence_execution", "statut"]
         read_only_fields = ["statut"]  # un état change par POST /dons/<id>/etat, jamais par PATCH
 
     def validate_donateur_id(self, valeur):

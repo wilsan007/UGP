@@ -151,6 +151,7 @@ export function unCompte(nom: string, options: Partial<Moi> & { code?: string } 
       nom: `${nom[0]?.toUpperCase()}${nom.slice(1)} Test`,
       fonction: "",
       role: "point_focal",
+      organisation: "Administration d'essai",
       langue: "fr",
       centrale: false,
       entite_id: moi.centrale ? "e-centrale" : "e-ministere",

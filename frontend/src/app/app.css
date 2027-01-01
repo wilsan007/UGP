@@ -61,6 +61,13 @@ a {
   inline-size: 70%;
   block-size: 70%;
 }
+.entete__organisation {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .entete__outils {
   display: flex;
   align-items: center;
@@ -99,7 +106,8 @@ a {
     padding-inline: var(--s3);
   }
   /* Les mots restent lus par un lecteur d'écran ; l'icône suffit à l'œil. */
-  .entete__texte {
+  .entete__texte,
+  .entete__organisation {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

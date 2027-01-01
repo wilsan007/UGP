@@ -7,6 +7,7 @@ import { DepotFichier } from "../../shared/formulaire/DepotFichier";
 import { Formulaire } from "../../shared/formulaire/Formulaire";
 import { useSaisie } from "../../shared/formulaire/useSaisie";
 import { ChargerFiche, Info } from "../../shared/gabarits/ChargerFiche";
+import { Historique } from "../../shared/historique/Historique";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Message } from "../../shared/ui/Message";
 import { PageEntete } from "../../shared/ui/PageEntete";
@@ -159,6 +160,12 @@ function Fiche({ tache }: { tache: Tache }) {
           {t("tache.echanges")}
         </h2>
         <Echanges id={tache.id} />
+      </section>
+      <section className="card" aria-labelledby="tache-historique">
+        <h2 id="tache-historique" className="detail__titre">
+          {t("tache.historique")}
+        </h2>
+        <Historique chemin={`/taches/${tache.id}/historique`} vide={t("tache.historique_vide")} />
       </section>
     </>
   );

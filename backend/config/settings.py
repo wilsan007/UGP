@@ -47,7 +47,8 @@ TIME_ZONE = "Africa/Djibouti"
 USE_TZ = True
 
 base = env.db("DATABASE_OWNER_URL" if PROPRIETAIRE else "DATABASE_URL")
-base["OPTIONS"] = {"options": "-c search_path=ugp -c statement_timeout=30000 -c lock_timeout=10000"}
+# jit=off : sous la RLS, PostgreSQL surestime le coût et compile pendant des secondes des requêtes de quelques ms.
+base["OPTIONS"] = {"options": "-c search_path=ugp -c statement_timeout=30000 -c lock_timeout=10000 -c jit=off"}
 # Pooler en mode transaction (Supabase, port 6543) : pas de requêtes préparées nommées, elles
 # seraient créées sur un serveur et réutilisées sur un autre.
 if env.bool("POOLER", default=False):
@@ -77,6 +78,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 30 * 60  # 30 minutes d'inactivité
 SESSION_SAVE_EVERY_REQUEST = True
+SESSION_ENGINE = "ugp.sessions"  # la même table que celle de Django, avec deux allers-retours de moins
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 11 * 1024 * 1024
@@ -89,6 +91,9 @@ DOUBLE_FACTEUR = env.bool("DOUBLE_FACTEUR", default=True)
 ROLES_AVEC_CODE = ({"administrateur", "gestionnaire", "decideur", "responsable_entite"}
                    if DOUBLE_FACTEUR else set())
 OTP_TOTP_ISSUER = "Suivi des dons"
+# Trace détaillée (journal_requete) : une ligne par requête, à n'allumer que pour une enquête (7 jours au plus,
+# voir `purger_journaux`). Éteinte, le journal d'audit et les lectures sensibles suffisent.
+TRACE_DETAILLEE = env.bool("TRACE_DETAILLEE", default=False)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],

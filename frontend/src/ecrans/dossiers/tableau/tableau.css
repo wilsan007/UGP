@@ -1,0 +1,379 @@
+/* Le tableau dynamique du module Financements, porté tel quel de Compta (et de Wadashaqayn avant lui) :
+   deux panneaux qui défilent ensemble, séparés par une poignée qu'on tire ; les deux tables posent les MÊMES
+   hauteurs de ligne — bande 44 px, ligne 64 px, en-tête 52 px —, ce qui les garde alignés au pixel. */
+.tableau {
+  /* Six teintes pour les bandes de groupe : reprises des jetons de l'application, jamais écrites en dur. */
+  --dyn-t1: var(--brand);
+  --dyn-t2: var(--ok);
+  --dyn-t3: var(--warn);
+  --dyn-t4: var(--action);
+  --dyn-t5: color-mix(in srgb, var(--brand) 55%, var(--ok));
+  --dyn-t6: color-mix(in srgb, var(--brand) 55%, var(--warn));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+/* La barre d'action du tableau : elle NOMME le dossier choisi, comme dans Compta. */
+.tableau__barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r2);
+}
+.tableau__barre[data-choisie] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+}
+.tableau__barre-etiquette {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.tableau__barre[data-choisie] .tableau__barre-etiquette {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tableau__barre-champ {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-inline-start: auto;
+}
+.tableau__saisie {
+  inline-size: 16rem;
+  max-inline-size: 100%;
+}
+
+.tableau__cadre {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  overflow: hidden;
+  background: var(--card);
+}
+
+/* ---------- Les deux panneaux et la poignée ---------- */
+.panneaux {
+  display: flex;
+  inline-size: 100%;
+}
+.panneaux__gauche,
+.panneaux__droite {
+  block-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.panneaux__poignee {
+  flex: none;
+  inline-size: 6px;
+  cursor: col-resize;
+  background: var(--line);
+  transition: background var(--fast) var(--ease);
+}
+.panneaux__poignee:hover,
+.panneaux__poignee:focus-visible {
+  background: var(--brand);
+}
+
+.tableau__panneau {
+  overflow: auto;
+  block-size: 100%;
+  overscroll-behavior: contain;
+}
+.tableau__panneau--vide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tableau__vide {
+  padding: var(--s5);
+  text-align: center;
+}
+
+/* ---------- Les tables ---------- */
+.tableau__table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.tableau__entete {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+}
+.tableau__entete tr {
+  background: color-mix(in srgb, var(--brand) 88%, black);
+}
+.tableau__th {
+  padding-inline: var(--s3);
+  border-block-end: 1px solid color-mix(in srgb, black 20%, transparent);
+  color: var(--brand-ink);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tableau__th--collant {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--brand) 88%, black);
+  box-shadow: 1px 0 0 0 var(--line);
+}
+.tableau__th--action {
+  position: relative;
+  inline-size: 140px;
+  min-inline-size: 140px;
+  max-inline-size: 140px;
+  padding-inline: var(--s2);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: normal;
+  transition: background var(--fast) var(--ease);
+}
+/* La colonne du dossier choisi : soulignée d'un filet, comme dans Compta. */
+.tableau__th--chaude {
+  background: color-mix(in srgb, var(--brand-ink) 15%, transparent);
+  box-shadow: inset 0 -3px 0 0 var(--warn);
+}
+.tableau__th-titre {
+  display: block;
+  overflow: hidden;
+  max-block-size: 2.4em;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tableau__retirer {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--r1);
+  background: none;
+  color: inherit;
+  font-size: var(--t-sm);
+  line-height: 1;
+  cursor: pointer;
+}
+.tableau__retirer:hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+/* ---------- Les lignes ---------- */
+.tableau__ligne {
+  cursor: pointer;
+  transition: background var(--fast) var(--ease);
+}
+.tableau__ligne:hover {
+  background: color-mix(in srgb, var(--brand) 5%, transparent);
+}
+.tableau__ligne--choisie {
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+.tableau__cellule {
+  padding-inline: var(--s3);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--t-sm);
+  vertical-align: middle;
+}
+.tableau__cellule--nombre {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* Fond OPAQUE sur la cellule collante, sinon les colonnes défilent dessous. */
+.tableau__cellule--collante {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 10;
+  background: var(--card);
+  box-shadow: 1px 0 0 0 var(--line);
+}
+.tableau__ligne:hover .tableau__cellule--collante {
+  background: color-mix(in srgb, var(--brand) 5%, var(--card));
+}
+.tableau__ligne--choisie .tableau__cellule--collante {
+  background: color-mix(in srgb, var(--brand) 12%, var(--card));
+}
+
+/* La bande d'un groupe : teintée de sa couleur, filet de 4 px à gauche (posé en style), chevron et compteur. */
+.tableau__bande {
+  padding-inline: var(--s2);
+  border-block-end: 1px solid var(--line);
+}
+.tableau__bande-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: var(--t-sm);
+}
+.tableau__bande-nom {
+  font-weight: 700;
+}
+.tableau__bande-nombre {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+/* La ligne fantôme qui termine le tableau : dashes, comme dans Compta. */
+.tableau__fantome {
+  opacity: 0.7;
+  transition: opacity var(--fast) var(--ease);
+}
+.tableau__fantome:hover {
+  opacity: 1;
+}
+.tableau__cellule--fantome {
+  border-block-end: 1px dashed var(--line-strong);
+  background: var(--card);
+}
+.tableau__fantome-bouton {
+  border: none;
+  background: none;
+  color: var(--brand);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* L'avancement : une jauge et son pourcentage, comme la progression des tâches de Compta. */
+.tableau__jauge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 5.5rem;
+  block-size: 0.55rem;
+  margin-inline-start: var(--s3);
+  border-radius: 999px;
+  background: var(--line);
+  vertical-align: middle;
+}
+.tableau__jauge--ligne {
+  margin-inline-start: 0;
+}
+.tableau__jauge-part {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.tableau__jauge-texte {
+  position: absolute;
+  inset-inline-start: calc(100% + var(--s2));
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Le panneau des actions : une case par dossier ---------- */
+.tableau__case {
+  padding: 0 var(--s1);
+  border-block-end: 1px solid var(--line);
+  text-align: center;
+  vertical-align: middle;
+}
+.tableau__case--fantome {
+  border-block-end: 1px dashed var(--line-strong);
+}
+.case-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+}
+.case-action__colonne {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+/* Zone cliquable de 24 px, case de 18 px (comme dans Compta). */
+.case-action__case {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 2px solid var(--muted);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--brand-ink);
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.case-action__case:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+.case-action__case:disabled {
+  border-style: dashed;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.case-action__case--faite {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.case-action__poids {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.case-action__poids--chaude {
+  color: var(--brand);
+  font-weight: 700;
+}
+.case-action__preuve {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r1);
+  background: var(--card);
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.case-action__preuve:hover {
+  border-color: var(--brand);
+}
+.case-action__preuve--jointe {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+/* ---------- Le choix de la preuve ---------- */
+.tableau__preuves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--sunken);
+}
+.tableau__preuves-champ {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+

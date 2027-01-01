@@ -253,6 +253,8 @@ class Command(BaseCommand):
             raise CommandError("Refusé : DEBUG est faux. Ces données ne vont pas en production.")
         if not Organisation.objects.exists():
             raise CommandError("Lancez d'abord `amorcer` : il n'y a encore aucune organisation.")
+        if Organisation.objects.count() > 1:
+            raise CommandError("Plusieurs organisations : la démonstration veut une base qui en a une seule.")
         if Don.objects.exists():
             raise CommandError("Des dons existent déjà : les données de démonstration ne se rejouent pas.")
         self.aujourdhui = aujourdhui()

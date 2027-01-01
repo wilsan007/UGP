@@ -25,7 +25,7 @@ export function SaisieProjet({
 }) {
   const { t } = useTranslation();
   const champs: ChampSaisie[] = [
-    { nom: "code", etiquette: t("projet.code"), genre: "texte", obligatoire: true, maximum: 30 },
+    { nom: "code", etiquette: t("projet.code"), genre: "texte", maximum: 30, aide: t("projet.code_aide") },
     { nom: "intitule", etiquette: t("projet.intitule"), genre: "texte", obligatoire: true, maximum: 300 },
     ...(projet
       ? []

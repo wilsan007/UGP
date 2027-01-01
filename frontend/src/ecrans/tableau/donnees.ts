@@ -142,6 +142,8 @@ export interface Tableau {
   taux: TauxApplique[];
   /** Les devises sans taux : tant qu'il en manque une, il n'y a pas de total converti. */
   devises_sans_taux: string[];
+  /** Les cases que la source ne renseigne pas (dons lus dans un PIP) : inconnues, pas à zéro. */
+  non_renseignes: ("recu" | "engage")[];
   projets: LigneProjet[];
   periode: { depuis: number | null; premiere_annee: number | null };
   vigilance: Vigilances;

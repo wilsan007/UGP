@@ -21,6 +21,7 @@ const listes: FauxServeur["listes"] = {
   "/circuit": () => ({ corps: [{ id: "c1", rang: 1, libelle: "Visa du ministère", cote: "entite", role: "responsable_entite" }] }),
   "/audit": page([{ id: 7, survenu_le: "2026-03-02T08:00:00Z", acteur: "Awa Test", adresse_ip: null, action: "UPDATE", table_nom: "projet", objet: "P-1", changements: [{ champ: "statut", avant: "actif", apres: "clos", avant_nom: null, apres_nom: null }] }]),
   "/audit/integrite": () => ({ corps: { intacte: true, premiere_ligne_alteree: null } }),
+  "/connexions": page([{ id: "s1", utilisateur_id: "u1", acteur: "Awa Test", debut: "2026-03-02T08:00:00Z", derniere_activite: "2026-03-02T08:12:00Z", fin: null, ferme_par: null, adresse_ip: "10.0.0.7", agent: "Mozilla/5.0", resultat: "reussie", motif: "", nb_requetes: 42, expiree: false, duree_secondes: 720 }]),
 };
 const ouvrir = (chemin: string, qui: keyof typeof COMPTES = "admin", ecritures: Partial<Pick<FauxServeur, "creations" | "modifications" | "suppressions">> = {}) =>
   monter(chemin, { comptes: Object.values(COMPTES), connecteComme: qui, listes, ...ecritures });
@@ -39,6 +40,15 @@ it("le décideur n'y lit que l'audit et vérifie l'intégrité", async () => {
   expect(m.serveur.appels.some((a) => a.url.includes("/utilisateurs"))).toBe(false);
   await userEvent.click(screen.getByRole("button", { name: "Vérifier l'intégrité" }));
   expect(await screen.findByText("Le journal est intact.")).toBeInTheDocument();
+  expect(await violations(m.rendu.container)).toEqual([]);
+});
+
+it("l'administrateur lit le journal des connexions : qui, d'où, combien de temps", async () => {
+  const m = await ouvrir("/administration?vue=connexions");
+  expect(await screen.findByText("Awa Test")).toBeInTheDocument();
+  expect(screen.getByText("10.0.0.7")).toBeInTheDocument();
+  expect(screen.getByText("12 min 0 s")).toBeInTheDocument();
+  expect(screen.getByText("42")).toBeInTheDocument();
   expect(await violations(m.rendu.container)).toEqual([]);
 });
 

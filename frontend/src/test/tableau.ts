@@ -17,6 +17,7 @@ const RIEN: Tableau["a_faire"] = {
 };
 
 export const VIDE: Tableau = {
+  non_renseignes: [],
   periode: { depuis: null, premiere_annee: null },
   date: "2026-12-29",
   date_taux: null,

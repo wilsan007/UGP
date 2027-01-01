@@ -471,3 +471,15 @@ describe("les résultats du projet", () => {
   });
 });
 
+describe("l'historique d'un projet", () => {
+  it("dit qui a fait quoi, quand, et ce qui a changé", async () => {
+    const m = await fiche("historique");
+    const lignes = await screen.findAllByTestId("ligne-historique");
+    expect(lignes[0]).toHaveTextContent("Modification · Projet · P-1");
+    expect(lignes[0]).toHaveTextContent("Gestion");
+    expect(lignes[0]).toHaveTextContent("Intitulé : Forages → Forages ruraux");
+    expect(lignes[1]).toHaveTextContent("Création · Jalon · Signature");
+    expect(await violations(m.rendu.container)).toEqual([]);
+  });
+});
+

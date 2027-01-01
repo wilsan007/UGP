@@ -6,7 +6,10 @@
 **/.ruff_cache
 **/.env
 **/.env.*
-.amorcer.txt
+**/.amorcer*
+**/.tenant-*
+backend/fichiers
+.claude
 .git
 plan
 frontend/dist

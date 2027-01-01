@@ -48,7 +48,7 @@ def charger(projets, aujourdhui=None, dons=None, rapports=None, allocations=None
     tableau de bord (`activites` : celles de `v_activite`, statut approuvé, triées par année et numéro).
     """
     jour = aujourdhui or date.today()
-    identifiants = [projet.id for projet in projets]
+    identifiants = {projet.id for projet in projets}
     fin, annee, trimestre = trimestre_attendu(jour)
     jalons, conventions, trop_payees = defaultdict(list), defaultdict(list), defaultdict(list)
     if activites is None:

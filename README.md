@@ -76,6 +76,18 @@ jointe). 2 000 lignes au plus, 10 Mo au plus.
 | `POST /api/imports/<genre>?controler=1` | le rapport de contrôle, sans écriture |
 | `POST /api/imports/<genre>` | l'import, tout ou rien (422 avec le rapport en cas de refus) |
 
+## Plusieurs organisations (tenants)
+
+Une organisation est un tenant : ses bailleurs, dons, projets, documents, comptes et audit ne se voient que d'elle.
+La base l'impose (RLS forcée sur `org_id`, clés étrangères bornées à l'organisation), pas seulement l'API. Aucune route
+web ne crée ni ne suspend une organisation ; un courriel ne sert qu'à un compte, toutes organisations confondues.
+
+| Commande | Rôle | Effet |
+|---|---|---|
+| `manage.py creer_organisation --nom … --admin … [--gestionnaire …]` | `UGP_ROLE=proprietaire` | Un tenant vide, son circuit, ses comptes (mots de passe provisoires affichés une fois) |
+| `manage.py charger_portefeuille --gestionnaire … --classeur pip.xlsx [--piece etude.docx]` | `ugp_app` | Les conventions d'un PIP et ses documents, tout ou rien |
+| `manage.py suspendre_organisation <id> [--rouvrir]` | `UGP_ROLE=proprietaire` | Ferme ou rouvre l'accès du tenant, sans rien effacer |
+
 ## Base Supabase (distante)
 
 Le site peut tourner sur une base Supabase (PostgreSQL managé). Trois différences avec la base locale :

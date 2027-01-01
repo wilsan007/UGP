@@ -207,4 +207,14 @@ describe("la tâche", () => {
     await fiche("focal", FAITE);
     expect(screen.queryByRole("button", { name: "Renvoyer pour correction" })).not.toBeInTheDocument();
   });
+
+  it("l'historique des gestes dit qui a fait quoi, et quand", async () => {
+    await fiche();
+    const lignes = await screen.findAllByTestId("ligne-historique");
+    expect(lignes[0]).toHaveTextContent("Création · Échange sur une tâche");
+    expect(lignes[0]).toHaveTextContent("Focal Santé");
+    expect(lignes[0]).toHaveTextContent("Note : Dossier transmis");
+    expect(lignes[1]).toHaveTextContent("Modification · Tâche · Réception des forages");
+    expect(lignes[1]).toHaveTextContent("Statut : a_faire → en_cours");
+  });
 });

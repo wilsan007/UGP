@@ -7,11 +7,12 @@ import { PageEntete } from "../../shared/ui/PageEntete";
 import { Audit } from "./Audit";
 import { Circuit } from "./Circuit";
 import { Comptes } from "./Comptes";
+import { Connexions } from "./Connexions";
 import { useEstAdministrateur } from "./donnees";
 import { Entites } from "./Entites";
 import "../../shared/gabarits/detail.css";
 
-const VUES = ["comptes", "entites", "circuit", "audit", "referentiels"] as const;
+const VUES = ["comptes", "entites", "circuit", "audit", "connexions", "referentiels"] as const;
 /** Ce qui a déjà son écran : on y mène, on ne le refait pas. */
 const AILLEURS = [
   { chemin: "/besoins", cle: "admin.domaines" },
@@ -41,6 +42,7 @@ export function Administration() {
             {vue === "entites" && <Entites />}
             {vue === "circuit" && <Circuit />}
             {vue === "audit" && <Audit />}
+            {vue === "connexions" && <Connexions />}
             {vue === "referentiels" && (
               <ul className="card">
                 {AILLEURS.map((a) => (

@@ -41,6 +41,7 @@ TRIS = {"code": "code", "intitule": "intitule", "fin": "date_fin", "etape": "eta
         "avancement": [F("taux_physique").desc(nulls_last=True)],
         # un projet sans financement connu passe après les autres, pas en tête
         "depense": [F("taux_financier").desc(nulls_last=True)]}
+TRIS_CALCULES = ("avancement", "depense")
 RECHERCHE = ("code", "intitule", "responsable")
 
 
@@ -91,9 +92,9 @@ def _contexte(projets, avec_jalons=False):
                 "entites": dict(Entite.objects.values_list("id", "nom")),
                 "domaines": dict(Domaine.objects.values_list("id", "nom"))}
     if avec_jalons:
-        contexte["jalons"] = defaultdict(list)
+        contexte["jalons"], lecture = defaultdict(list), JalonLecture()
         for jalon in Jalon.objects.filter(projet_id__in=[p.id for p in projets]).order_by("date_prevue", "id"):
-            contexte["jalons"][jalon.projet_id].append(JalonLecture(jalon).data)
+            contexte["jalons"][jalon.projet_id].append(lecture.to_representation(jalon))
     return contexte
 
 
@@ -109,7 +110,8 @@ def _verifier_dates(debut, fin):
 
 class ProjetSaisie(serializers.ModelSerializer):
     id = serializers.UUIDField()
-    code = serializers.CharField(max_length=30)
+    # vide : la base l'attribue (PRJ-AAAA-0001) ; le gestionnaire peut proposer le sien
+    code = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     intitule = serializers.CharField(max_length=300)
     description = serializers.CharField(max_length=2000, allow_blank=True, required=False)
     entite_id = serializers.UUIDField()
@@ -164,13 +166,13 @@ class ProjetModification(serializers.ModelSerializer):
 @permission_classes([selon_methode(GESTION)])
 def projets(request):
     if request.method == "GET":
-        requete = ProjetVue.objects.all()
+        requete = Projet.objects.all()
         if request.query_params.get("domaine"):
             requete = requete.filter(domaine_id=request.query_params["domaine"])
         return Response(lister(request, requete, ProjetLecture, TRIS, RECHERCHE,
                                contexte=lambda lignes: _contexte(
                                    lignes, request.query_params.get("jalons") == "1"),  # la frise
-                               filtres=FILTRES_PROJETS))
+                               filtres=FILTRES_PROJETS, vue=ProjetVue, tris_calcules=TRIS_CALCULES))
     saisie = ProjetSaisie(data=request.data)
     saisie.is_valid(raise_exception=True)
     _verifier_dates(saisie.validated_data["date_debut"], saisie.validated_data["date_fin"])

@@ -33,10 +33,28 @@ export interface LigneAudit {
   survenu_le: string;
   acteur: string | null;
   adresse_ip: string | null;
-  action: "INSERT" | "UPDATE" | "DELETE";
+  action: "INSERT" | "UPDATE" | "DELETE" | "SELECT";
   table_nom: string;
   objet: string | null;
   changements: { champ: string; avant: unknown; apres: unknown; avant_nom: string | null; apres_nom: string | null }[];
+}
+
+/** Une ligne du journal des connexions (backend/ugp/vues/comptes.py, `connexions`). */
+export interface LigneConnexion {
+  id: string;
+  utilisateur_id: string | null;
+  acteur: string | null;
+  debut: string;
+  derniere_activite: string;
+  fin: string | null;
+  ferme_par: "deconnexion" | "expiration" | null;
+  adresse_ip: string | null;
+  agent: string;
+  resultat: "reussie" | "refusee";
+  motif: string;
+  nb_requetes: number;
+  expiree: boolean;
+  duree_secondes: number;
 }
 
 export const ROLES: Role[] = ["administrateur", "gestionnaire", "decideur", "responsable_entite", "point_focal", "lecteur"];

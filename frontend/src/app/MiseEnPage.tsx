@@ -75,6 +75,7 @@ export function MiseEnPage() {
           <Mark size={36} />
           <span className="entete__texte">{t("app.nom")}</span>
         </Link>
+        {pret && <span className="entete__organisation">{pret.organisation}</span>}
         <div className="entete__outils">
           {pret && (
             <button type="button" className="entete__recherche" onClick={() => definirRecherche(true)}>

@@ -321,7 +321,8 @@ Un ministère voit donc le montant total d'un don partagé, mais pas les autres 
 ### 6.6 Limites connues, à dire à l'administration
 
 - Qui possède le mot de passe de `ugp_owner` ou du serveur peut tout modifier, audit compris. Parade : copier chaque nuit la dernière empreinte d'audit **hors du serveur** (lot 12).
-- La table `utilisateur` n'a pas de RLS, car il faut la lire avant la connexion. Un déclencheur protège ses écritures ; les écrans la lisent par `v_utilisateur`.
+- La table `utilisateur` se lit sans contexte, car il faut la lire avant la connexion ; dans un contexte, la RLS n'y montre que l'organisation (migration `0018`). Un déclencheur protège ses écritures ; les écrans la lisent par `v_utilisateur`.
+- Une organisation est un tenant (01/01/2027). Une clé étrangère vers une table à `org_id` porte toujours `org_id` : son contrôle ignore la RLS. Une organisation se crée et se suspend par commande, jamais par le site.
 - Le changement de mot de passe n'apparaît pas dans l'audit en base ; il doit aller dans le journal technique.
 - Les secrets du double facteur sont en clair en base (fonctionnement de `django-otp`). La sauvegarde doit donc être chiffrée.
 - La signature prouve qui a approuvé, quand et quel contenu exact. **Ce n'est pas une signature électronique qualifiée au sens juridique.**

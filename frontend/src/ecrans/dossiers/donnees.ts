@@ -55,6 +55,10 @@ export interface Dossier {
   conditions_ouvertes: number;
   don_id: string | null;
   don_statut: string | null;
+  /** Les cases de ce dossier, une par colonne d'action du module (tableau dynamique). */
+  actions?: CaseAction[];
+  /** La part des actions faites, pondérée par leur poids ; vide tant qu'aucune colonne n'existe. */
+  avancement?: number | null;
 }
 
 export interface Evenement {
@@ -106,6 +110,29 @@ export const CHEZ_APRES: Record<EtapeDossier, Chez> = {
   avis_juridique: "bailleur",
   entree_vigueur: "centrale",
 };
+
+/** Une case du tableau dynamique : l'action cochée pour ce dossier, avec la pièce qui l'atteste. */
+export interface CaseAction {
+  action_id: string;
+  faite: boolean;
+  preuve_id: string | null;
+}
+
+/** Une colonne d'action du module : le gestionnaire en crée autant qu'il veut (repris de Compta). */
+export interface ActionFinancement {
+  id: string;
+  numero: number;
+  intitule: string;
+  poids: number;
+  /** Combien de dossiers portent cette action — l'info-bulle de l'en-tête. */
+  dossiers: number;
+}
+
+export const useActionsFinancement = () =>
+  useQuery({
+    queryKey: ["liste", "/actions-financement"],
+    queryFn: ({ signal }) => appeler<{ lignes: ActionFinancement[]; total: number }>("/actions-financement", { signal }),
+  });
 
 export type EtatEtape = "franchie" | "non_requise" | "non_renseignee" | "en_cours" | "arretee" | "a_venir";
 

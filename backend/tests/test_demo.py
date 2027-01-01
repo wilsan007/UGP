@@ -54,7 +54,7 @@ def test_la_demonstration_se_charge(jour, settings, monkeypatch, tmp_path):
     clos = ProjetVue.objects.get(statut="clos")  # il a sa propre histoire : obtenu, dépensé, rendu
     part = ProjetDonVue.objects.get(projet_id=clos.id)
     assert (part.mobilise, part.paye, part.rendu, clos.taux_physique > 90) == (400_000, 340_000, 50_000, True)
-    assert set(DocumentVue.objects.values_list("famille", flat=True)) == set(FAMILLES)
+    assert set(DocumentVue.objects.values_list("famille", flat=True)) == set(FAMILLES) - {"portefeuille"}
     plans = Ptba.objects.filter(statut="approuve", annee__lte=annee).exclude(projet_id=clos.id)
     assert Rapport.objects.filter(statut="valide").exclude(projet_id=clos.id).count() == plans.count() >= 8
     # l'avancement se calcule sur les activités, la dépense sur l'argent : ils ne sont pas copiés l'un de l'autre

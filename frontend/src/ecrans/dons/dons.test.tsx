@@ -62,6 +62,9 @@ describe("la liste des dons", () => {
       Reçu: "600,00USD",
       Réparti: "700,00USD",
       "Décaissé": "50,50USD",
+      "UGP en charge": "UGPEau",
+      "Agence d'exécution": "Nonrenseigné",
+      Début: "10/01/2026",
       Fin: "31/12/2027",
       État: "Actif",
     });

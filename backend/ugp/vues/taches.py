@@ -16,7 +16,19 @@ from rest_framework.response import Response
 from ..acces import SessionComplete, roles, selon_methode
 from ..dates import aujourdhui
 from ..liste import lister
-from ..models import ActiviteVue, Document, Dossier, Entite, Projet, Tache, TacheAction, TacheEvenement, UtilisateurVue
+from ..models import (
+    ActiviteVue,
+    Document,
+    Dossier,
+    Entite,
+    Projet,
+    Ptba,
+    PtbaActivite,
+    Tache,
+    TacheAction,
+    TacheEvenement,
+    UtilisateurVue,
+)
 from .documents import _uuid
 from .dossiers import CHEZ
 
@@ -61,20 +73,28 @@ class ActionLecture(serializers.ModelSerializer):
         fields = ["id", "numero", "intitule", "poids", "faite", "faite_le"]
 
 
-def contexte(taches):
-    """Les noms d'une page, ses actions et ses échanges, lus en une fois."""
+def noms(taches):
+    """Les noms que portent ces tâches, lus en une fois."""
     cles = {t.cle_activite for t in taches if t.cle_activite}
-    identifiants = [t.pk for t in taches]
-    actions = defaultdict(list)
-    for action in TacheAction.objects.filter(tache_id__in=identifiants).order_by("tache_id", "numero"):
-        actions[action.tache_id].append(ActionLecture(action).data)
+    version = Ptba.objects.filter(pk=OuterRef("ptba_id"))
     return {
         "entites": dict(Entite.objects.filter(pk__in={t.entite_id for t in taches}).values_list("id", "nom")),
         "pieces": dict(Document.objects.filter(pk__in={t.document_id for t in taches if t.document_id})
                        .values_list("id", "nom")),
         # une activité a une ligne par version du PTBA : la dernière lue, la plus récente, donne le nom
-        "activites": dict(ActiviteVue.objects.filter(cle__in=cles).order_by("annee", "version")
+        "activites": dict(PtbaActivite.objects.filter(cle__in=cles)
+                          .order_by(Subquery(version.values("annee")), Subquery(version.values("version")))
                           .values_list("cle", "intitule")),
+    }
+
+
+def contexte(taches):
+    """Les noms d'une page, ses actions et ses échanges, lus en une fois."""
+    identifiants = [t.pk for t in taches]
+    actions, lecture = defaultdict(list), ActionLecture()  # un seul lecteur : le construire coûte plus que lire
+    for action in TacheAction.objects.filter(tache_id__in=identifiants).order_by("tache_id", "numero"):
+        actions[action.tache_id].append(lecture.to_representation(action))
+    return noms(taches) | {
         "actions": actions,
         # une tâche a échangé dès qu'un échange a été noté : c'est une étape de son circuit
         "echanges": set(TacheEvenement.objects.filter(tache_id__in=identifiants, genre="echange")

@@ -73,4 +73,7 @@ class ParCompte(SimpleRateThrottle):
         return f"connexion:{courriel.strip().lower()[:254].encode().hex()}"[:240]
 
     def get_cache_key(self, request, view):
-        return self.cle(str(request.data.get("courriel", "")))
+        # Sans courriel (la page de connexion demande son jeton CSRF, ou un envoi vide), il n'y a pas de compte à
+        # compter : la clé vide serait partagée par tout le monde et huit visites bloqueraient la connexion.
+        courriel = str(request.data.get("courriel", "")).strip()
+        return self.cle(courriel) if courriel else None

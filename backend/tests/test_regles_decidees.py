@@ -19,6 +19,7 @@ def code(reponse):
 
 
 FERME = (409, "PROJET_FERME")
+TRIMESTRE = (aujourdhui().month + 2) // 3  # en cours : le quatrième n'a pas commencé avant octobre
 
 
 def test_engagement_arrive_apres_la_soumission_refuse_encore_a_l_approbation(connecter):
@@ -46,7 +47,7 @@ def test_un_projet_ferme_ne_recoit_plus_rien_mais_rend_l_argent(connecter, statu
     assert code(sante.post(f"/api/projets/{P_SANTE}/jalons", jalon, format="json")) == FERME
     ptba = {"id": str(uuid.uuid4()), "projet_id": P_SANTE, "annee": AN}
     assert code(sante.post("/api/ptba", ptba, format="json")) == FERME
-    bilan = {"id": str(uuid.uuid4()), "projet_id": P_SANTE, "annee": AN, "trimestre": 4}
+    bilan = {"id": str(uuid.uuid4()), "projet_id": P_SANTE, "annee": AN, "trimestre": TRIMESTRE}
     assert code(sante.post("/api/rapports", bilan, format="json")) == FERME
 
 
@@ -60,7 +61,7 @@ def test_ce_qui_attendait_n_avance_plus_sur_un_projet_ferme(connecter):
                           format="json").status_code == 201
     assert sante.post(f"/api/ptba/{soumis}/soumission", {}, format="json").status_code == 200
     bilan = str(uuid.uuid4())
-    corps = {"id": bilan, "projet_id": P_SANTE, "annee": AN, "trimestre": 4}
+    corps = {"id": bilan, "projet_id": P_SANTE, "annee": AN, "trimestre": TRIMESTRE}
     r = sante.post("/api/rapports", corps, format="json")
     assert r.status_code == 201, r.data
     fermer(gestion)

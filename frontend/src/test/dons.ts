@@ -26,6 +26,8 @@ export const DON: Don = {
   accord_bailleur: "jamais",
   accord_seuil: null,
   engage_direct: "0.00",
+  ugp: "UGP Eau",
+  agence_execution: "",
 };
 
 export const DONATEURS = [

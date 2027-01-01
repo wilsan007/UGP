@@ -8,6 +8,130 @@ Ce qui est fait, ce qui reste, et où le travail s'est arrêté. Le détail des 
 
 ## En cours
 
+**Historique par objet et journal des connexions** (01/01/2027, demande du responsable du projet) : « qui a fait
+quoi et quand » pour chaque projet et chaque tâche, et journal de qui s'est connecté, quand, d'où, combien de
+temps, et ce qu'il a fait. La base écrit déjà tout (`journal_audit`, chaîné) ; on l'expose sans le dupliquer.
+- [x] Migration `0024_historique_connexions` (`sql/27_historique_connexions.sql`) : `journal_audit.session_id`,
+      `app_session()`, `app_ip()`, `ouvrir_contexte` à trois paramètres (règle de `19_isolation` : entité et
+      organisation actives), `empreinte_audit` compatible avec l'ancienne chaîne, `journaliser_lecture`,
+      `session_utilisateur` + `v_session`, `journal_requete`, `historique_projet` / `historique_tache`
+      (`SECURITY DEFINER`, bornées par `app_voit`)
+- [x] Connexion : `ouvrir_session`, `journaliser_refus`, `toucher_session`, `fermer_session` ; middleware :
+      session dans le contexte, comptage au plus une fois par 30 s
+- [x] API : `/api/projets/<id>/historique`, `/api/taches/<id>/historique` (curseur `?avant=`),
+      `/api/connexions`, `/api/connexions/<id>/requetes` ; lectures sensibles (exports, pièces, audit) journalisées
+- [x] Interrupteur `TRACE_DETAILLEE` (toutes les requêtes, 7 jours) + commandes `purger_journaux`, `revoir_audit`
+      (revue annuelle)
+- [x] Interface : onglet « Historique » de la fiche projet, section « Historique » de la fiche tâche, écran
+      « Connexions » de l'administration, libellés de champs
+- [x] Tests serveur (14) et interface (3), `SECURITE.md`, `SUIVI.md` ; 554 tests serveur (hors
+      `test_actions_financement.py`, autre session), 588 tests d'interface, types, lint, `verifier.sh` vert
+- [x] **Essai réel** (base neuve, `migrate`, `amorcer`, `donnees_demo`, vrai `runserver`, vrais cookies) : parcours
+      complet vert ; il a révélé **deux défauts**, corrigés et couverts par des tests —
+      (1) un refus de connexion tenté depuis un navigateur **déjà connecté** était annulé par le `rollback` de sa
+      propre requête (401) : le refus s'écrit maintenant **après** la transaction (`_ecrire_refus`) ;
+      (2) la limite par compte (8/h) comptait aussi les `GET /api/connexion` (clé vide, partagée) : huit visites
+      de la page de connexion bloquaient la connexion de **tout le monde** pendant une heure (`ParCompte` ne
+      compte plus que les envois avec un courriel)
+- [ ] Lancer `0024` sur `ugp-db` et en ligne (Supabase, Render) : sur accord seulement
+- [ ] `revoir_audit` chaque année, et `purger_journaux` chaque nuit avec `clearsessions` (plan, §11)
+
+**Vitesse** (01/01/2027, demande du responsable du projet) : mesurée sur base jetable (500 projets, 20 000 décaissements). **Non commité**
+- [x] Erreur du tableau de bord : `0019` était dans le code sans être jouée sur `ugp-db` ; jouée par l'autre session, 14 comptes vérifiés
+- [x] Migration `0020_vitesse` : deux index sur `decaissement`, `avancement_projet` sans conversion inutile. Tableau de bord 0,35-1,35 s → 0,16-0,23 s
+- [x] Liste des projets 450-500 ms → 32-57 ms (on compte et on choisit la page sur `projet`, `liste.py`) ; export des décaissements 2 à 3 fois plus rapide
+- [x] Interface : écrans chargés à la demande (`routes.tsx`), nginx compresse et met `/assets/` en cache : 817 ko → 182 ko au premier chargement
+- [x] 144 réponses de l'API comparées avant/après : identiques (sauf `last_login`) ; 525 tests serveur (dont `test_vitesse.py`), 578 tests d'interface, types, lint
+- [x] `0020` jouée sur `ugp-db`, données inchangées ; sauvegarde d'avant, restauration essayée : `~/Sauvegardes/ugp/ugp-db-2027-01-01-avant-0020.dump`
+- [x] Tous les modules mesurés, passation (18a) et contrats (18b) compris, avec 5 000 tâches, 14 000 pièces et 60 000 lignes
+  d'audit : pièces jointes 1 s → 30 ms, tableau de bord 2 s → 0,35-0,45 s, export des tâches 3 s → 0,5 s, alertes de nuit d'un
+  ministère 508 → 7 requêtes ; créer, signer, noter : sous 25 ms. Cause principale : la compilation JIT de PostgreSQL, coupée (`settings.py`)
+- [x] Migration `0021_vitesse_pieces` (trois index sur `document`), jouée sur `ugp-db`, données inchangées ; sauvegarde d'avant,
+  restauration essayée : `~/Sauvegardes/ugp/ugp-db-2027-01-01-avant-0021.dump`. 245 réponses comparées : identiques (sauf `last_login`) ; 528 tests serveur
+- [x] `ugp/sessions.py` : session prolongée en un aller-retour au lieu de trois ; gunicorn : 4 fils par processus (`GUNICORN_THREADS`)
+- [ ] **Render est dans l'Ohio, Supabase en Irlande** : avec 90 ms simulés, une page prend 1,3 à 2,8 s ; avec 25 ms (Francfort), 0,4 à
+  1,2 s. Service `ugp-francfort` créé (01/01) ; il attend les deux secrets du responsable : [BASCULE_FRANCFORT.md](BASCULE_FRANCFORT.md)
+- Rust écarté : 85 à 98 % du temps des pages lentes était dans PostgreSQL
+- [ ] En ligne (Supabase, Render), `0018` à `0021` : sur accord
+- [ ] À la fusion de `correctifs-controle` (`0020_correctifs_controle`) et de `lot-18b-contrat` (`0019_contrat`) : remettre les migrations en une seule suite
+
+**Lot 18b, le contrat** (01/01/2027, sur accord ; copie `.claude/worktrees/lot-18b-contrat`, branche `lot-18b-contrat`,
+commit `73076be`, **migration `0019`**) : l'offre retenue devient un contrat, qui réserve le budget de son activité.
+- [x] Base : `tiers`, `contrat` (brouillon, puis signé), `contrat_avenant`, `livrable`, `tranche`, `garantie` ; le
+  contrat naît de l'offre retenue (montant et devise viennent d'elle), une offre retenue qui atteint le seuil après
+  une procédure interne retourne à la commission, la somme des tranches ne dépasse jamais le contrat et l'égale à la
+  signature, un avenant porte le montant total et ne descend pas sous les tranches, un livrable s'accepte après
+  remise et l'acceptation ne se retire pas, `decaissement.tranche_id` borné (une tranche, un paiement)
+- [x] `v_activite` : l'engagé d'une activité compte ce que réservent ses contrats signés, sans compter deux fois une
+  tranche déjà en décaissement
+- [x] API : `/api/tiers`, `/api/contrats` (liste, création, détail, signature), `…/avenants`, `…/livrables`,
+  `…/tranches`, `…/garanties`, `/api/livrables/<id>`, `/api/tranches/<id>` ; écran d'audit et traductions
+- [x] Tests serveur (7), `verifier.sh` vert (ruff compris), types et tests d'interface verts ; trois tests de
+  `test_regles_decidees.py` échouent le 1er janvier (rapport du 4e trimestre de l'année en cours, pas commencé)
+- [ ] Écran du contrat : onglet du projet, tranches, livrables, avenants
+- [ ] 18c, paiement : décaissement né d'une tranche, facture en double refusée, prévisions par mois
+- [ ] Fusion dans `main` après le multi-tenant : `0019` à faire dépendre de `0018` (relevé aussi par le contrôle)
+
+**Contrôle des lots finis** (01/01/2027, demande du responsable du projet) : essais sur une copie et des bases jetables, code non modifié.
+514 tests serveur sur 515 (l'échec vient de la copie, sans git), 577 tests d'interface ; paiements et créations simultanés justes ; tableau de bord 0,6 s
+avec 500 projets et 20 000 décaissements. Corrigé le 01/01 sur accord, branche `correctifs-controle` (copie
+`.claude/worktrees/correctifs-controle`), **migration `0021`**, commité, ni fusionné ni joué sur une base :
+- [x] `convertir` ne lit que les taux de son organisation (profite aussi à `regle_contrat` du 18b)
+- [x] Offres (18a) : toutes notées avant le choix, rien ne change après ; dates figées dès la première offre ; dates et devise contrôlées ;
+  une offre et l'état d'une consultation ne se réécrivent plus en SQL direct
+- [x] Un indicateur ne prend que la composante de son projet
+- [x] Part sous le PTBA approuvé : laissé tel quel, le plan le prévoit (§7.2 quinquies) et le paiement reste bloqué (`CONTROLE_ALLOCATION`)
+- [x] Suite serveur jouée sur la branche, puis sur une copie réunissant `main` en cours, 18b et correctifs
+- [x] Règles tranchées par le responsable (01/01), même branche, **migration `0022`** (plan, §5 et §7.7). Sous 5 millions : point focal et unité de gestion
+  (`gestionnaire` de la centrale) approuvent le classement, seule la meilleure note se retient. À partir de 5 millions : décision de la Commission nationale
+  enregistrée, puis confirmée par une autre personne. Dans les deux cas : publication, 3 offres à temps au moins (`seuil_passation.offres_min`), sinon annulation motivée
+- [x] Paiements, règles de TOMOTO : qui crée, modifie ou soumet ne signe ni ne paie ; pas de paiement avant la dernière signature ; convention active exigée, pas l'étape du projet
+- [x] 516 tests serveur sur 519 (les trois du 1er janvier) ; 564 sur 566 sur une copie réunissant `main` en cours, 18b et cette branche
+- [x] **Procédure d'appel d'offres complète** (01/01, demande du responsable), même branche, **migration `0023`**, commité, ni fusionné ni joué : TDR ou DAO, avis publié,
+  offres avec leur fichier et procès-verbaux obligatoires ; achat découpé signalé, avec justificatif obligatoire ; chaque étape est une tâche du projet, confiée à un agent ;
+  un paiement désigne son appel d'offres ou dit pourquoi il n'en relève pas. Écrans : onglet « Marchés » du projet, page d'un appel d'offres, tâches, équipe, décaissements
+- [x] 532 tests serveur sur 535 (les trois du 1er janvier), 586 tests d'interface, types, lint, construction ; parcours réel sur base jetable (sombre, clair, 1280 et 375 px).
+  Copie réunissant `main` en cours, 18b et cette branche : 590 tests d'interface ; serveur : tout passe une fois `test_contrat.py` adapté, sauf les clés du 18b (ligne suivante)
+- [ ] À la fusion, une seule suite : … → `0021_vitesse_pieces` → `0019_contrat` (à renuméroter) → `0021_correctifs_controle` → `0022` → `0023`
+- [ ] 18b, à la fusion : borner à l'organisation ses clés vers `utilisateur` (`test_tenants.py`) ; dans `test_contrat.py`, choisir une offre par `choisir()` de
+  `test_passation.py` (trois offres, deux accords) ; garder les deux listes dans `messages.py`, `test_lot1.py`, `Audit.tsx`
+- [ ] Avant de jouer `0021` en ligne : vérifier qu'aucun indicateur n'y porte sur la composante d'un autre projet (0 sur `ugp-db`)
+- [ ] 18c : facture en double **bloquante**, comme `PIE-DOUBLON` de TOMOTO
+- [ ] Découpage réparti sur plusieurs activités : pas détecté
+
+**Multi-tenant étanche et tenant « PIP 2025 »** (01/01/2027, demande du responsable du projet) : un tenant = une ligne
+`organisation` (la RLS par `org_id` existait déjà) ; plusieurs bailleurs par tenant et par projet. Migration `0018`. **Non commité**
+- [x] Isolation : comptes et secrets du double facteur sous RLS, clés étrangères bornées à l'organisation, suspension
+  d'un tenant, droits inutiles retirés au rôle du site ; nom du tenant affiché dans l'en-tête et « Mon compte »
+- [x] Commandes `creer_organisation`, `suspendre_organisation` (rôle propriétaire, aucune route web), `charger_portefeuille`
+- [x] Portefeuille : documents du tenant, conventions et flux annuels, `/api/portefeuille`, écran Financements > Dons du PIP
+- [x] 515 tests serveur (dont `test_tenants.py`), 576 tests d'interface, types, lint, construction ; étapes de `verifier.sh`
+  jouées (serveur réel compris) ; portefeuille vu sur base jetable (sombre, 1280 et 375 px)
+- [x] Corrigé (01/01) : le tableau de bord d'un tenant avec portefeuille répondait « Une valeur saisie n'est pas valable »
+  (pièces sans rattachement comptées dans `trois_temps.py`) ; test ajouté, lectures de l'API essayées avec les comptes PIP
+- [x] `0017` et `0018` jouées sur `ugp-db` : données d'avant inchangées ; tenant créé et chargé (65 conventions, 12 bailleurs,
+  2 documents) ; sauvegarde d'avant, restauration essayée : `~/Sauvegardes/ugp/ugp-db-2027-01-01-avant-0017-0018.dump`.
+  Comptes `admin.pip@ugp.local`, `gestion.pip@ugp.local`
+- [x] Sur `ugp-db` seulement (01/01, demande du responsable) : les 14 comptes ont le mot de passe de `admin@ugp.local` (empreinte
+  copiée ; le clair n'est écrit nulle part). `backend/.tenant-pip2025.txt` ne sert plus. Empreintes d'avant :
+  `~/Sauvegardes/ugp/empreintes-comptes-2027-01-01.json`. À ne pas faire en ligne : un seul mot de passe annule la séparation des signatures
+- [x] Mots et tableaux communs à tous les tenants (01/01, demande du responsable) : le tableau de bord compte les dons du PIP dans
+  ses cases (Accordé, Décaissé) et ses répartitions, tant que l'organisation n'a aucun don signé enregistré ; Reçu et En cours de
+  paiement y sont « non renseignés ». Écran « Dons du PIP » : mêmes cases et anneaux, un pourcentage à chaque montant. Les prêts du
+  fichier ne sont plus montrés (gardés en base). Reste à décaisser = accordé - décaissé ; part de chacun sur les barres
+- [x] Colonnes Début, Fin, UGP en charge, Agence d'exécution et Décaissements cumulés (01/01, demande du responsable ; migration
+  `0019_suivi_don`) : le fichier ne les donne pas, elles se saisissent (« Compléter » sur un don du PIP ; « UGP et agence d'exécution »
+  sur un don signé). Le cumul corrige le reste à décaisser, et le tableau de bord sur « Tout l'historique » ; refusé au-dessus de l'accordé
+  ou sous le décaissé du fichier. Tests serveur et 578 tests d'interface passés ; vu sur base jetable (sombre, 1440 et 375 px)
+- [x] `0019_suivi_don` jouée sur `ugp-db` (données inchangées) ; sauvegarde d'avant, restauration essayée :
+  `~/Sauvegardes/ugp/ugp-db-2027-01-01-avant-0019.dump`
+- [ ] **Le lot 18b a aussi un `0019` (`0019_contrat`)** : à renuméroter après `0019_suivi_don` à la fusion
+- [ ] Remplir ces colonnes pour les 45 dons du PIP : les documents ne donnent pas ces valeurs
+- [ ] À vérifier à la source : ligne 54 du PIP (prêt « filière agro-alimentaires », 240 DJF) ; sous-total Éducation supérieur de
+  408 756 000 DJF à ses lignes
+- [ ] Conventions du PIP à transformer en dons et projets : il manque dates, ministère, responsable
+- [ ] En ligne (Supabase, Render) : sur accord seulement
+
 **Ministère de l'Eau → de l'Environnement** (30/12, demande du responsable du projet : le ministère de l'Eau n'existe
 pas) : le domaine « Eau et assainissement » et les codes `P-EAU-*` restent. Comptes : `focal.env@demo.dj`, `resp.env@demo.dj`
 - [x] Démonstration, tests (492 serveur, 573 interface) et base `ugp-db` ; sauvegarde d'avant :
@@ -29,7 +153,7 @@ déployé sur Render (tableau de bord : vigilance, période ; lot 18a côté ser
   serveur, 573 tests d'interface, types, lint, construction
 - [x] `0017` jouée sur Supabase : données inchangées (9 projets, 146 documents, 72 décaissements, 2 283 lignes
   d'audit) ; sauvegarde d'avant (restauration non essayée) : `~/Sauvegardes/ugp/supabase-2026-12-30-avant-0017.dump`
-- [ ] `0017` pas jouée sur `ugp-db`
+- [x] `0017` jouée sur `ugp-db` (01/01/2027, avec `0018`)
 - [ ] Poser le seuil des marchés (5 000 000) sur les bases déjà amorcées : sans lui, aucune consultation ne se crée
 - [ ] Vu à l'écran en ligne avec le compte administrateur
 
@@ -42,10 +166,10 @@ déployé sur Render (tableau de bord : vigilance, période ; lot 18a côté ser
 - [x] API : `/api/consultations` (liste par projet, création), `/api/consultations/<id>` (détail et offres, dates et
   poids), `/api/consultations/<id>/offres`, `/api/offres/<id>` (note, choix)
 - [x] Tests serveur (4) ; audit et catalogue des messages complétés
-- [ ] Écran de la consultation : onglet du projet, appels d'offres, offres, choix
+- [x] Écran de la consultation : fait sur la branche `correctifs-controle` (01/01)
 - [ ] 18b, contrat : titulaires, contrat, avenants, garanties, livrables, tranches, budget réservé
 - [ ] 18c, paiement : décaissement né d'une tranche, facture en double refusée, prévisions par mois
-- [ ] `0017` à jouer sur `ugp-db` : sauvegarde d'abord
+- [x] `0017` jouée sur `ugp-db` (01/01/2027)
 
 **Déploiement Render raté** (30/12) : service `srv-dcqafbrrjlhs73fnijfg`, déploiement `dep-dcqakfg473hc73af0r8g`
 - [x] Render connecté, journaux lus. Cause : **aucune variable d'environnement** sur le service (`SECRET_KEY` manque au démarrage)
@@ -248,24 +372,24 @@ Demandé par le responsable du projet : **ne pas le remettre avant sa demande**,
 ## Où le travail s'est arrêté
 
 <!-- etat:debut -->
-Dernier changement relevé le 30/12/2026 à 23:14.
+Dernier changement relevé le 01/01/2027 à 18:54.
 
 - Branche : `main`
-- Dernier commit : `0aeb2e4` du 30/12 18:12, Tableau de bord : pourcentages sur toute période et trois taux (avancement, plan de l'année, alertes)
-- Fichiers non commités : 11
-- Dernière migration : `0017_passation.py`
-- Fichiers de tests : 39 serveur, 42 interface
+- Dernier commit : `4789fae` du 30/12 23:18, Démonstration : le ministère de l'Eau devient le ministère de l'Environnement
+- Fichiers non commités : 126
+- Dernière migration : `0024_historique_connexions.py`
+- Fichiers de tests : 44 serveur, 44 interface
 
 Derniers fichiers touchés (là où le travail en était) :
 
-- 30/12 23:14 `frontend/src/ecrans/administration/administration.test.tsx`
-- 30/12 23:11 `frontend/src/ecrans/ptba/ptba.test.tsx`
-- 30/12 23:11 `frontend/src/ecrans/projets/projets.test.tsx`
-- 30/12 23:11 `frontend/src/ecrans/decaissements/decaissements.test.tsx`
-- 30/12 23:11 `frontend/src/test/projets.ts`
-- 30/12 23:11 `frontend/src/test/tableau.ts`
-- 30/12 23:11 `frontend/src/test/ptba.ts`
-- 30/12 23:11 `frontend/src/test/decaissements.ts`
+- 01/01 18:54 `frontend/src/ecrans/dossiers/dossiers.test.tsx`
+- 01/01 18:54 `frontend/src/ecrans/dossiers/TableauDossiers.tsx`
+- 01/01 18:54 `frontend/src/ecrans/dossiers/tableau/PanneauRedimensionnable.tsx`
+- 01/01 18:52 `frontend/src/ecrans/dossiers/Dossiers.tsx`
+- 01/01 18:51 `frontend/src/i18n/fr.json`
+- 01/01 18:51 `frontend/src/ecrans/dossiers/tableau/tableau.css`
+- 01/01 18:50 `frontend/src/ecrans/dossiers/tableau/ColonnesAction.tsx`
+- 01/01 18:49 `frontend/src/ecrans/dossiers/tableau/ColonnesDossier.tsx`
 <!-- etat:fin -->
 
 Ce bloc est réécrit par `sh scripts/etat.sh`, que les hooks de `.claude/settings.json` lancent quand une
@@ -290,6 +414,16 @@ réponse de Claude se termine, est interrompue ou échoue. Ne pas le modifier à
 | 14 | Dossier de financement, prêts et dons, jusqu'à l'entrée en vigueur | commité | commité |
 | 15 | Conditions de l'accord, équipe et compte du projet, mise en place, avis sur le PTBA | commité | commité |
 | 16 | Accord du bailleur avant la signature de la centrale et le paiement, paiement direct | commité | commité |
+
+**Traçabilité (01/01/2027) :** historique par projet et par tâche (`/api/projets/<id>/historique`,
+`/api/taches/<id>/historique`, lus dans le journal d'audit — jamais recopiés — et bornés au périmètre du lecteur),
+journal des connexions (`session_utilisateur`, écran « Connexions » : compte, début, durée, adresse, appareil,
+nombre de requêtes, tentatives refusées), session retenue par chaque écriture d'audit, lectures sensibles
+(exports, pièces, audit) écrites dans la même chaîne, trace détaillée éteinte par défaut (`TRACE_DETAILLEE`).
+Migration `0024_historique_connexions`. Vérifié : 554 tests serveur et 588 tests d'interface, `typecheck`, `lint`,
+`verifier.sh` vert. Non commité. Au dernier contrôle, deux tests d'interface échouent pour une autre raison que
+cette tâche — chantier en cours de l'autre session (`PanneauRedimensionnable.tsx` : texte non traduit ; liste des
+dossiers refaite).
 
 **`main` rattrape tout** (30/12) : `main` avancée sur `lot-14-dossiers`, puis reçoit `lot-14b-suivi-taches` et
 `lot-16-avis-bailleur`. Douze fichiers se sont opposés, tous résolus en gardant les deux apports : les deux champs

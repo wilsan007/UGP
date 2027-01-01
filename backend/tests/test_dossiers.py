@@ -179,11 +179,15 @@ def test_le_don_garde_les_valeurs_de_la_convention_et_suit_son_dossier(gestion):
     assert gestion.get(chemin).data["statut"] == "annule"
 
 
-def test_le_code_d_un_don_existant_bloque_la_signature_avec_une_phrase(gestion):
-    d = franchir(gestion, ouvrir_dossier(gestion, code="DON-A"), *ETAPES[:SIGNATURE])
-    r = noter(gestion, d, "signature", document_id=piece(d["id"], "convention"), **CONVENTION)
-    assert refus(r) == (422, "CODE_DON_DEJA_PRIS")
-    assert gestion.patch(f"/api/dossiers/{d['id']}", {"code": "FIN-LIBRE"}, format="json").status_code == 200
+def test_le_code_d_un_don_existant_est_refuse_des_la_creation(gestion):
+    # « DON-A » est déjà celui d'un don : un code attribué ne se réattribue pas
+    corps = {"id": str(uuid.uuid4()), "code": "DON-A", "intitule": "Appui fictif", "nature": "don",
+             "entite_id": ENTITE_SANTE, "donateur_id": DONATEUR, "devise": "USD", "montant_demande": "1000.00"}
+    assert refus(gestion.post("/api/dossiers", corps, format="json")) == (409, "CODE_DEJA_ATTRIBUE")
+    # un dossier au code libre va jusqu'à la signature : son code se corrige encore avant, plus après
+    d = franchir(gestion, ouvrir_dossier(gestion, code=f"FIN-{uuid.uuid4().hex[:6]}"), *ETAPES[:SIGNATURE])
+    assert gestion.patch(f"/api/dossiers/{d['id']}", {"code": f"FIN-{uuid.uuid4().hex[:6]}"},
+                         format="json").status_code == 200
     d = franchir(gestion, d, "signature")
     r = gestion.patch(f"/api/dossiers/{d['id']}", {"montant_demande": "2.00"}, format="json")
     assert refus(r) == (409, "DOSSIER_FIGE")

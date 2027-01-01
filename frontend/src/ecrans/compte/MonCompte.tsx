@@ -35,7 +35,7 @@ export function MonCompte() {
 
   return (
     <>
-      <PageEntete titre={t("compte.titre")} intro={[...new Set([moi.nom, moi.fonction, t(`role.${moi.role}`)])].filter(Boolean).join(" · ")} />
+      <PageEntete titre={t("compte.titre")} intro={[...new Set([moi.nom, moi.fonction, t(`role.${moi.role}`), moi.organisation])].filter(Boolean).join(" · ")} />
       <div className="grid">
         <Carte titre={t("mot_de_passe.titre")}>
           <div className="stack">

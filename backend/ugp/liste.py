@@ -52,11 +52,14 @@ def filtrer_colonnes(request, requete, colonnes):
     return requete
 
 
-def lister(request, requete, serializer, tris, recherche=(), contexte=None, filtres=None):
+def lister(request, requete, serializer, tris, recherche=(), contexte=None, filtres=None, vue=None,
+           tris_calcules=()):
     """`tris` : liste fermée des tris possibles, {nom public: expression}. Un nom inconnu donne 422.
 
     `contexte` : fonction (lignes de la page) → contexte du serializer, pour lire en une fois ce que
     chaque ligne lirait seule. `filtres` : ce que `filtrer_colonnes` accepte pour cette liste.
+    `vue` : une vue coûteuse de la même table. On compte et on choisit la page sur la table, puis on ne calcule
+    que les lignes montrées ; `tris_calcules` : les tris qui portent sur une colonne de la vue seule.
     """
     params = request.query_params
     nom_tri = params.get("tri") or next(iter(tris))
@@ -72,8 +75,15 @@ def lister(request, requete, serializer, tris, recherche=(), contexte=None, filt
     total = requete.count()
     debut = (page - 1) * TAILLE_PAGE
     ordre = tris[nom_tri]
+    if vue is not None and nom_tri in tris_calcules:
+        requete, vue = vue.objects.filter(pk__in=requete.values("pk")), None
     # `pk` départage les ex æquo : sans lui, une ligne pourrait manquer ou revenir d'une page à l'autre.
-    lignes = requete.order_by(*((ordre,) if isinstance(ordre, str) else ordre), "pk")[debut:debut + TAILLE_PAGE]
-    lignes = list(lignes)
+    page_lue = requete.order_by(*((ordre,) if isinstance(ordre, str) else ordre), "pk")[debut:debut + TAILLE_PAGE]
+    if vue is None:
+        lignes = list(page_lue)
+    else:
+        cles = list(page_lue.values_list("pk", flat=True))
+        calculees = vue.objects.in_bulk(cles)
+        lignes = [calculees[cle] for cle in cles if cle in calculees]
     return {"lignes": serializer(lignes, many=True, context=contexte(lignes) if contexte else {}).data,
             "total": total}

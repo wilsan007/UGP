@@ -10,6 +10,8 @@ export interface Moi {
   nom: string;
   fonction: string;
   role: Role;
+  /** Son organisation (le tenant) : il ne voit rien des autres. */
+  organisation: string;
   langue: string;
   /** Rattaché à l'administration centrale (sinon : à un ministère). */
   centrale: boolean;

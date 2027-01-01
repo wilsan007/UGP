@@ -59,7 +59,7 @@ function Fiche({ don }: { don: Don }) {
   const { decimales } = useDevises();
   const naviguer = useNavigate();
   const [onglet] = useVue(ONGLETS, "repartition");
-  const { zone, ...saisie } = useSaisie<{ geste: "modifier" | "accord" | Geste }>();
+  const { zone, ...saisie } = useSaisie<{ geste: "modifier" | "accord" | "execution" | Geste }>();
   const [refus, definirRefus] = useState<string | null>(null);
   const enCours = useRef(false);
   const ouverte = saisie.ouverte?.geste;
@@ -126,6 +126,17 @@ function Fiche({ don }: { don: Don }) {
                 {t("don.accord_regler")}
               </Bouton>
             )}
+            {!ferme(don) && don.statut !== "brouillon" && (
+              <Bouton
+                variante="secondaire"
+                onClick={() => {
+                  definirRefus(null);
+                  saisie.ouvrir({ geste: "execution" });
+                }}
+              >
+                {t("don.regler_execution")}
+              </Bouton>
+            )}
             {OFFERTS[don.statut].map((geste) => (
               <Bouton key={geste} variante={geste === "activer" ? "primaire" : "secondaire"} onClick={() => demander(geste)}>
                 {t(`don.geste_${geste}`)}
@@ -158,7 +169,21 @@ function Fiche({ don }: { don: Don }) {
             onFermer={saisie.fermer}
           />
         )}
-        {ouverte && ouverte !== "modifier" && ouverte !== "accord" && (
+        {ouverte === "execution" && (
+          <Formulaire
+            titre={t("don.regler_execution")}
+            chemin={`/dons/${don.id}`}
+            methode="PATCH"
+            champs={[
+              { nom: "ugp", etiquette: t("don.ugp"), genre: "texte", maximum: 200, videVaut: "" },
+              { nom: "agence_execution", etiquette: t("don.agence_execution"), genre: "texte", maximum: 200, videVaut: "" },
+            ]}
+            initiales={{ ugp: don.ugp, agence_execution: don.agence_execution }}
+            onEnregistre={() => saisie.reussir(t("don.execution_reglee"))}
+            onFermer={saisie.fermer}
+          />
+        )}
+        {ouverte && ouverte !== "modifier" && ouverte !== "accord" && ouverte !== "execution" && (
           <Confirmation
             titre={t(`don.question_${ouverte}`)}
             message={t(`don.effet_${ouverte}`)}
@@ -188,6 +213,8 @@ function Fiche({ don }: { don: Don }) {
               ? t("don.accord_a_partir", { montant: `${formater(don.accord_seuil, i18n.language, decimales(don.devise))}\u00a0${don.devise}` })
               : t(`don.accord_${don.accord_bailleur}`)}
           </Info>
+          <Info nom={t("don.ugp")}>{don.ugp || t("commun.non_renseigne")}</Info>
+          <Info nom={t("don.agence_execution")}>{don.agence_execution || t("commun.non_renseigne")}</Info>
           <Info nom={t("don.signature")}>{date(don.date_signature)}</Info>
           <Info nom={t("don.debut")}>{date(don.date_debut)}</Info>
           <Info nom={t("don.fin")}>

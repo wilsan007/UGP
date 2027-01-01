@@ -9,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import connection
 
+from tests.conftest import fermer_contexte
 from ugp.feu import feu, paye_plus_que_realise, trimestre_attendu
 from ugp.models import ProjetVue
 
@@ -30,6 +31,7 @@ def en_proprietaire(sql, params=None):
 
 
 def ouvrir(courriel):
+    fermer_contexte()  # d'un contexte ouvert, le compte d'une autre organisation ne se lit pas
     with connection.cursor() as c:
         c.execute("""SELECT ouvrir_contexte(u.id, '') FROM utilisateur u WHERE u.courriel = %s""", [courriel])
 

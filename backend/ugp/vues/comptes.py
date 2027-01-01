@@ -17,8 +17,17 @@ from rest_framework.response import Response
 
 from .. import audit as journal_lisible
 from ..acces import ParCompte, roles
+from ..contexte import journaliser_lecture
 from ..liste import lister
-from ..models import CircuitEtape, Entite, JournalAudit, Utilisateur, UtilisateurVue
+from ..models import (
+    CircuitEtape,
+    Entite,
+    JournalAudit,
+    RequeteVue,
+    SessionVue,
+    Utilisateur,
+    UtilisateurVue,
+)
 
 journal = logging.getLogger("ugp.securite")
 ROLES = ["administrateur", "gestionnaire", "decideur", "responsable_entite", "point_focal", "lecteur"]
@@ -241,8 +250,61 @@ def audit(request):
         if request.query_params.get(parametre):
             requete = requete.filter(**{champ: request.query_params[parametre]})
     tris = {"recent": "-id", "ancien": "id"}
-    return Response(lister(request, requete, AuditLecture, tris,
-                           contexte=lambda lignes: {"noms": journal_lisible.noms(lignes)}))
+    reponse_ = Response(lister(request, requete, AuditLecture, tris,
+                               contexte=lambda lignes: {"noms": journal_lisible.noms(lignes)}))
+    journaliser_lecture("journal_audit", None, {"intitule": "Journal d'audit"})  # qui a lu le journal
+    return reponse_
+
+
+class SessionLecture(serializers.ModelSerializer):
+    """Une ligne du journal des connexions : qui, quand, d'où, combien de temps, et ce qu'il a fait."""
+
+    acteur = serializers.SerializerMethodField()  # vide : tentative sur un courriel qui n'existe pas
+
+    class Meta:
+        model = SessionVue
+        fields = ["id", "utilisateur_id", "acteur", "debut", "derniere_activite", "fin", "ferme_par",
+                  "adresse_ip", "agent", "resultat", "motif", "nb_requetes", "expiree", "duree_secondes"]
+
+    def get_acteur(self, ligne):
+        return self.context["noms"].get(str(ligne.utilisateur_id))
+
+
+class RequeteLecture(serializers.ModelSerializer):
+    class Meta:
+        model = RequeteVue
+        fields = ["id", "survenu_le", "methode", "chemin", "statut", "duree_ms"]
+
+
+def _noms_utilisateurs(lignes):
+    """{identifiant: nom} pour la page, lu sous la RLS du lecteur (la centrale seule lit ce journal)."""
+    identifiants = {ligne.utilisateur_id for ligne in lignes if ligne.utilisateur_id}
+    return {str(cle): nom for cle, nom in UtilisateurVue.objects.filter(pk__in=identifiants)
+            .values_list("id", "nom_complet")}
+
+
+@api_view(["GET"])
+@permission_classes([AUDIT])
+def connexions(request):
+    """Le journal des connexions, la plus récente d'abord. Filtres : ?compte=<uuid>, ?filtre.resultat=."""
+    requete = SessionVue.objects.all()
+    if request.query_params.get("compte"):
+        requete = requete.filter(utilisateur_id=request.query_params["compte"])
+    tris = {"recent": "-debut", "ancien": "debut"}
+    reponse_ = Response(lister(request, requete, SessionLecture, tris, ("adresse_ip", "agent"),
+                               filtres={"resultat": ("choix", "resultat", ("reussie", "refusee"))},
+                               contexte=lambda lignes: {"noms": _noms_utilisateurs(lignes)}))
+    journaliser_lecture("session_utilisateur", None, {"intitule": "Journal des connexions"})
+    return reponse_
+
+
+@api_view(["GET"])
+@permission_classes([AUDIT])
+def connexions_requetes(request, id):
+    """La trace détaillée d'une session — seulement si `TRACE_DETAILLEE` l'a enregistrée (7 jours au plus)."""
+    get_object_or_404(SessionVue, pk=id)  # RLS : le journal d'une autre organisation n'existe pas
+    requete = RequeteVue.objects.filter(session_id=id).order_by("id")
+    return Response({"lignes": RequeteLecture(requete[:500], many=True).data, "total": requete.count()})
 
 
 @api_view(["GET"])

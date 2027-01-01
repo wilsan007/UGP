@@ -82,8 +82,19 @@ export function listesTaches(tache: Tache = TACHE): FauxServeur["listes"] {
     "/taches/plan": () => ({ corps: PLAN }),
     [`/taches/${tache.id}`]: () => ({ corps: tache }),
     [`/taches/${tache.id}/evenements`]: page(ECHANGES),
+    [`/taches/${tache.id}/historique`]: () => ({ corps: { lignes: HISTORIQUE, suite: false } }),
   };
 }
+
+/** Deux lignes du journal d'audit, la plus récente en tête : une création de tâche, un échange noté. */
+export const HISTORIQUE = [
+  { id: 22, survenu_le: "2026-03-02T09:00:00Z", acteur: "Focal Santé", adresse_ip: "10.0.0.7", action: "INSERT",
+    table_nom: "tache_evenement", objet: null,
+    changements: [{ champ: "note", avant: null, apres: "Dossier transmis", avant_nom: null, apres_nom: null }] },
+  { id: 21, survenu_le: "2026-03-01T08:00:00Z", acteur: "Gestion", adresse_ip: "10.0.0.2", action: "UPDATE",
+    table_nom: "tache", objet: "Réception des forages",
+    changements: [{ champ: "statut", avant: "a_faire", apres: "en_cours", avant_nom: null, apres_nom: null }] },
+];
 
 /** Le plan d'un projet tiré du PTBA : une activité suivie par une tâche, une autre qui reste à reprendre. */
 export const PLAN: PlanDuProjet = {

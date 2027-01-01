@@ -36,6 +36,9 @@ export interface Don {
   accord_seuil: string | null;
   /** Dans l'engagé, ce que le bailleur paiera lui-même : cet argent n'est pas pris sur le reçu. */
   engage_direct: string;
+  /** L'unité de gestion en charge, et l'agence d'exécution : vides tant qu'on ne les connaît pas. */
+  ugp: string;
+  agence_execution: string;
 }
 
 export interface Donateur {

@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ECRANS } from "../../app/ecrans";
 import { afficherDate } from "../../shared/dates";
 import { useVue } from "../../shared/liste/vue";
-import { comparer, estNul, partDe, pourcentDe } from "../../shared/money/montant";
+import { additionner, comparer, estNul, partDe, pourcentDe } from "../../shared/money/montant";
 import { Bouton } from "../../shared/ui/Bouton";
 import { Icon } from "../../shared/ui/icons";
 import type { IconName } from "../../shared/ui/icons";
@@ -66,7 +66,7 @@ function EnteteSection({
 }
 
 /** Anneau de proportion : le pourcentage est écrit au centre, la légende suit en toutes lettres. */
-function Anneau({ part, legende }: { part: number; legende: string }) {
+export function Anneau({ part, legende }: { part: number; legende: string }) {
   const rayon = 26;
   const tour = 2 * Math.PI * rayon;
   const portion = Math.max(0, Math.min(100, part));
@@ -171,7 +171,12 @@ function Periode({ tableau, depuis, choisir }: { tableau: Tableau } & ChoixPerio
         ))}
         <option value="tout">{t("tableau.periode_tout")}</option>
       </select>
-      {depuis !== null && <p className="muted">{t("tableau.periode_aide")}</p>}
+      {depuis !== null && (
+        <p className="muted">
+          {t("tableau.periode_aide")}
+          {tableau.non_renseignes.length > 0 && ` ${t("tableau.periode_pip")}`}
+        </p>
+      )}
     </div>
   );
 }
@@ -209,6 +214,31 @@ function TauxCles({ tableau }: { tableau: Tableau }) {
   );
 }
 
+type CleChiffre = (typeof CHIFFRES)[number];
+
+/** Une case de montant : son nom, ses montants, puis sa part en anneau. La même partout, quel que soit le tenant. */
+export function CaseChiffre({ cle, nom, icone, part, legende, children }: {
+  cle: string;
+  nom: string;
+  icone: IconName;
+  part: number | null;
+  legende: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`card tableau__chiffre tableau__chiffre--${cle}`} data-testid="case">
+      <div className="tableau__chiffre-tete">
+        <h3 className="tableau__nom">{nom}</h3>
+        <span className="tableau__puce tableau__puce--petite tinted" style={teinte(icone)} aria-hidden="true">
+          <Icon name={icone} size={16} />
+        </span>
+      </div>
+      {children}
+      {part !== null && <Anneau part={part} legende={legende} />}
+    </div>
+  );
+}
+
 /** Quatre chiffres, devise par devise, puis le total converti : il n'existe que si tous les taux existent. */
 function Argent({ tableau }: { tableau: Tableau }) {
   const { t, i18n } = useTranslation();
@@ -218,12 +248,14 @@ function Argent({ tableau }: { tableau: Tableau }) {
   // Le reçu se rapporte à l'accordé ; l'en cours de paiement et le décaissé, au reçu. Sur le total converti s'il
   // existe, sinon sur l'unique devise.
   const base = total ?? (chiffres.length === 1 ? chiffres[0]! : null);
-  const part = (cle: (typeof CHIFFRES)[number]) => {
+  const inconnu = (cle: CleChiffre) => cle !== "accorde" && cle !== "depense" && tableau.non_renseignes.includes(cle);
+  // Ce que le bailleur a versé est inconnu (PIP) : la part se rapporte alors à l'accordé, et la légende le dit.
+  const rapport = (cle: CleChiffre) => (cle === "recu" || inconnu("recu") ? "accorde" : "recu");
+  const part = (cle: CleChiffre) => {
     // Sur une période, un mouvement peut porter sur un don ou un versement plus ancien : la part peut passer 100 %.
-    if (!base || cle === "accorde") return null;
-    const rapport = base[cle === "recu" ? "accorde" : "recu"];
-    if (estNul(rapport)) return null; // rien de reçu : pas de pourcentage, plutôt qu'un zéro trompeur
-    return pourcentDe(base[cle], rapport);
+    if (!base || cle === "accorde" || inconnu(cle)) return null;
+    if (estNul(base[rapport(cle)])) return null; // rien de reçu : pas de pourcentage, plutôt qu'un zéro trompeur
+    return pourcentDe(base[cle], base[rapport(cle)]);
   };
   return (
     <section aria-labelledby="tableau-argent" className="detail__zone">
@@ -232,25 +264,29 @@ function Argent({ tableau }: { tableau: Tableau }) {
       </h2>
       <div className="tableau__chiffres">
         {CHIFFRES.map((cle) => (
-          <div key={cle} className={`card tableau__chiffre tableau__chiffre--${cle}`}>
-            <div className="tableau__chiffre-tete">
-              <h3 className="tableau__nom">{t(`tableau.${cle}`)}</h3>
-              <span className="tableau__puce tableau__puce--petite tinted" style={teinte(ICONES[cle])} aria-hidden="true">
-                <Icon name={ICONES[cle]} size={16} />
-              </span>
-            </div>
-            <ul className="tableau__montants">
-              {chiffres.map((c) => (
-                <li key={c.devise}>{montant(c[cle], c.devise)}</li>
-              ))}
-            </ul>
-            {aConvertir && total && (
+          <CaseChiffre
+            key={cle}
+            cle={cle}
+            nom={t(`tableau.${cle}`)}
+            icone={ICONES[cle]}
+            part={part(cle)}
+            legende={t(`tableau.part_${rapport(cle)}`)}
+          >
+            {inconnu(cle) ? (
+              <p className="muted">{t("tableau.non_renseigne")}</p>
+            ) : (
+              <ul className="tableau__montants">
+                {chiffres.map((c) => (
+                  <li key={c.devise}>{montant(c[cle], c.devise)}</li>
+                ))}
+              </ul>
+            )}
+            {aConvertir && total && !inconnu(cle) && (
               <p className="tableau__total">
                 {t("tableau.soit")} {montant(total[cle], total.devise)}
               </p>
             )}
-            {part(cle) !== null && <Anneau part={part(cle)!} legende={t(cle === "recu" ? "tableau.part_accorde" : "tableau.part_recu")} />}
-          </div>
+          </CaseChiffre>
         ))}
       </div>
       {aConvertir && !total && (
@@ -366,7 +402,7 @@ function Projets({ projets, entier }: { projets: LigneProjet[]; entier: boolean 
 }
 
 /** Le trait sous un pourcentage déjà écrit : il se compare d'un coup d'œil, il n'ajoute rien à lire. */
-function Progres({ valeur }: { valeur: string | null }) {
+export function Progres({ valeur }: { valeur: string | null }) {
   if (valeur === null) return null;
   return (
     <span className="tableau__progres" aria-hidden="true">
@@ -380,6 +416,9 @@ function Barres({ titre, parts, icone }: { titre: string; parts: Part[]; icone: 
   const { t } = useTranslation();
   const montant = useMontant();
   const plusGrand = parts.reduce((max, p) => (p.montant !== null && comparer(p.montant, max) > 0 ? p.montant : max), "0");
+  // La part de chacun dans l'ensemble ; rien tant qu'un taux manque : le total serait faux.
+  const { pourcent } = usePourcent();
+  const total = parts.every((p) => p.montant !== null) ? additionner(...parts.map((p) => p.montant!)) : "0";
   return (
     <section className="card">
       <EnteteSection titre={titre} sous={t("tableau.sous_part")} icone={icone} />
@@ -388,7 +427,10 @@ function Barres({ titre, parts, icone }: { titre: string; parts: Part[]; icone: 
         {parts.map((p) => (
           <li key={p.id}>
             <span>{p.nom}</span>
-            <span>{p.montant === null ? t("projet.taux_manquant") : montant(p.montant, p.devise)}</span>
+            <span>
+              {p.montant === null ? t("projet.taux_manquant") : montant(p.montant, p.devise)}
+              {p.montant !== null && !estNul(total) && <span className="muted"> · {pourcent(String(pourcentDe(p.montant, total)))}</span>}
+            </span>
             {p.montant !== null && (
               <span className="tableau__jauge" aria-hidden="true">
                 <span style={{ inlineSize: `${partDe(p.montant, plusGrand)}%` }} />

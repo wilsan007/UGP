@@ -54,6 +54,14 @@ describe("la liste « À faire »", () => {
 });
 
 describe("les chiffres", () => {
+  it("dit inconnu ce que le PIP ne renseigne pas, et rapporte alors le décaissé à l'accordé", async () => {
+    const chiffres = [{ devise: "DJF", accorde: "1000.00", recu: "0", engage: "0", depense: "180.00" }];
+    await ouvrir({ ...TABLEAU, chiffres, total_converti: chiffres[0]!, non_renseignes: ["recu", "engage"] });
+    const cases = screen.getAllByTestId("case").map((c) => net(c.textContent));
+    expect(cases[1]).toBe("ReçuNon renseigné dans le PIP");
+    expect(cases[2]).toBe("En cours de paiementNon renseigné dans le PIP");
+    expect(cases[3]).toContain("18 %du montant accordé");
+  });
   it("donne les quatre montants par devise, puis le total converti", async () => {
     const m = await ouvrir();
     const zone = screen.getByRole("region", { name: "Montants" });

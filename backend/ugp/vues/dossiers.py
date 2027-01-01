@@ -13,11 +13,13 @@ from ..acces import roles, selon_methode
 from ..dates import aujourdhui
 from ..liste import lister
 from ..models import (
+    ActionFinancement,
     Besoin,
     Document,
     Donateur,
     DonVue,
     Dossier,
+    DossierAction,
     DossierEvenement,
     Entite,
     Tache,
@@ -57,7 +59,20 @@ def _contexte(dossiers):
             dossier_id__in={d.id for d in dossiers}, condition="entree_vigueur").exclude(
             statut__in=["faite", "annulee"]).values_list("dossier_id").annotate(n=Count("pk"))),
         "jour": aujourdhui(),
+        # Le tableau dynamique : une colonne par action du module, et les cases de ces dossiers-là.
+        "actions": {a.id: a for a in ActionFinancement.objects.all()},
+        "cases": _cases([d.id for d in dossiers]),
     }
+
+
+def _cases(identifiants):
+    """{dossier: {action: case}} — une requête pour toute la page."""
+    cases = {}
+    if not identifiants:
+        return cases
+    for case in DossierAction.objects.filter(dossier_id__in=identifiants):
+        cases.setdefault(case.dossier_id, {})[case.action_id] = case
+    return cases
 
 
 class DossierLecture(serializers.ModelSerializer):
@@ -69,6 +84,25 @@ class DossierLecture(serializers.ModelSerializer):
     jours = serializers.SerializerMethodField()
     jours_limite = serializers.SerializerMethodField()
     conditions_ouvertes = serializers.SerializerMethodField()
+    actions = serializers.SerializerMethodField()
+    avancement = serializers.SerializerMethodField()
+
+    def get_actions(self, d):
+        """Les cases de ce dossier : une par colonne d'action du module, dans l'ordre des colonnes."""
+        colonnes, cases = self.context["actions"], self.context["cases"].get(d.id, {})
+        remplis = [c for c in cases.values() if c.action_id in colonnes]
+        return [{"action_id": str(c.action_id), "faite": c.faite, "preuve_id": c.preuve_id and str(c.preuve_id)}
+                for c in sorted(remplis, key=lambda c: colonnes[c.action_id].numero)]
+
+    def get_avancement(self, d):
+        """La part des actions faites, pondérée par leur poids ; vide tant qu'aucune colonne n'existe."""
+        colonnes = self.context["actions"]
+        total = sum(a.poids for a in colonnes.values())
+        if not total:
+            return None
+        fait = sum(colonnes[c.action_id].poids for c in self.context["cases"].get(d.id, {}).values()
+                   if c.faite and c.action_id in colonnes)
+        return round(fait * 100 / total)
 
     def get_conditions_ouvertes(self, d):
         """Ce qui empêche encore l'entrée en vigueur."""
@@ -104,7 +138,7 @@ class DossierLecture(serializers.ModelSerializer):
         fields = ["id", "code", "intitule", "nature", "entite_id", "entite_nom", "donateur_id", "donateur_nom",
                   "besoin_id", "besoin_intitule", "devise", "montant_demande", "etape", "chez", "statut", "signe",
                   "depuis", "jours", "evenements", "date_limite", "jours_limite",
-                  "conditions_ouvertes", "don_id", "don_statut"]
+                  "conditions_ouvertes", "don_id", "don_statut", "actions", "avancement"]
 
 
 def _lire(id):
@@ -115,7 +149,7 @@ def _lire(id):
 class DossierModification(serializers.ModelSerializer):
     """Ce qui se corrige tant que la convention n'est pas signée ; la base refuse ensuite."""
 
-    code = serializers.CharField(max_length=30)
+    code = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     intitule = serializers.CharField(max_length=300)
     entite_id = serializers.UUIDField()
     donateur_id = serializers.UUIDField()
@@ -247,3 +281,105 @@ def dossier_evenements(request, id):
                                  par=request.user.pk, **saisie.validated_data)
     evenement.save(force_insert=True)  # l'ordre, les pièces, les dates : tout est décidé par la base
     return Response(_lire_evenements([DossierEvenement.objects.get(pk=evenement.pk)])[0], 201)
+
+
+# ---------- Le tableau dynamique du module : une colonne par action (repris de Compta) ----------
+class ActionFinancementLecture(serializers.ModelSerializer):
+    dossiers = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ActionFinancement
+        fields = ["id", "numero", "intitule", "poids", "dossiers"]
+
+    def get_dossiers(self, a):
+        """Combien de dossiers portent cette action — l'info-bulle de l'en-tête de colonne."""
+        return self.context.get("comptes", {}).get(a.id, 0)
+
+
+class ActionFinancementSaisie(serializers.Serializer):
+    id = serializers.UUIDField()
+    intitule = serializers.CharField(max_length=120)
+    poids = serializers.IntegerField(min_value=1, max_value=100, required=False, default=100)
+
+
+class ActionFinancementModification(serializers.Serializer):
+    intitule = serializers.CharField(max_length=120, required=False)
+    poids = serializers.IntegerField(min_value=1, max_value=100, required=False)
+
+
+class CaseSaisie(serializers.Serializer):
+    faite = serializers.BooleanField(required=False)
+    preuve_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+def _colonnes():
+    actions = list(ActionFinancement.objects.all().order_by("numero"))
+    comptes = dict(DossierAction.objects.filter(action_id__in=[a.id for a in actions])
+                   .values_list("action_id").annotate(n=Count("pk")))
+    return actions, comptes
+
+
+@api_view(["GET", "POST"])
+@permission_classes([selon_methode(GESTION)])
+def actions_financement(request):
+    """Les colonnes d'action du tableau des financements : autant que le gestionnaire en veut."""
+    if request.method == "GET":
+        actions, comptes = _colonnes()
+        return Response({"lignes": ActionFinancementLecture(actions, many=True,
+                                                            context={"comptes": comptes}).data,
+                         "total": len(actions)})
+    saisie = ActionFinancementSaisie(data=request.data)
+    saisie.is_valid(raise_exception=True)
+    creee = ActionFinancement(org_id=request.user.org_id, **saisie.validated_data)
+    creee.save(force_insert=True)  # le numéro vient de la base ; un titre déjà pris : 409
+    return Response(ActionFinancementLecture(ActionFinancement.objects.get(pk=creee.pk)).data, 201)
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([GESTION])
+def action_financement(request, id):
+    """Renommer, repeser ou retirer une colonne ; la retirer retire ses cases (cascade)."""
+    cible = get_object_or_404(ActionFinancement, pk=id)
+    if request.method == "DELETE":
+        cible.delete()
+        return Response(status=204)
+    saisie = ActionFinancementModification(data=request.data, partial=True)
+    saisie.is_valid(raise_exception=True)
+    for champ, valeur in saisie.validated_data.items():
+        setattr(cible, champ, valeur)
+    if saisie.validated_data:
+        cible.save(update_fields=list(saisie.validated_data))
+    return Response(ActionFinancementLecture(ActionFinancement.objects.get(pk=id)).data)
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([GESTION])
+def dossier_action(request, id, action):
+    """La case d'un dossier pour une action : on pose sa preuve, on la coche, on la décoche.
+
+    Un dossier ouvert seulement ; cocher sans preuve est refusé par la base (`PREUVE_MANQUANTE`), comme dans le
+    tableau dynamique d'origine. La preuve est une pièce du dossier.
+    """
+    dossier_lu = get_object_or_404(Dossier, pk=id)
+    colonne = get_object_or_404(ActionFinancement, pk=action)
+    case = DossierAction.objects.filter(dossier_id=dossier_lu.id, action_id=colonne.id).first()
+    if request.method == "DELETE":
+        if case is not None:
+            case.delete()
+        return Response(status=204)
+    saisie = CaseSaisie(data=request.data, partial=True)
+    saisie.is_valid(raise_exception=True)
+    champs = dict(saisie.validated_data)
+    if case is None:
+        case = DossierAction(org_id=dossier_lu.org_id, entite_id=dossier_lu.entite_id, dossier_id=dossier_lu.id,
+                             action_id=colonne.id, faite=champs.get("faite", False),
+                             preuve_id=champs.get("preuve_id"))
+        case.save(force_insert=True)  # dossier fermé, preuve manquante ou d'un autre dossier : la base tranche
+    elif champs:
+        for champ, valeur in champs.items():
+            setattr(case, champ, valeur)
+        case.save(update_fields=list(champs))
+    lue = DossierAction.objects.get(pk=case.pk)
+    return Response({"action_id": str(lue.action_id), "faite": lue.faite,
+                     "preuve_id": lue.preuve_id and str(lue.preuve_id)})
+

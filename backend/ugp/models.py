@@ -63,6 +63,7 @@ class Organisation(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     nom = models.TextField()
     devise_reference = models.CharField(max_length=3)
+    actif = models.BooleanField(default=True)  # faux : suspendue, aucun de ses comptes n'ouvre de contexte
 
     class Meta:
         managed = False
@@ -157,6 +158,8 @@ class Don(models.Model):
     sans_dossier_motif = models.TextField(default="")
     accord_bailleur = models.TextField(default="jamais")  # jamais, seuil ou toujours
     accord_seuil = models.DecimalField(max_digits=20, decimal_places=2, null=True)
+    ugp = models.TextField(default="")  # l'unité de gestion en charge ; se règle aussi sur un don signé
+    agence_execution = models.TextField(default="")
 
     class Meta:
         managed = False
@@ -188,6 +191,68 @@ class Dossier(models.Model):
     class Meta:
         managed = False
         db_table = "dossier"
+
+
+class CompteurCode(models.Model):
+    """Le dernier numéro attribué, par organisation, préfixe et année. Tenu par la base (25_codes.sql)."""
+
+    org_id = models.UUIDField(primary_key=True)  # la clé réelle est (org_id, prefixe, annee), lue en entier
+    prefixe = models.TextField()
+    annee = models.SmallIntegerField()
+    dernier = models.IntegerField()
+
+    class Meta:
+        managed = False
+        db_table = "compteur_code"
+
+
+class CodeAttribue(models.Model):
+    """Un code inscrit ne sert plus jamais : le registre dit qui le détient aujourd'hui."""
+
+    org_id = models.UUIDField(primary_key=True)  # la clé réelle est (org_id, code)
+    code = models.TextField()
+    genre = models.TextField()
+    objet = models.UUIDField()
+    attribue_le = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = "code_attribue"
+
+
+class ActionFinancement(models.Model):
+    """Une colonne d'action du tableau des financements : le gestionnaire en crée autant qu'il veut."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    numero = models.SmallIntegerField(default=0)  # posé par la base
+    intitule = models.TextField()
+    poids = models.SmallIntegerField(default=100)
+    cree_par = models.UUIDField()
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "action_financement"
+
+
+class DossierAction(models.Model):
+    """La case d'un dossier pour une action : cochée avec sa preuve, une pièce du dossier."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    entite_id = models.UUIDField()
+    dossier_id = models.UUIDField()
+    action_id = models.UUIDField()
+    faite = models.BooleanField(default=False)
+    faite_le = models.DateTimeField(null=True)
+    faite_par = models.UUIDField(null=True)
+    preuve_id = models.UUIDField(null=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "dossier_action"
 
 
 class DossierEvenement(models.Model):
@@ -1007,6 +1072,8 @@ class DonVue(models.Model):
     accord_bailleur = models.TextField()
     accord_seuil = models.DecimalField(max_digits=20, decimal_places=2, null=True)
     engage_direct = models.DecimalField(max_digits=20, decimal_places=2)  # part de l'engagé que le bailleur paiera
+    ugp = models.TextField()
+    agence_execution = models.TextField()
 
     class Meta:
         managed = False
@@ -1128,5 +1195,97 @@ class DomaineVue(models.Model):
         db_table = "v_domaine"
 
 
+class PortefeuilleConvention(models.Model):
+    """Une ligne d'un programme d'investissement, telle que publiée (19_isolation.sql). Ajout seul."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    document_id = models.UUIDField()  # le fichier dont elle vient
+    ligne = models.SmallIntegerField()
+    intitule = models.TextField()
+    donateur_id = models.UUIDField()
+    domaine_id = models.UUIDField()
+    nature = models.TextField()  # don ou pret
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+    a_verifier = models.TextField(default="")
+
+    class Meta:
+        managed = False
+        db_table = "portefeuille_convention"
 
 
+class PortefeuilleComplement(models.Model):
+    """Ce que le fichier ne dit pas d'un don du PIP, saisi à part (20_suivi_don.sql). `id` : celui de la convention."""
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField()
+    date_debut = models.DateField(null=True)
+    date_fin = models.DateField(null=True)
+    ugp = models.TextField(default="")
+    agence_execution = models.TextField(default="")
+    decaisse_cumule = models.DecimalField(max_digits=20, decimal_places=2, null=True)  # depuis le début du don
+
+    class Meta:
+        managed = False
+        db_table = "portefeuille_complement"
+
+
+class PortefeuilleFlux(models.Model):
+    """Ce qu'une convention a tiré (`realise`) ou doit tirer (`prevu`) une année."""
+
+    id = models.UUIDField(primary_key=True, default=uuid4)
+    org_id = models.UUIDField()
+    convention_id = models.UUIDField()
+    annee = models.SmallIntegerField()
+    genre = models.TextField()
+    montant = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "portefeuille_flux"
+
+
+class SessionVue(models.Model):
+    """Le journal des connexions (26_historique_connexions.sql) : qui, quand, d'où, combien de temps.
+
+    Une ligne par session ouverte et par tentative refusée ; la clé de session et le courriel saisi n'y sont
+    qu'en empreinte. `duree_secondes` s'arrête à la dernière activité (ou à la déconnexion).
+    """
+
+    id = models.UUIDField(primary_key=True)
+    org_id = models.UUIDField(null=True)
+    utilisateur_id = models.UUIDField(null=True)
+    debut = models.DateTimeField()
+    derniere_activite = models.DateTimeField()
+    fin = models.DateTimeField(null=True)
+    ferme_par = models.TextField(null=True)
+    adresse_ip = models.TextField(null=True)
+    agent = models.TextField()
+    resultat = models.TextField()  # reussie ou refusee
+    motif = models.TextField()
+    nb_requetes = models.IntegerField()
+    expiree = models.BooleanField()
+    duree_secondes = models.IntegerField()
+
+    class Meta:
+        managed = False
+        db_table = "v_session"
+
+
+class RequeteVue(models.Model):
+    """La trace détaillée d'une session, quand `TRACE_DETAILLEE` l'a enregistrée (7 jours au plus)."""
+
+    id = models.BigIntegerField(primary_key=True)
+    org_id = models.UUIDField(null=True)
+    utilisateur_id = models.UUIDField(null=True)
+    session_id = models.UUIDField(null=True)
+    survenu_le = models.DateTimeField()
+    methode = models.TextField()
+    chemin = models.TextField()
+    statut = models.IntegerField(null=True)
+    duree_ms = models.IntegerField(null=True)
+    adresse_ip = models.TextField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "journal_requete"

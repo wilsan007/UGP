@@ -1,0 +1,25 @@
+.portefeuille__fichiers {
+  display: grid;
+  gap: var(--s2);
+  padding: 0;
+  list-style: none;
+}
+.portefeuille__fichiers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.portefeuille__nom {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.portefeuille__intitule {
+  min-inline-size: 16rem;
+  overflow-wrap: anywhere;
+}
+.portefeuille__doute {
+  display: block;
+  font-weight: 600;
+}

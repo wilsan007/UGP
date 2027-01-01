@@ -64,6 +64,9 @@ export function Dons() {
       tri: "decroissant",
       cellule: (d) => montant(d, d.paye),
     },
+    { cle: "ugp", titre: t("don.ugp"), cellule: (d) => d.ugp || t("commun.non_renseigne") },
+    { cle: "agence", titre: t("don.agence_execution"), cellule: (d) => d.agence_execution || t("commun.non_renseigne") },
+    { cle: "debut", titre: t("don.debut"), tri: "croissant", cellule: (d) => afficherDate(d.date_debut, i18n.language) },
     { cle: "fin", titre: t("don.fin"), tri: "croissant", cellule: (d) => afficherDate(d.date_fin_courante, i18n.language) },
     { cle: "statut", titre: t("don.etat"), tri: "croissant", cellule: (d) => <EtatDuDon etat={d.statut} /> },
   ];

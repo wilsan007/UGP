@@ -16,11 +16,14 @@ from ugp.liste import lister
 MODELES = ["Devise", "Organisation", "Entite", "Utilisateur", "Domaine", "Besoin", "TauxChange", "Donateur",
            "Don", "DonAvenant", "DonObligation", "Versement", "Projet", "ProjetDon", "Jalon", "Ptba",
            "PtbaActivite", "Rapport", "RapportActivite", "CircuitEtape", "Decaissement", "DecaissementEtape",
-           "Signature", "Derogation", "Document", "Notification", "JournalAudit", "Dossier",
+           "Signature", "Derogation", "Document", "Notification", "JournalAudit", "Dossier", "CompteurCode",
+           "CodeAttribue", "ActionFinancement", "DossierAction",
            "DossierEvenement", "Tache", "TacheEvenement", "TacheAction", "ProjetMembre", "CompteProjet", "PtbaAvis",
            "Composante", "ComposanteVue", "AvisBailleur", "Indicateur", "Mesure", "IndicateurVue",
            "SeuilPassation", "Consultation", "ConsultationVue", "Offre", "OffreVue",
-           "UtilisateurVue", "DocumentVue", "ProjetDonVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue"]
+           "PortefeuilleConvention", "PortefeuilleFlux", "PortefeuilleComplement",
+           "UtilisateurVue", "DocumentVue", "ProjetDonVue", "DonVue", "ActiviteVue", "ProjetVue", "DomaineVue",
+           "SessionVue", "RequeteVue"]
 
 
 class SerialiseurDon(serializers.ModelSerializer):

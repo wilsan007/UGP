@@ -53,6 +53,12 @@ def noms(lignes):
                        UNION ALL SELECT id, nom FROM projet_membre
                        UNION ALL SELECT id, intitule FROM compte_projet
                        UNION ALL SELECT id, nom FROM document
-                       UNION ALL SELECT id, intitule FROM ptba_activite) x
+                       UNION ALL SELECT id, intitule FROM portefeuille_convention
+                       UNION ALL SELECT id, intitule FROM ptba_activite
+                       UNION ALL SELECT id, intitule FROM indicateur
+                       UNION ALL SELECT id, intitule FROM consultation
+                       UNION ALL SELECT id, soumissionnaire FROM offre
+                       UNION ALL SELECT id, intitule FROM composante
+                       UNION ALL SELECT id, intitule FROM jalon) x
                      WHERE x.id = ANY(%s::uuid[])""", [list(cherches - {None})])
         return dict(c.fetchall())

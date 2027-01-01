@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 
 import { violations } from "../../test/accessibilite";
+import { horsEcran } from "../../test/horsEcran";
 import { nettoyer } from "../../test/monter";
 import { monterComposant } from "../../test/monterComposant";
 import type { Reponses } from "../../test/monterComposant";
@@ -256,5 +257,21 @@ describe("la liste qui se déplie", () => {
     await userEvent.click(champ());
     await screen.findByRole("tree", { name: "Compte" });
     expect(await violations(m.rendu.container)).toEqual([]);
+  });
+});
+
+describe("la liste ne se cache jamais à moitié", () => {
+  it("s'ouvre vers le haut quand il n'y a plus de place dessous", async () => {
+    horsEcran({ top: 700, bottom: 740 }); // au ras de la barre du bas (768 px)
+    await ouvrir(<Essai parcourir />, plan(PETIT_PLAN));
+    await userEvent.click(champ());
+    expect((await liste()).className).toContain("combo__liste--haut");
+  });
+
+  it("s'ouvre vers le bas quand la place est là", async () => {
+    horsEcran({ top: 100, bottom: 140 });
+    await ouvrir(<Essai parcourir />, plan(PETIT_PLAN));
+    await userEvent.click(champ());
+    expect((await liste()).className).not.toContain("combo__liste--haut");
   });
 });

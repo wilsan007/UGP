@@ -1,33 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { RouterHistory } from "@tanstack/react-router";
-import { createRootRouteWithContext, createRoute, createRouter, notFound, redirect } from "@tanstack/react-router";
+import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, notFound, redirect } from "@tanstack/react-router";
 
-import { Administration } from "../ecrans/administration/Administration";
-import { Besoins } from "../ecrans/besoins/Besoins";
-import { EcranTaux } from "../ecrans/besoins/EcranTaux";
-import { FicheDomaine } from "../ecrans/besoins/FicheDomaine";
-import { MonCompte } from "../ecrans/compte/MonCompte";
-import { Notifications } from "../ecrans/notifications/Notifications";
-import { RapportDeSynthese } from "../ecrans/tableau/Rapport";
 import { TableauDeBord } from "../ecrans/tableau/TableauDeBord";
 import { Connexion } from "../ecrans/connexion/Connexion";
-import { Bordereau } from "../ecrans/decaissements/Bordereau";
-import { Decaissements } from "../ecrans/decaissements/Decaissements";
-import { FicheDecaissement } from "../ecrans/decaissements/FicheDecaissement";
-import { NouvelleDemande } from "../ecrans/decaissements/NouvelleDemande";
-import { Donateurs } from "../ecrans/dons/Donateurs";
-import { Dossiers } from "../ecrans/dossiers/Dossiers";
-import { FicheDossier } from "../ecrans/dossiers/FicheDossier";
-import { Dons } from "../ecrans/dons/Dons";
-import { FicheDon } from "../ecrans/dons/FicheDon";
-import { MiseAJourTrimestrielle } from "../ecrans/projets/MiseAJourTrimestrielle";
-import { FicheProjet } from "../ecrans/projets/FicheProjet";
-import { FicheTache } from "../ecrans/suivi/FicheTache";
-import { Projets } from "../ecrans/projets/Projets";
+import { litPortefeuille } from "../ecrans/portefeuille/donnees";
 import type { RecherchePtba } from "../ecrans/ptba/donnees";
-import { EcranPtba } from "../ecrans/ptba/EcranPtba";
-import { DoubleFacteur } from "../ecrans/premiers-pas/DoubleFacteur";
-import { MotDePasseInitial } from "../ecrans/premiers-pas/MotDePasseInitial";
 import { IDENTIFIANT_TECHNIQUE as UUID } from "../shared/formulaire/Combo";
 import { validerRecherche } from "../shared/liste/recherche";
 import type { RechercheListe } from "../shared/liste/recherche";
@@ -38,6 +16,32 @@ import { ECRANS } from "./ecrans";
 import type { Ecran } from "./ecrans";
 import { MiseEnPage } from "./MiseEnPage";
 import { PageEnAttente, PageErreur, PageIntrouvable } from "./PagesSpeciales";
+
+// Chaque écran se charge quand on l'ouvre (ou qu'on le survole). La connexion et le tableau de bord, toujours vus, partent d'emblée.
+const Administration = lazyRouteComponent(() => import("../ecrans/administration/Administration"), "Administration");
+const Besoins = lazyRouteComponent(() => import("../ecrans/besoins/Besoins"), "Besoins");
+const EcranTaux = lazyRouteComponent(() => import("../ecrans/besoins/EcranTaux"), "EcranTaux");
+const FicheDomaine = lazyRouteComponent(() => import("../ecrans/besoins/FicheDomaine"), "FicheDomaine");
+const MonCompte = lazyRouteComponent(() => import("../ecrans/compte/MonCompte"), "MonCompte");
+const Notifications = lazyRouteComponent(() => import("../ecrans/notifications/Notifications"), "Notifications");
+const RapportDeSynthese = lazyRouteComponent(() => import("../ecrans/tableau/Rapport"), "RapportDeSynthese");
+const Bordereau = lazyRouteComponent(() => import("../ecrans/decaissements/Bordereau"), "Bordereau");
+const Decaissements = lazyRouteComponent(() => import("../ecrans/decaissements/Decaissements"), "Decaissements");
+const FicheDecaissement = lazyRouteComponent(() => import("../ecrans/decaissements/FicheDecaissement"), "FicheDecaissement");
+const NouvelleDemande = lazyRouteComponent(() => import("../ecrans/decaissements/NouvelleDemande"), "NouvelleDemande");
+const Donateurs = lazyRouteComponent(() => import("../ecrans/dons/Donateurs"), "Donateurs");
+const Dossiers = lazyRouteComponent(() => import("../ecrans/dossiers/Dossiers"), "Dossiers");
+const FicheDossier = lazyRouteComponent(() => import("../ecrans/dossiers/FicheDossier"), "FicheDossier");
+const Dons = lazyRouteComponent(() => import("../ecrans/dons/Dons"), "Dons");
+const FicheDon = lazyRouteComponent(() => import("../ecrans/dons/FicheDon"), "FicheDon");
+const Portefeuille = lazyRouteComponent(() => import("../ecrans/portefeuille/Portefeuille"), "Portefeuille");
+const MiseAJourTrimestrielle = lazyRouteComponent(() => import("../ecrans/projets/MiseAJourTrimestrielle"), "MiseAJourTrimestrielle");
+const FicheProjet = lazyRouteComponent(() => import("../ecrans/projets/FicheProjet"), "FicheProjet");
+const FicheTache = lazyRouteComponent(() => import("../ecrans/suivi/FicheTache"), "FicheTache");
+const Projets = lazyRouteComponent(() => import("../ecrans/projets/Projets"), "Projets");
+const EcranPtba = lazyRouteComponent(() => import("../ecrans/ptba/EcranPtba"), "EcranPtba");
+const DoubleFacteur = lazyRouteComponent(() => import("../ecrans/premiers-pas/DoubleFacteur"), "DoubleFacteur");
+const MotDePasseInitial = lazyRouteComponent(() => import("../ecrans/premiers-pas/MotDePasseInitial"), "MotDePasseInitial");
 
 export interface ContexteRouteur {
   queryClient: QueryClient;
@@ -141,6 +145,14 @@ const dons = createRoute({ getParentRoute: () => protege, path: "/dons", validat
 const dossiers = createRoute({ getParentRoute: () => protege, path: "/dons/dossiers", validateSearch: validerRecherche, component: Dossiers });
 const ficheDossier = createRoute({ getParentRoute: () => protege, path: "/dons/dossiers/$id", validateSearch: validerVue, component: FicheDossier });
 const donateurs = createRoute({ getParentRoute: () => protege, path: "/dons/donateurs", validateSearch: validerRecherche, component: Donateurs });
+const portefeuille = createRoute({
+  getParentRoute: () => protege,
+  path: "/dons/portefeuille",
+  beforeLoad: ({ context }) => {
+    if (!litPortefeuille(context.moi)) throw notFound();
+  },
+  component: Portefeuille,
+});
 const ficheDon = createRoute({ getParentRoute: () => protege, path: "/dons/$id", validateSearch: validerVue, component: FicheDon });
 const projets = createRoute({ getParentRoute: () => protege, path: "/projets", validateSearch: validerVue, component: Projets });
 const ficheProjet = createRoute({ getParentRoute: () => protege, path: "/projets/$id", validateSearch: validerVue, component: FicheProjet });
@@ -193,6 +205,7 @@ const arbre = racine.addChildren([
     dossiers,
     ficheDossier,
     donateurs,
+    portefeuille,
     ficheDon,
     projets,
     ficheProjet,
@@ -216,6 +229,7 @@ export function creerRouteur({ queryClient, history }: { queryClient: QueryClien
     context: { queryClient },
     defaultPendingComponent: PageEnAttente,
     defaultPendingMs: 200,
+    defaultPreload: "intent",
     defaultErrorComponent: PageErreur,
     defaultNotFoundComponent: PageIntrouvable,
     ...(history ? { history } : {}),

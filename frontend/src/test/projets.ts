@@ -56,6 +56,16 @@ export const ENTITES = [
 
 const page = (lignes: unknown[]) => () => ({ corps: { lignes, total: lignes.length } });
 
+/** Deux lignes du journal d'audit d'un projet : une création, une modification. */
+export const HISTORIQUE_PROJET = [
+  { id: 12, survenu_le: "2026-03-02T09:00:00Z", acteur: "Gestion", adresse_ip: "10.0.0.2", action: "UPDATE",
+    table_nom: "projet", objet: "P-1",
+    changements: [{ champ: "intitule", avant: "Forages", apres: "Forages ruraux", avant_nom: null, apres_nom: null }] },
+  { id: 11, survenu_le: "2026-03-01T08:00:00Z", acteur: "Gestion", adresse_ip: "10.0.0.2", action: "INSERT",
+    table_nom: "jalon", objet: "Signature",
+    changements: [{ champ: "date_prevue", avant: null, apres: "2027-01-31", avant_nom: null, apres_nom: null }] },
+];
+
 export function listesProjets(projet: Projet = PROJET, autres: FauxServeur["listes"] = {}): FauxServeur["listes"] {
   const base = `/projets/${projet.id}`;
   return {
@@ -79,6 +89,7 @@ export function listesProjets(projet: Projet = PROJET, autres: FauxServeur["list
     ]),
     [`${base}/composantes`]: page(COMPOSANTES),
     [`${base}/jalons`]: () => ({ corps: JALONS }),
+    [`${base}/historique`]: () => ({ corps: { lignes: HISTORIQUE_PROJET, suite: false } }),
     "/rapports": page([
       { id: "r2", annee: 2026, trimestre: 3, statut: "soumis", avancement_global: "60.00", realisations: "", difficultes: "Pas encore validé" },
       { id: "r1", annee: 2026, trimestre: 2, statut: "valide", avancement_global: "35.00", realisations: "Dix forages", difficultes: "Pluies" },

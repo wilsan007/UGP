@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 
 from ..acces import SessionComplete
+from ..contexte import journaliser_lecture
 from ..dates import aujourdhui
 from ..erreurs import reponse
 from ..export import MAX_LIGNES, classeur
@@ -35,8 +36,8 @@ from .projets import RECHERCHE as RECHERCHE_PROJETS
 from .ptba import etat_activite
 from .taches import FILTRES as FILTRES_TACHES
 from .taches import RECHERCHE as RECHERCHE_TACHES
-from .taches import contexte as contexte_taches
 from .taches import en_ordre as taches_en_ordre
+from .taches import noms as noms_taches
 
 ENTETES_PTBA = ["N°", "Activité", "Responsable", "Don", "Devise", "Trimestre début", "Trimestre fin",
                 "Budget prévu", "Engagé", "Décaissé", "Reste", "% dépensé", "% réalisé", "État",
@@ -56,18 +57,21 @@ ETAPES = {"identification": "Identification", "financement": "Financement", "pas
 @permission_classes([SessionComplete])
 def exports(request, liste):
     if liste == "ptba":
-        return _ptba(request)
-    if liste == "dossiers":
-        return _dossiers(request)
-    if liste == "taches":
-        return _taches(request)
-    if liste == "dons":
-        return _dons(request)
-    if liste == "projets":
-        return _projets(request)
-    if liste == "decaissements":
-        return _decaissements(request)
-    return reponse(404, "INTROUVABLE")
+        fichier = _ptba(request)
+    elif liste == "dossiers":
+        fichier = _dossiers(request)
+    elif liste == "taches":
+        fichier = _taches(request)
+    elif liste == "dons":
+        fichier = _dons(request)
+    elif liste == "projets":
+        fichier = _projets(request)
+    elif liste == "decaissements":
+        fichier = _decaissements(request)
+    else:
+        return reponse(404, "INTROUVABLE")
+    journaliser_lecture("export", None, {"intitule": f"Export {liste}", "demande": request.get_full_path()[:300]})
+    return fichier
 
 
 NATURES = {"don": "Don", "pret": "Prêt"}
@@ -81,7 +85,8 @@ CHEZ = {"ministere": "Ministère", "centrale": "Administration centrale", "baill
 ETATS_DOSSIER = {"en_cours": "En cours", "en_vigueur": "En vigueur", "refuse": "Refusé", "abandonne": "Abandonné"}
 ENTETES_DOSSIERS = ["Code", "Intitulé", "Nature", "Ministère", "Bailleur", "Devise", "Montant demandé", "Étape",
                     "Chez", "Depuis le", "Date limite", "État"]
-ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "Engagé", "Payé", "Fin", "État"]
+ENTETES_DONS = ["Code", "Intitulé", "Devise", "Montant", "Reçu", "Réparti", "Engagé", "Payé", "Début", "Fin",
+                "UGP en charge", "Agence d'exécution", "État"]
 ENTETES_PROJETS = ["Code", "Intitulé", "Étape", "Statut", "Alloué ({devise})", "Payé ({devise})", "Avancement (%)",
                    "Dépensé (%)", "Programmé ({devise})", "Programmé (%)", "Activités planifiées",
                    "Activités terminées", "Réalisé du planifié (%)", "Dépensé du planifié (%)"]
@@ -101,7 +106,7 @@ MOMENTS = {"entree_vigueur": "Avant l'entrée en vigueur", "premier_versement": 
 def _taches(request):
     requete = filtrer_colonnes(request, rechercher(request, taches_en_ordre(request), RECHERCHE_TACHES), FILTRES_TACHES)
     lues = list(requete.order_by("ferme", "echeance", "pk")[:MAX_LIGNES + 1])
-    noms = contexte_taches(lues)
+    noms = noms_taches(lues)
     lignes = [[t.rattachement, noms["activites"].get(t.cle_activite, ""), t.intitule,
                noms["entites"].get(t.entite_id, ""), t.responsable, t.echeance,
                "Oui" if t.en_retard else "Non", ETATS_TACHE[t.statut],
@@ -126,7 +131,8 @@ def _dons(request):
     requete = rechercher(request, DonVue.objects.all(), RECHERCHE_DONS)
     requete = filtrer_colonnes(request, requete, FILTRES_DONS)
     lignes = [[don.code, don.intitule, don.devise, don.montant, don.recu, don.alloue, don.engage, don.paye,
-               don.date_fin_courante, ETATS[don.statut]] for don in requete.order_by("code")]
+               don.date_debut, don.date_fin_courante, don.ugp, don.agence_execution, ETATS[don.statut]]
+              for don in requete.order_by("code")]
     return classeur("Dons", ENTETES_DONS, lignes, "dons.xlsx")
 
 
@@ -151,8 +157,8 @@ def _decaissements(request):
                ligne.date_operation, ETATS_DEC[ligne.statut],
                "Bailleur" if ligne.paiement_direct else "Administration", ACCORDS[ligne.accord]]
               for ligne in requete.order_by("-date_operation", "numero").annotate(
-                  accord=Func("id", function="accord_bailleur", output_field=TextField()))]
-    return classeur("Décaissements", ENTETES_DEC, lignes, "decaissements.xlsx")
+                  accord=Func("id", function="accord_bailleur", output_field=TextField()))[:MAX_LIGNES]]
+    return classeur("Décaissements", ENTETES_DEC, lignes, "decaissements.xlsx", total=requete.count())
 
 
 def _ptba(request):
